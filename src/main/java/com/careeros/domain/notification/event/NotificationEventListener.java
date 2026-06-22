@@ -2,9 +2,11 @@ package com.careeros.domain.notification.event;
 
 import com.careeros.domain.advisor.entity.ReportType;
 import com.careeros.domain.advisor.event.AdvisorReportGeneratedEvent;
+import com.careeros.domain.github.event.GithubSyncFailedEvent;
 import com.careeros.domain.match.event.StrongMatchFoundEvent;
 import com.careeros.domain.notification.entity.NotificationType;
 import com.careeros.domain.notification.service.NotificationService;
+import com.careeros.domain.resume.event.ResumeAnalysisFailedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -27,7 +29,6 @@ public class NotificationEventListener {
             Map<String, String> metadata = new HashMap<>();
             metadata.put("matchId", event.matchId());
             metadata.put("score", String.valueOf(event.score()));
-
             notificationService.createNotification(
                     event.userId(),
                     NotificationType.STRONG_MATCH_FOUND,
@@ -59,6 +60,56 @@ public class NotificationEventListener {
             );
         } catch (Exception e) {
             log.error("Failed to create ADVISOR_REPORT_READY notification for userId={}", event.userId(), e);
+        }
+
+        if (event.applyNowCount() > 0) {
+            try {
+                Map<String, String> applyMeta = new HashMap<>();
+                applyMeta.put("reportId", event.reportId());
+                applyMeta.put("count", String.valueOf(event.applyNowCount()));
+                notificationService.createNotification(
+                        event.userId(),
+                        NotificationType.NEW_APPLY_NOW_RECOMMENDATION,
+                        String.format("지금 바로 지원할 수 있는 공고 %d개가 있습니다!", event.applyNowCount()),
+                        applyMeta
+                );
+            } catch (Exception e) {
+                log.error("Failed to create NEW_APPLY_NOW_RECOMMENDATION notification for userId={}", event.userId(), e);
+            }
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onResumeAnalysisFailed(ResumeAnalysisFailedEvent event) {
+        try {
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put("resumeId", event.resumeId());
+            metadata.put("reason", event.reason() != null ? event.reason() : "UNKNOWN");
+            notificationService.createNotification(
+                    event.userId(),
+                    NotificationType.RESUME_ANALYSIS_FAILED,
+                    "이력서 분석에 실패했습니다. 다시 업로드해 주세요.",
+                    metadata
+            );
+        } catch (Exception e) {
+            log.error("Failed to create RESUME_ANALYSIS_FAILED notification for userId={}", event.userId(), e);
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onGithubSyncFailed(GithubSyncFailedEvent event) {
+        try {
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put("syncId", event.syncId());
+            metadata.put("reason", event.reason() != null ? event.reason() : "UNKNOWN");
+            notificationService.createNotification(
+                    event.userId(),
+                    NotificationType.GITHUB_SYNC_FAILED,
+                    "GitHub 저장소 동기화에 실패했습니다.",
+                    metadata
+            );
+        } catch (Exception e) {
+            log.error("Failed to create GITHUB_SYNC_FAILED notification for userId={}", event.userId(), e);
         }
     }
 }

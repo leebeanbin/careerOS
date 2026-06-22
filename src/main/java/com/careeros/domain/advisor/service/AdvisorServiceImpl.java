@@ -104,8 +104,9 @@ public class AdvisorServiceImpl implements AdvisorService {
                 fallback.populate(report, graph, userId);
             }
             reportRepository.save(report);
+            int applyNowCount = report.getApplyNowList() != null ? report.getApplyNowList().size() : 0;
             eventPublisher.publishEvent(
-                    new AdvisorReportGeneratedEvent(userId, reportId, report.getReportType(), reason));
+                    new AdvisorReportGeneratedEvent(userId, reportId, report.getReportType(), reason, applyNowCount));
             advisorCacheRepository.invalidate(userId);
         } catch (Exception e) {
             log.error("Advisor report generation failed: reportId={}", reportId, e);
