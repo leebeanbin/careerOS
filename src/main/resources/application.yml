@@ -67,6 +67,38 @@ app:
     token-encryption-key: ${GITHUB_TOKEN_ENC_KEY:careeros-github-enc-key-32-bytes}
     api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
     oauth-base-url: ${GITHUB_OAUTH_BASE_URL:https://github.com}
+  harness:
+    models:
+      generate-narrative: ${AI_MODEL_NARRATIVE:gpt-4o}
+      resume-extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}
+      github-skills: ${AI_MODEL_GITHUB:gpt-4o-mini}
+      onboarding-goal: ${AI_MODEL_ONBOARD:gpt-4o-mini}
+    planner: default
+    evaluator: default
+    retry: fallback
+    budget:
+      resume-extraction: ${HARNESS_BUDGET_RESUME:8000}
+      github-readme: ${HARNESS_BUDGET_GITHUB:2000}
+  github:
+    repo-selection: hybrid
+    pinned-max: ${GITHUB_PINNED_MAX:6}
+    heuristic-max: ${GITHUB_HEURISTIC_MAX:9}
+    recent-months-threshold: 6
+  dinobot:
+    base-url: ${DINOBOT_BASE_URL:http://localhost:8001}
+    webhook-secret: ${DINOBOT_WEBHOOK_SECRET:}
+  telegram:
+    enabled: ${TELEGRAM_ENABLED:false}
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+  digest:
+    scheduler:
+      enabled: ${DIGEST_SCHEDULER_ENABLED:false}
+      cron: ${DIGEST_CRON:0 0 8 * * *}
+  advisor:
+    scheduler:
+      enabled: true
+      weekly-cron: "0 0 0 * * MON"
   collector:
     max-retries: 3
     retry-delay-ms: 2000
