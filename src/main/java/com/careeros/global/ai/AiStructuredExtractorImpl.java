@@ -1,0 +1,253 @@
+package com.careeros.global.ai;
+
+import com.careeros.domain.audit.entity.AiCallHistory;
+import com.careeros.domain.audit.service.AuditService;
+import com.careeros.domain.job.dto.NormalizedJobData;
+import com.careeros.domain.resume.entity.ResumeAnalysisResult;
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@Component
+@ConditionalOnProperty(name = "app.ai.provider", havingValue = "openai")
+@RequiredArgsConstructor
+@Slf4j
+public class AiStructuredExtractorImpl implements AiStructuredExtractor {
+
+    private static final String RESUME_USE_CASE = "RESUME_ANALYSIS";
+
+    private static final String RESUME_SYSTEM_PROMPT = """
+            You are an expert resume parser. Extract structured information from the given resume text.
+            Return ONLY a JSON object with exactly this structure (no markdown, no code blocks, no explanation):
+            {
+              "skills": ["skill1", "skill2"],
+              "workExperiences": [
+                {"companyName": "Company", "title": "Title", "startDate": "YYYY-MM", "endDate": "YYYY-MM", "skills": ["skill"]}
+              ],
+              "educations": [
+                {"institution": "University", "degree": "Bachelor", "major": "Computer Science", "graduationDate": "YYYY-MM"}
+              ],
+              "projects": [
+                {"name": "Project Name", "description": "Brief description", "skills": ["tech"]}
+              ],
+              "warnings": []
+            }
+            Use empty arrays for missing sections. Use "present" for endDate if still employed.
+            """;
+
+    private final AiClient aiClient;
+    private final AiJsonParser aiJsonParser;
+    private final AiFallbackPolicy fallbackPolicy;
+    private final AuditService auditService;
+    private final AiProviderProperties props;
+
+    @Override
+    public ResumeAnalysisResult analyzeResume(String extractedText) {
+        String model = props.getModel().getExtraction();
+        String userContent = "Resume text:\n\n" + (extractedText == null || extractedText.isBlank()
+                ? "(empty — extract what you can)"
+                : extractedText);
+        String systemPrompt = RESUME_SYSTEM_PROMPT;
+        int maxRetries = props.getMaxRetries();
+        AiCallException lastException = null;
+
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            long startMs = System.currentTimeMillis();
+            try {
+                AiClient.AiClientResponse response = aiClient.call(model, systemPrompt, userContent, RESUME_USE_CASE);
+                AiResumeResponse dto = aiJsonParser.parse(response.content(), AiResumeResponse.class);
+                auditService.recordAiCall(AiCallHistory.success(RESUME_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+                return toResult(dto);
+            } catch (AiCallException e) {
+                auditService.recordAiCall(AiCallHistory.failure(RESUME_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+                lastException = e;
+                log.warn("AI call attempt {}/{} failed: type={} msg={}", attempt + 1, maxRetries + 1, e.getFailureType(), e.getMessage());
+
+                if (!fallbackPolicy.shouldRetry(e.getFailureType()) || attempt >= maxRetries) break;
+
+                long delay = fallbackPolicy.retryDelayMs(e.getFailureType(), attempt);
+                if (delay > 0) sleepQuietly(delay);
+
+                if (e.getFailureType() == AiFailureType.INVALID_JSON) {
+                    systemPrompt = systemPrompt + "\n\nCRITICAL: Return ONLY valid JSON. No markdown, no text outside JSON.";
+                }
+            }
+        }
+
+        throw new DomainException(ErrorCode.RESUME_ANALYSIS_FAILED,
+                "AI 분석 실패 (시도 횟수: " + (maxRetries + 1) + "): " +
+                (lastException != null ? lastException.getMessage() : "unknown"));
+    }
+
+    private ResumeAnalysisResult toResult(AiResumeResponse dto) {
+        return ResumeAnalysisResult.of(
+                dto.skills() != null ? dto.skills() : List.of(),
+                dto.workExperiences() != null ? dto.workExperiences() : List.of(),
+                dto.educations() != null ? dto.educations() : List.of(),
+                dto.projects() != null ? dto.projects() : List.of(),
+                dto.warnings() != null ? dto.warnings() : List.of()
+        );
+    }
+
+    private static long elapsed(long startMs) {
+        return System.currentTimeMillis() - startMs;
+    }
+
+    private static void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private record AiResumeResponse(
+            List<String> skills,
+            List<ResumeAnalysisResult.WorkExperience> workExperiences,
+            List<ResumeAnalysisResult.Education> educations,
+            List<ResumeAnalysisResult.ProjectSummary> projects,
+            List<String> warnings
+    ) {}
+
+    // ── Job Normalization ──────────────────────────────────────────────────────
+
+    private static final String JOB_NORMALIZATION_USE_CASE = "JOB_NORMALIZATION";
+
+    private static final String JOB_NORMALIZATION_SYSTEM_PROMPT = """
+            You are an expert job posting parser. Analyze the given job posting and extract structured metadata.
+            Return ONLY a JSON object with exactly this structure (no markdown, no code blocks, no explanation):
+            {
+              "roleCategory": "BACKEND_ENGINEER",
+              "remoteType": "REMOTE",
+              "employmentType": "FULL_TIME",
+              "experienceLevel": "MID",
+              "requiredSkills": ["Java", "Spring Boot", "PostgreSQL"],
+              "preferredSkills": ["Kubernetes", "Redis"],
+              "warnings": []
+            }
+            roleCategory must be one of: BACKEND_ENGINEER, FRONTEND_ENGINEER, FULLSTACK_ENGINEER, MOBILE_ENGINEER,
+              DATA_ENGINEER, ML_ENGINEER, DEVOPS_ENGINEER, SECURITY_ENGINEER, QA_ENGINEER, UNKNOWN.
+            remoteType must be one of: REMOTE, HYBRID, ON_SITE, UNKNOWN.
+            employmentType must be one of: FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP, UNKNOWN.
+            experienceLevel must be one of: JUNIOR, MID, SENIOR, LEAD, UNKNOWN.
+            Use UNKNOWN when information is unclear. requiredSkills and preferredSkills should be technology names only.
+            """;
+
+    @Override
+    public NormalizedJobData normalizeJob(String title, String description, String country) {
+        String model = props.getModel().getExtraction();
+        String userContent = "Job title: " + title + "\nCountry: " + country
+                + "\n\nJob description:\n" + (description == null ? "(empty)" : description);
+        String systemPrompt = JOB_NORMALIZATION_SYSTEM_PROMPT;
+        int maxRetries = props.getMaxRetries();
+        AiCallException lastException = null;
+
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            long startMs = System.currentTimeMillis();
+            try {
+                AiClient.AiClientResponse response = aiClient.call(model, systemPrompt, userContent, JOB_NORMALIZATION_USE_CASE);
+                AiJobNormalizationResponse dto = aiJsonParser.parse(response.content(), AiJobNormalizationResponse.class);
+                auditService.recordAiCall(AiCallHistory.success(JOB_NORMALIZATION_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+                return toNormalizedJobData(dto);
+            } catch (AiCallException e) {
+                auditService.recordAiCall(AiCallHistory.failure(JOB_NORMALIZATION_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+                lastException = e;
+                log.warn("Job normalization AI attempt {}/{} failed: {}", attempt + 1, maxRetries + 1, e.getMessage());
+                if (!fallbackPolicy.shouldRetry(e.getFailureType()) || attempt >= maxRetries) break;
+                long delay = fallbackPolicy.retryDelayMs(e.getFailureType(), attempt);
+                if (delay > 0) sleepQuietly(delay);
+                if (e.getFailureType() == AiFailureType.INVALID_JSON) {
+                    systemPrompt = systemPrompt + "\n\nCRITICAL: Return ONLY valid JSON. No markdown, no text outside JSON.";
+                }
+            }
+        }
+
+        log.warn("Job normalization failed after retries, using UNKNOWN fallback. title={}", title);
+        return NormalizedJobData.unknown();
+    }
+
+    private NormalizedJobData toNormalizedJobData(AiJobNormalizationResponse dto) {
+        return new NormalizedJobData(
+                dto.roleCategory() != null ? dto.roleCategory() : "UNKNOWN",
+                dto.remoteType() != null ? dto.remoteType() : "UNKNOWN",
+                dto.employmentType() != null ? dto.employmentType() : "UNKNOWN",
+                dto.experienceLevel() != null ? dto.experienceLevel() : "UNKNOWN",
+                dto.requiredSkills() != null ? dto.requiredSkills() : List.of(),
+                dto.preferredSkills() != null ? dto.preferredSkills() : List.of(),
+                dto.warnings() != null ? dto.warnings() : List.of()
+        );
+    }
+
+    private record AiJobNormalizationResponse(
+            String roleCategory,
+            String remoteType,
+            String employmentType,
+            String experienceLevel,
+            List<String> requiredSkills,
+            List<String> preferredSkills,
+            List<String> warnings
+    ) {}
+
+    // ── Match Explanation ────────────────────────────────────────────────────────
+
+    private static final String MATCH_EXPLANATION_USE_CASE = "MATCH_EXPLANATION";
+
+    private static final String MATCH_EXPLANATION_SYSTEM_PROMPT = """
+            You are a career advisor. Explain in 2-3 concise sentences why this candidate is a good match
+            for this job, focusing on specific skill overlaps and experience relevance.
+            Return only plain text — no markdown, no headers, no bullets.
+            """;
+
+    @Override
+    public String explainMatch(String candidateSummary, String jobDescription) {
+        String model = props.getModel().getAdvisor();
+        String userContent = "Candidate: " + candidateSummary + "\n\nJob: " + jobDescription;
+        long startMs = System.currentTimeMillis();
+        try {
+            AiClient.AiClientResponse response = aiClient.call(
+                    model, MATCH_EXPLANATION_SYSTEM_PROMPT, userContent, MATCH_EXPLANATION_USE_CASE);
+            auditService.recordAiCall(AiCallHistory.success(
+                    MATCH_EXPLANATION_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+            return response.content().trim();
+        } catch (AiCallException e) {
+            auditService.recordAiCall(AiCallHistory.failure(
+                    MATCH_EXPLANATION_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+            log.warn("Match explanation AI call failed, using fallback: {}", e.getMessage());
+            return "This role matches your technical skills and experience profile.";
+        }
+    }
+
+    // ── GitHub Skill Extraction ──────────────────────────────────────────────────
+
+    private static final String GITHUB_SKILL_USE_CASE = "GITHUB_SKILL_EXTRACTION";
+
+    private static final String GITHUB_SKILL_SYSTEM_PROMPT = """
+            Analyze the README and return a JSON array of technology skill names found.
+            Return ONLY a JSON array like: ["Java", "Spring Boot", "Docker"]
+            Include only concrete technologies, frameworks, and tools. No soft skills.
+            """;
+
+    @Override
+    public List<String> extractGithubSkills(String readmeContent) {
+        if (readmeContent == null || readmeContent.isBlank()) return List.of();
+        String model = props.getModel().getExtraction();
+        long startMs = System.currentTimeMillis();
+        try {
+            AiClient.AiClientResponse response = aiClient.call(
+                    model, GITHUB_SKILL_SYSTEM_PROMPT, readmeContent, GITHUB_SKILL_USE_CASE);
+            auditService.recordAiCall(AiCallHistory.success(
+                    GITHUB_SKILL_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+            return aiJsonParser.parseList(response.content());
+        } catch (AiCallException e) {
+            auditService.recordAiCall(AiCallHistory.failure(
+                    GITHUB_SKILL_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+            log.warn("GitHub skill extraction failed, returning empty: {}", e.getMessage());
+            return List.of();
+        }
+    }
+}

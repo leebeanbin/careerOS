@@ -1,0 +1,28 @@
+package com.careeros.global.ai;
+
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConfigurationProperties(prefix = "app.ai")
+@Getter
+@Setter
+public class AiProviderProperties {
+
+    private String provider = "openai";
+    private String apiKey = "";
+    private String baseUrl = "https://api.openai.com/v1";
+    private int timeoutSeconds = 30;
+    private int maxRetries = 2;
+    private ModelConfig model = new ModelConfig();
+
+    @Getter
+    @Setter
+    public static class ModelConfig {
+        private String extraction = "gpt-4o-mini";
+        private String advisor = "gpt-4o";
+        private String embedding = "text-embedding-3-small";
+    }
+}

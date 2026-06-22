@@ -1,0 +1,56 @@
+spring:
+  data:
+    mongodb:
+      uri: ${MONGODB_URI}
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+
+app:
+  security:
+    enabled: true
+  jwt:
+    secret: ${JWT_SECRET}
+  ai:
+    api-key: ${AI_API_KEY}
+  storage:
+    type: s3
+    s3-bucket: ${S3_BUCKET}
+    s3-region: ${AWS_REGION:ap-northeast-2}
+  github:
+    oauth:
+      client-id: ${GITHUB_CLIENT_ID}
+      client-secret: ${GITHUB_CLIENT_SECRET}
+    token-encryption-key: ${GITHUB_TOKEN_ENC_KEY}
+  collector:
+    scheduler:
+      enabled: true
+    greenhouse:
+      board-tokens: ${GREENHOUSE_BOARD_TOKENS:}
+    saramin:
+      access-key: ${SARAMIN_ACCESS_KEY:}
+    ashby:
+      api-key: ${ASHBY_API_KEY:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: never
+  server:
+    port: 8081
+
+logging:
+  level:
+    root: WARN
+    com.careeros: INFO

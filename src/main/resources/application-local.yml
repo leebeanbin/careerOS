@@ -1,0 +1,13 @@
+app:
+  security:
+    enabled: false
+  storage:
+    type: local
+  collector:
+    scheduler:
+      enabled: false
+
+logging:
+  level:
+    com.careeros: DEBUG
+    org.springframework.data.mongodb: DEBUG
