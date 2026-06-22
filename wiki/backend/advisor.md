@@ -129,22 +129,20 @@ Cache failure policy:
 ```text
 AdvisorReportWorker.generate()
   → AdvisorReportRepository.save(report)
-  → publish AdvisorReportGeneratedEvent(userId, reportId, reportType, traceId)  [AFTER_COMMIT]
+  → publish AdvisorReportGeneratedEvent(userId, reportId, reportType, triggerReason, applyNowCount)  [AFTER_COMMIT]
         │
-        ├── AdvisorCacheEventListener
-        │     └── RedisAdvisorCacheRepository.put(userId, dashboardDto)
+        ├── AdvisorEventListener
+        │     └── RedisAdvisorCacheRepository.invalidate(userId)
         │
-        └── AdvisorNotificationEventListener
-              └── NotificationService.createNotification(
-                      userId,
-                      type = ADVISOR_REPORT_READY,
-                      payload = { reportId, reportType }
-                  )
+        └── NotificationEventListener
+              ├── NotificationService.createNotification(userId, ADVISOR_REPORT_READY, ...)
+              └── if applyNowCount > 0:
+                    NotificationService.createNotification(userId, NEW_APPLY_NOW_RECOMMENDATION, ...)
 ```
 
-`AdvisorNotificationEventListener` must catch-and-log all exceptions — a notification failure must not roll back the persisted report.
+`NotificationEventListener` catches and logs all exceptions — a notification failure must not roll back the persisted report.
 
-If `reportType = RULE_BASED`, the notification payload must include `"simplified": true` so the client can render an appropriate message (e.g., "Your career summary is ready (simplified view)").
+If `reportType = RULE_BASED`, the notification payload includes `"simplified": true` so the client can render an appropriate message (e.g., "Your career summary is ready (simplified view)").
 
 ---
 
