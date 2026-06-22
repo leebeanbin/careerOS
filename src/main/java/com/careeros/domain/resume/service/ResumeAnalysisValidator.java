@@ -1,13 +1,53 @@
 package com.careeros.domain.resume.service;
 
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
+import com.careeros.global.ai.AiFailureType;
+import com.careeros.global.ai.AiCallException;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class ResumeAnalysisValidator {
 
+    private final ObjectMapper objectMapper;
+
+    /**
+     * Validates raw AI JSON output against the resume extraction schema
+     * before deserializing into ResumeAnalysisResult.
+     * Throws AiCallException(SCHEMA_VALIDATION_FAILED) on schema violations.
+     */
+    public void validateRawJson(String rawJson) {
+        if (rawJson == null || rawJson.isBlank()) {
+            throw new AiCallException(AiFailureType.INVALID_JSON, "resume-extraction", "raw JSON이 없거나 비어있습니다.");
+        }
+        try {
+            JsonNode root = objectMapper.readTree(rawJson);
+            for (String requiredKey : ResumeExtractionSchema.REQUIRED_KEYS) {
+                if (!root.has(requiredKey)) {
+                    log.warn("Resume extraction schema violation: missing required key '{}'", requiredKey);
+                    throw new AiCallException(AiFailureType.SCHEMA_VALIDATION_FAILED, "resume-extraction", "필수 필드 누락: " + requiredKey);
+                }
+            }
+            JsonNode skills = root.get("extractedSkillNames");
+            if (skills == null || !skills.isArray() || skills.isEmpty()) {
+                throw new AiCallException(AiFailureType.SCHEMA_VALIDATION_FAILED, "resume-extraction", "extractedSkillNames 배열이 비어있습니다.");
+            }
+        } catch (AiCallException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Resume extraction raw JSON parse failed: {}", e.getMessage());
+            throw new AiCallException(AiFailureType.INVALID_JSON, "resume-extraction", "raw JSON이 없거나 비어있습니다.");
+        }
+    }
+
+    /** Field-level validation on the deserialized result. */
     public void validate(ResumeAnalysisResult result) {
         if (result == null) {
             throw new DomainException(ErrorCode.RESUME_ANALYSIS_FAILED, "AI 추출 결과가 없습니다.");
