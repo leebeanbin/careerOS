@@ -30,9 +30,27 @@ public class JobCollectionScheduler {
         jobCollectionService.runCollection(List.of(JobSource.LEVER), false);
     }
 
+    @Scheduled(cron = "${app.collector.scheduler.ashby-cron:0 */30 * * * *}")
+    public void collectAshby() {
+        log.info("Starting scheduled Ashby collection");
+        jobCollectionService.runCollection(List.of(JobSource.ASHBY), false);
+    }
+
     @Scheduled(cron = "${app.collector.scheduler.saramin-cron:0 */60 * * * *}")
     public void collectSaramin() {
         log.info("Starting scheduled Saramin collection");
         jobCollectionService.runCollection(List.of(JobSource.SARAMIN), false);
+    }
+
+    @Scheduled(cron = "${app.collector.scheduler.wanted-cron:0 */60 * * * *}")
+    public void collectWanted() {
+        log.info("Starting scheduled Wanted collection");
+        jobCollectionService.runCollection(List.of(JobSource.WANTED), false);
+    }
+
+    @Scheduled(cron = "${app.collector.scheduler.remoteok-cron:0 0 */6 * * *}")
+    public void collectRemoteOk() {
+        log.info("Starting scheduled RemoteOK collection");
+        jobCollectionService.runCollection(List.of(JobSource.REMOTEOK), false);
     }
 }
