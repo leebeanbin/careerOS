@@ -24,7 +24,7 @@ app:
 
 `provider=mock` — uses `StubAiStructuredExtractor` (always returns hardcoded stub data). Used in all test profiles (`application-test.yml`).
 
-`ClaudeAiClient` (Anthropic Messages API) is planned but not yet implemented.
+`provider=claude` — uses `ClaudeAiClient` (Anthropic Messages API, `/v1/messages`). Set `AI_BASE_URL` to the Anthropic base URL and `AI_API_KEY` to an Anthropic API key. Uses `anthropic-version: 2023-06-01` header.
 
 ## AiStructuredExtractorImpl — Retry Logic
 
