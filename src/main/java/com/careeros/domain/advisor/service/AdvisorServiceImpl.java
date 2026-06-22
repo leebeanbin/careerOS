@@ -3,18 +3,11 @@ package com.careeros.domain.advisor.service;
 import com.careeros.domain.advisor.dto.AdvisorDto;
 import com.careeros.domain.advisor.entity.*;
 import com.careeros.domain.advisor.event.AdvisorReportGeneratedEvent;
+import com.careeros.domain.advisor.event.AdvisorReportRequestedEvent;
 import com.careeros.domain.advisor.repository.AdvisorReportRepository;
 import com.careeros.domain.advisor.repository.RedisAdvisorCacheRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
-import com.careeros.domain.candidate.entity.CandidateSkill;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
-import com.careeros.domain.job.entity.Job;
-import com.careeros.domain.job.repository.JobRepository;
-import com.careeros.domain.match.entity.Match;
-import com.careeros.domain.match.repository.MatchRepository;
-import com.careeros.global.ai.AdvisorReportPayload;
-import com.careeros.global.ai.AiCallException;
-import com.careeros.global.ai.AiStructuredExtractor;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,8 +18,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -36,9 +27,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final AdvisorReportRepository reportRepository;
     private final RedisAdvisorCacheRepository advisorCacheRepository;
     private final CandidateGraphRepository graphRepository;
-    private final MatchRepository matchRepository;
-    private final JobRepository jobRepository;
-    private final AiStructuredExtractor aiExtractor;
+    private final AdvisorReportGenerator reportGenerator;
     private final RuleBasedAdvisorFallback fallback;
     private final ApplicationEventPublisher eventPublisher;
     private final RedisQueueConsumer redisQueueConsumer;
@@ -52,6 +41,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         AdvisorReport report = reportRepository.save(
                 AdvisorReport.generating(userId, reason != null ? reason : "MANUAL"));
         enqueueReport(report.getId(), userId, reason);
+        eventPublisher.publishEvent(new AdvisorReportRequestedEvent(userId, report.getId(), reason != null ? reason : "MANUAL"));
         return new AdvisorDto.TriggerResponse(report.getId(), report.getStatus().name());
     }
 
@@ -98,7 +88,7 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         try {
-            boolean aiSucceeded = tryAiReport(report, graph, userId);
+            boolean aiSucceeded = reportGenerator.tryGenerate(report, graph, userId);
             if (!aiSucceeded) {
                 log.info("AI advisor failed, using rule-based fallback: reportId={}", reportId);
                 fallback.populate(report, graph, userId);
@@ -112,82 +102,6 @@ public class AdvisorServiceImpl implements AdvisorService {
             log.error("Advisor report generation failed: reportId={}", reportId, e);
             report.fail();
             reportRepository.save(report);
-        }
-    }
-
-    private boolean tryAiReport(AdvisorReport report, CandidateGraph graph, Long userId) {
-        try {
-            String profileJson = buildCandidateProfileJson(graph);
-            String jobsJson = buildTopJobsJson(userId);
-            AdvisorReportPayload payload = aiExtractor.generateAdvisorReport(profileJson, jobsJson);
-
-            List<RecommendedJob> recommended = payload.recommendedJobs() == null ? List.of() :
-                    payload.recommendedJobs().stream()
-                            .map(j -> RecommendedJob.of(j.jobId(), j.title(), j.companyName(),
-                                    j.score(), j.applyUrl(), j.narrative()))
-                            .toList();
-
-            List<RecommendedJob> applyNow = recommended.stream()
-                    .filter(r -> r.getApplyUrl() != null && !r.getApplyUrl().isBlank())
-                    .filter(r -> r.getScore() > 70)
-                    .toList();
-
-            List<SkillGap> gaps = payload.missingSkills() == null ? List.of() :
-                    payload.missingSkills().stream()
-                            .map(g -> SkillGap.of(g.skillName(), g.priority(), g.reason()))
-                            .toList();
-
-            List<NextAction> actions = payload.nextActions() == null ? List.of() :
-                    payload.nextActions().stream()
-                            .map(a -> NextAction.of(a.priority(), a.type(), a.description(), a.skillName()))
-                            .toList();
-
-            report.complete(payload.headline(), payload.summary(),
-                    recommended, applyNow, gaps, actions, ReportType.AI);
-            return true;
-        } catch (AiCallException e) {
-            log.warn("AI advisor report call failed: {}", e.getMessage());
-            return false;
-        }
-    }
-
-    private String buildCandidateProfileJson(CandidateGraph graph) {
-        try {
-            record ProfileSummary(String primaryRole, List<String> skills, int version) {}
-            List<String> skillNames = graph.getSkills() == null ? List.of() :
-                    graph.getSkills().stream().map(CandidateSkill::getSkillName).toList();
-            return objectMapper.writeValueAsString(
-                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillNames, graph.getVersion()));
-        } catch (JsonProcessingException e) {
-            return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[]}";
-        }
-    }
-
-    private String buildTopJobsJson(Long userId) {
-        try {
-            List<Match> topMatches = matchRepository.findByUserId(userId).stream()
-                    .filter(m -> !m.isStale())
-                    .limit(5)
-                    .toList();
-
-            List<Object> jobItems = topMatches.stream()
-                    .map(m -> {
-                        Optional<Job> job = jobRepository.findById(m.getJobId());
-                        if (job.isEmpty()) return null;
-                        Job j = job.get();
-                        record JobItem(String jobId, String title, String company, double score,
-                                       String applyUrl, List<String> missingSkills) {}
-                        List<String> missing = m.getExplanation() != null
-                                ? m.getExplanation().getMissingSkills() : List.of();
-                        return (Object) new JobItem(j.getId(), j.getTitle(), j.getCompanyName(),
-                                m.getScore(), j.getApplyUrl(), missing);
-                    })
-                    .filter(item -> item != null)
-                    .toList();
-
-            return objectMapper.writeValueAsString(jobItems);
-        } catch (JsonProcessingException e) {
-            return "[]";
         }
     }
 
