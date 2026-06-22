@@ -179,7 +179,7 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 
 ### AI Extraction Pipeline
 - [x] Implement `domain/resume/service/AiResumeExtractor` — thin delegate to `AiStructuredExtractor.analyzeResume()` (spec 08 §1)
-- [ ] Define JSON schema for resume extraction AI output and implement schema validation (spec 06 §3)
+- [x] Define JSON schema for resume extraction AI output and implement schema validation (spec 06 §3) — `ResumeExtractionSchema.SCHEMA` + `ResumeAnalysisValidator.validateRawJson()`
 - [x] Implement skill taxonomy mapping in `ResumeAnalysisServiceImpl` — map raw AI skill names to `SkillTaxonomy` IDs (spec 06 §3)
 - [x] Implement evidence generation from resume text — create `SkillEvidence` with source `RESUME` and excerpt (spec 06 §3)
 - [x] Implement `domain/resume/service/ResumeAnalysisValidator` — validates AI extraction output schema and confidence thresholds (spec 08 §4)
@@ -380,13 +380,13 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 ## M8: Advisor Dashboard
 
 ### Advisor Domain — Entities & Events
-- [ ] Implement `domain/advisor/entity/SkillGapResult`, `MarketStats`, `MarketInsight` value objects (spec 08 §10) — 미구현
+- [x] Implement `domain/advisor/entity/SkillGapResult`, `MarketStats`, `MarketInsight` value objects (spec 08 §10)
 - [x] Implement `domain/advisor/entity/AdvisorRecommendation` and `NextAction` value objects (spec 08 §10) — `RecommendedJob`, `NextAction`, `SkillGap`으로 구현됨
 - [x] Implement `domain/advisor/entity/AdvisorReportStatus` enum (`QUEUED`, `IN_PROGRESS`, `COMPLETED`, `FAILED`) (spec 08 §10) — `ReportStatus`로 구현됨
 - [x] Implement `domain/advisor/entity/AdvisorReport` MongoDB document — `userId`, `status`, `candidateGraphVersion`, `summary`, `skillGaps`, `nextActions`, `marketInsights`, `topRecommendations`, `generatedAt`, `failureReason` (spec 08 §10)
 - [x] Implement `domain/advisor/dto/AdvisorDto` with nested records: `DashboardResponse`, `ReportResponse(reportId,status)`, `ReportSummary(reportId,status,generatedAt,candidateGraphVersion,reportType,stale)`, `ReportDetailResponse(reportId,status,summary,skillGaps,nextActions,newJobsFound,strongMatches,applyNow)` (spec 08 §10)
 - [x] Implement `domain/advisor/event/AdvisorReportGeneratedEvent` and `AdvisorEventListener` (spec 08 §10)
-- [ ] Implement `domain/advisor/event/AdvisorReportRequestedEvent` — published when async report generation is triggered (spec 08 §10) — 미구현
+- [x] Implement `domain/advisor/event/AdvisorReportRequestedEvent` — published when async report generation is triggered (spec 08 §10)
 
 ### Advisor Domain — Repository & Cache
 - [x] Implement `domain/advisor/repository/AdvisorReportRepository` port with `getByIdOrThrow()` (spec 08 §10)
@@ -394,10 +394,10 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Implement `domain/advisor/repository/RedisAdvisorCacheRepository` — key `advisor:user:{userId}:dashboard`, TTL 1h, `get`/`put`/`invalidate`; invalidated on `CandidateGraphUpdatedEvent` and `MatchCalculatedEvent` (spec 08 §10)
 
 ### Advisor Domain — Service
-- [ ] Implement `domain/advisor/service/MarketStatsService` and `MarketTrendAnalyzer` — aggregate job market data from `Job` collection (spec 08 §10) — 미구현
+- [x] Implement `domain/advisor/service/MarketStatsService` and `MarketTrendAnalyzer` — aggregate job market data from `Job` collection (spec 08 §10)
 - [x] Implement `domain/advisor/service/SkillGapAnalyzer` — compare candidate skills against top matching jobs, return `SkillGapResult` list (spec 08 §10)
-- [ ] Implement `domain/advisor/service/AdvisorReportGenerator` — delegate to `AiStructuredExtractor.generateAdvisorReport()` (spec 08 §1) — 미구현 (fallback만 구현)
-- [ ] Implement `domain/advisor/service/AdvisorReportValidator` — validates AI-generated advisor report output schema and completeness (spec 08 §10) — 미구현
+- [x] Implement `domain/advisor/service/AdvisorReportGenerator` — delegate to `AiStructuredExtractor.generateAdvisorReport()` (spec 08 §1)
+- [x] Implement `domain/advisor/service/AdvisorReportValidator` — validates AI-generated advisor report output schema and completeness (spec 08 §10)
 - [x] Implement `domain/advisor/service/RuleBasedAdvisorFallback` — deterministic fallback when AI fails (spec 08 §1)
 - [x] Implement `domain/advisor/service/AdvisorService` interface and `AdvisorServiceImpl` — `getDashboard` (cache-first), `listReports(userId, cursor)`, async trigger, `getReportDetail` (spec 08 §10)
 - [x] Implement `domain/advisor/worker/AdvisorReportWorker` — polls `queue:advisor-report`, calls `AdvisorService` (spec 08 §14)
@@ -436,7 +436,7 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Implement `domain/notification/dto/NotificationDto` with `NotificationItem(notificationId,type,message,metadata,read,createdAt)` and `ListResponse(items,nextCursor,hasNext)` records (spec 08 §13)
 - [x] Implement `domain/notification/repository/NotificationRepository` and `MongoNotificationRepository` (spec 08 §13)
 - [x] Implement `domain/notification/service/NotificationService` interface and `NotificationServiceImpl` (spec 08 §13)
-- [ ] Implement `domain/notification/event/NotificationCreatedEvent` — published after a `Notification` document is persisted (spec 08 §13) — 미구현
+- [x] Implement `domain/notification/event/NotificationCreatedEvent` — published after a `Notification` document is persisted (spec 08 §13)
 - [x] Implement `domain/notification/event/NotificationEventListener` — handles `StrongMatchFoundEvent`, `ResumeAnalysisFailedEvent`, `GithubSyncFailedEvent`, `AdvisorReportGeneratedEvent` (spec 08 §13)
 - [x] Implement `GET /api/v1/notifications` — cursor-paginated in-app notification list (spec 10 §9)
 - [x] Implement `PATCH /api/v1/notifications/{notificationId}/read` — mark as read (spec 10 §9)
@@ -464,9 +464,9 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Add Micrometer metrics to `JobCollectionServiceImpl`, `JobNormalizationServiceImpl`, and `MatchServiceImpl` (spec 06 §11)
 
 ### Admin & Cleanup
-- [ ] Implement admin view for collection run history (reads `CollectionRun` collection) (spec 06 §11)
+- [x] Implement admin view for collection run history (reads `CollectionRun` collection) (spec 06 §11) — `GET /internal/api/v1/collectors/runs`
 - [x] Implement scheduled data cleanup job — expire `Job` records with consecutiveMissingRuns >= 3 (spec 06 §11) — `JobExpiryScheduler`로 구현; RawJob retention cleanup은 미구현
-- [ ] Implement scheduled data cleanup job — remove `Match` records where job has `JobStatus.EXPIRED` (spec 06 §11)
+- [x] Implement scheduled data cleanup job — remove `Match` records where job has `JobStatus.EXPIRED` (spec 06 §11) — `MatchCleanupScheduler` runs daily at 03:30
 
 ### Security Review
 - [ ] Security review: verify no PII (resume text, tokens, passwords) appears in any log output (spec 06 §11)
