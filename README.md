@@ -239,11 +239,11 @@ Scores are 0–100, calculated deterministically:
 
 | Component | Weight | Source |
 |---|---|---|
-| Skill match | 40 | Resume + GitHub skills vs. required skills |
-| Evidence | 20 | GitHub repos confirm claimed skills |
+| Skill match | 45 | Resume + GitHub skills vs. required skills |
+| Evidence | 25 | GitHub repos confirm claimed skills |
 | Role fit | 15 | Primary role category alignment |
-| Preferences | 15 | Remote type, country, employment type |
-| Freshness | 10 | Job posted within 30 days |
+| Preferences | 10 | Remote type, country, employment type |
+| Freshness | 5 | Job posted within 30 days |
 
 Strong match threshold: score ≥ 70 → triggers `STRONG_MATCH_FOUND` notification.
 
