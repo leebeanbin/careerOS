@@ -3,6 +3,7 @@ package com.careeros.domain.job.repository;
 import com.careeros.domain.job.dto.JobSearchQuery;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.entity.JobStatus;
+import java.time.LocalDateTime;
 import com.mongodb.MongoCommandException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -141,5 +142,14 @@ public class MongoJobRepository implements JobRepository {
             log.warn("Vector search failed: {}", e.getMessage());
             return List.of();
         }
+    }
+
+    @Override
+    public List<Job> findActiveCreatedSince(LocalDateTime since) {
+        Query q = Query.query(
+                Criteria.where("status").is(JobStatus.ACTIVE)
+                        .and("createdAt").gte(since));
+        q.with(Sort.by(Sort.Direction.DESC, "createdAt"));
+        return mongoTemplate.find(q, Job.class);
     }
 }

@@ -6,6 +6,7 @@ import com.careeros.domain.job.entity.JobStatus;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,7 @@ public interface JobRepository {
     List<Job> searchJobs(JobSearchQuery query, String lastId, int limit);
     Optional<Job> findBySourceAndSourceJobId(String source, String sourceJobId);
     List<Job> findSimilarJobs(List<Double> embedding, String excludeJobId, int limit);
+    List<Job> findActiveCreatedSince(LocalDateTime since);
 
     default Job getByIdOrThrow(String id) {
         return findById(id).orElseThrow(
