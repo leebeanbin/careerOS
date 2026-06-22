@@ -65,10 +65,56 @@ Strips markdown code fences (```json … ```) before parsing. Uses a permissive 
 | Match explanation | small/medium | deterministic template preferred |
 | Advisor summary | medium/large | context-rich, user-visible |
 | Candidate embedding | text-embedding-3-small | 1536 dims |
-| Job embedding | text-embedding-3-small | 1536 dims |
+| Job embedding | text-embedding-3-small | 1536 dims, stored in Job.embedding |
 | Vision (README screenshots) | deferred Phase 2 | — |
 
 Always use the smallest model that produces acceptable quality. Upgrade only when output quality is measurably insufficient.
+
+## Embedding Pipeline
+
+Job embeddings are generated automatically after each normalization (via `JobNormalizedEvent`).
+
+```text
+JobNormalizedEvent (AFTER_COMMIT)
+  → JobEmbeddingEventListener (@Async)
+    → JobEmbeddingServiceImpl.generateAndStore(jobId)
+      → EmbeddingClient.embed(title + company + roleCategory + skills + description[:1000])
+      → Job.updateEmbedding(vector)
+      → JobRepository.save(job)
+```
+
+**EmbeddingClient** is provider-abstracted:
+- `provider=openai` → `OpenAiEmbeddingClient` (POST /embeddings, model=`app.ai.model.embedding`)
+- `provider=mock` or `provider=claude` → `StubEmbeddingClient` (returns zero vector, 1536 dims)
+
+Embedding failures are swallowed and logged — a missing embedding means the job is excluded from vector search results but otherwise functions normally.
+
+## Atlas Vector Search
+
+Similar job search uses MongoDB Atlas `$vectorSearch` aggregation.
+
+```text
+GET /api/v1/jobs/{id}/similar?size=10
+  → JobServiceImpl.findSimilarJobs(jobId, userId, limit)
+    → JobEmbeddingService.findSimilar(jobId, limit)
+      → JobRepository.findSimilarJobs(embedding, excludeJobId, limit)
+        → $vectorSearch aggregation (index: job_embedding_idx, cosine similarity)
+```
+
+**Atlas index** — create once per environment:
+```json
+{
+  "type": "vectorSearch",
+  "fields": [{
+    "type": "vector",
+    "path": "embedding",
+    "numDimensions": 1536,
+    "similarity": "cosine"
+  }]
+}
+```
+
+On local MongoDB (without Atlas), `$vectorSearch` throws `MongoCommandException` which is caught and returns an empty list (graceful degradation). No code change needed between Atlas and local.
 
 ## AI Output Validation Pipeline
 
