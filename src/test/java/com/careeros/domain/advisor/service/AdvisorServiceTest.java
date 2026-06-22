@@ -8,11 +8,6 @@ import com.careeros.domain.advisor.repository.AdvisorReportRepository;
 import com.careeros.domain.advisor.repository.RedisAdvisorCacheRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
-import com.careeros.domain.job.repository.JobRepository;
-import com.careeros.domain.match.repository.MatchRepository;
-import com.careeros.global.ai.AiCallException;
-import com.careeros.global.ai.AiFailureType;
-import com.careeros.global.ai.AiStructuredExtractor;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,9 +32,7 @@ class AdvisorServiceTest {
     @Mock AdvisorReportRepository reportRepository;
     @Mock RedisAdvisorCacheRepository advisorCacheRepository;
     @Mock CandidateGraphRepository graphRepository;
-    @Mock MatchRepository matchRepository;
-    @Mock JobRepository jobRepository;
-    @Mock AiStructuredExtractor aiExtractor;
+    @Mock AdvisorReportGenerator reportGenerator;
     @Mock RuleBasedAdvisorFallback fallback;
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock RedisQueueConsumer redisQueueConsumer;
@@ -87,16 +80,13 @@ class AdvisorServiceTest {
     }
 
     @Test
-    void generateReport_withGraph_callsFallbackAndPublishesEvent() throws Exception {
+    void generateReport_withGraph_callsFallbackAndPublishesEvent() {
         AdvisorReport report = AdvisorReport.generating(1L, "MANUAL");
         CandidateGraph graph = mock(CandidateGraph.class);
         when(reportRepository.getByIdOrThrow("rep-2")).thenReturn(report);
         when(graphRepository.findByUserId(1L)).thenReturn(Optional.of(graph));
         when(reportRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(matchRepository.findByUserId(1L)).thenReturn(java.util.List.of());
-        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
-        when(aiExtractor.generateAdvisorReport(any(), any())).thenThrow(
-                new AiCallException(AiFailureType.PROVIDER_ERROR, "advisor-report", "test"));
+        when(reportGenerator.tryGenerate(any(), any(), any())).thenReturn(false);
         doNothing().when(fallback).populate(any(), any(), any());
 
         advisorService.generateReport("rep-2", 1L, "MANUAL");
