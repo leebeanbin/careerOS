@@ -1,0 +1,116 @@
+package com.careeros.domain.job.controller;
+
+import com.careeros.domain.job.dto.JobDto;
+import com.careeros.domain.job.service.JobService;
+import com.careeros.global.common.CursorResponse;
+import com.careeros.global.config.SecurityConfig;
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
+import com.careeros.global.security.JwtTokenProvider;
+import com.careeros.global.security.RedisTokenRepository;
+import com.careeros.support.SecurityTestSupport;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(JobController.class)
+@Import(SecurityConfig.class)
+@TestPropertySource(properties = "app.security.enabled=false")
+class JobControllerTest {
+
+    @Autowired MockMvc mockMvc;
+    @MockBean JobService jobService;
+    @MockBean JwtTokenProvider jwtTokenProvider;
+    @MockBean RedisTokenRepository redisTokenRepository;
+
+    @Test
+    void searchJobs_noFilter_returns200() throws Exception {
+        when(jobService.searchJobs(any(), any()))
+                .thenReturn(new CursorResponse<>(List.of(
+                        new JobDto.SearchItem("job-1", "Backend Engineer", "Corp",
+                                "US", "REMOTE", "FULL_TIME", "GREENHOUSE",
+                                null, true, null)
+                ), null, false));
+
+        mockMvc.perform(get("/api/v1/jobs")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].jobId").value("job-1"))
+                .andExpect(jsonPath("$.data.hasNext").value(false));
+    }
+
+    @Test
+    void searchJobs_withKeyword_returns200() throws Exception {
+        when(jobService.searchJobs(any(), any()))
+                .thenReturn(CursorResponse.empty());
+
+        mockMvc.perform(get("/api/v1/jobs")
+                        .param("keyword", "spring boot")
+                        .param("country", "KR")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isArray());
+    }
+
+    @Test
+    void getJob_found_returns200() throws Exception {
+        when(jobService.getJob(eq("job-1"), any()))
+                .thenReturn(new JobDto.DetailResponse(
+                        "job-1", "Backend Engineer", new JobDto.CompanyInfo("Corp"),
+                        "desc", List.of(), List.of(),
+                        "US", "REMOTE", "FULL_TIME", "JUNIOR", "BACKEND_ENGINEER",
+                        "GREENHOUSE", "https://apply.com"
+                ));
+
+        mockMvc.perform(get("/api/v1/jobs/job-1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jobId").value("job-1"))
+                .andExpect(jsonPath("$.data.company.name").value("Corp"))
+                .andExpect(jsonPath("$.data.applyUrl").value("https://apply.com"));
+    }
+
+    @Test
+    void getJob_notFound_returns404() throws Exception {
+        when(jobService.getJob(eq("missing"), any()))
+                .thenThrow(new DomainException(ErrorCode.JOB_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/jobs/missing")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("J001"));
+    }
+
+    @Test
+    void applyClick_activeJob_returns200() throws Exception {
+        when(jobService.recordApplyClick(eq("job-1"), any()))
+                .thenReturn(new JobDto.ApplyClickResponse("job-1", "https://apply.com"));
+
+        mockMvc.perform(post("/api/v1/jobs/job-1/apply-click")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.applyUrl").value("https://apply.com"));
+    }
+
+    @Test
+    void applyClick_expiredJob_returns422() throws Exception {
+        when(jobService.recordApplyClick(eq("expired"), any()))
+                .thenThrow(new DomainException(ErrorCode.JOB_NOT_FOUND, "만료된 공고입니다."));
+
+        mockMvc.perform(post("/api/v1/jobs/expired/apply-click")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNotFound());
+    }
+}

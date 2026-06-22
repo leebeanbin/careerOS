@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:15:///careeros
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username:
+    password:
+  flyway:
+    enabled: true
+
+app:
+  security:
+    enabled: false
+  ai:
+    provider: mock
+  storage:
+    type: local
+    local-base-path: /tmp/careeros-test
+  collector:
+    scheduler:
+      enabled: false

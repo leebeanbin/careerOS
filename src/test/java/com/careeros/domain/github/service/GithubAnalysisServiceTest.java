@@ -1,0 +1,171 @@
+package com.careeros.domain.github.service;
+
+import com.careeros.domain.candidate.entity.EvidenceStrength;
+import com.careeros.domain.github.client.GithubClient;
+import com.careeros.domain.github.client.GithubRepositoryFile;
+import com.careeros.domain.github.client.RepositorySnapshot;
+import com.careeros.domain.github.entity.*;
+import com.careeros.domain.github.event.GithubSyncedEvent;
+import com.careeros.domain.github.repository.GithubProfileRepository;
+import com.careeros.domain.github.repository.GithubRepositoryAnalysisRepository;
+import com.careeros.domain.github.repository.GithubSyncStatusRepository;
+import com.careeros.global.security.AesTokenEncryptor;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+
+import java.lang.reflect.Field;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class GithubAnalysisServiceTest {
+
+    @Mock GithubClient githubClient;
+    @Mock GithubProfileRepository profileRepository;
+    @Mock GithubRepositoryAnalysisRepository analysisRepository;
+    @Mock GithubSyncStatusRepository syncStatusRepository;
+    @Mock RepositoryFilter repositoryFilter;
+    @Mock RepositoryFileAnalyzer analyzer;
+    @Mock AesTokenEncryptor aesTokenEncryptor;
+    @Mock ApplicationEventPublisher eventPublisher;
+
+    GithubAnalysisServiceImpl service;
+
+    GithubSyncStatus syncStatus;
+    GithubProfile profile;
+
+    @BeforeEach
+    void setUp() {
+        service = new GithubAnalysisServiceImpl(
+                githubClient, profileRepository, analysisRepository,
+                syncStatusRepository, repositoryFilter, List.of(analyzer),
+                aesTokenEncryptor, eventPublisher);
+
+        syncStatus = GithubSyncStatus.queued(1L);
+        setField(syncStatus, "id", "sync-1");
+
+        profile = GithubProfile.createPublic(1L, "testuser");
+
+        when(syncStatusRepository.getByIdOrThrow("sync-1")).thenReturn(syncStatus);
+        when(syncStatusRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(profileRepository.getByUserIdOrThrow(1L)).thenReturn(profile);
+        when(profileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void runSync_includedRepo_analyzesAndSavesSkills() {
+        RepositorySnapshot snapshot = new RepositorySnapshot("42", "my-repo", "user/my-repo",
+                "testuser", "main", "Java", false, 100, List.of());
+        List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("build.gradle", "content", "sha1"));
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
+        when(analysisRepository.findByUserIdAndGithubRepositoryId(1L, "42")).thenReturn(Optional.empty());
+        when(githubClient.fetchRepositoryFiles(null, "testuser", "my-repo")).thenReturn(files);
+        when(analyzer.analyze("user/my-repo", files))
+                .thenReturn(List.of(new RepositoryFileAnalyzer.SkillFinding("Spring Boot", EvidenceStrength.STRONG)));
+        when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runSync(1L, "sync-1", false);
+
+        ArgumentCaptor<GithubRepositoryAnalysis> captor = ArgumentCaptor.forClass(GithubRepositoryAnalysis.class);
+        verify(analysisRepository).save(captor.capture());
+        assertThat(captor.getValue().getSkills()).contains("Spring Boot");
+        assertThat(captor.getValue().getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+
+        verify(eventPublisher).publishEvent(any(GithubSyncedEvent.class));
+        assertThat(syncStatus.getAnalyzedCount()).isEqualTo(1);
+        assertThat(syncStatus.getStatus()).isEqualTo(SyncStatus.COMPLETED);
+    }
+
+    @Test
+    void runSync_excludedByFilter_incrementsExcludedCount() {
+        RepositorySnapshot snapshot = new RepositorySnapshot("1", "fork-repo", "user/fork-repo",
+                "user", "main", "HTML", true, 10, List.of());
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(false);
+
+        service.runSync(1L, "sync-1", false);
+
+        assertThat(syncStatus.getExcludedCount()).isEqualTo(1);
+        assertThat(syncStatus.getAnalyzedCount()).isEqualTo(0);
+        verify(analysisRepository, never()).save(any());
+    }
+
+    @Test
+    void runSync_unchangedContentHash_marksSkipped() {
+        RepositorySnapshot snapshot = new RepositorySnapshot("99", "stable-repo", "user/stable-repo",
+                "user", "main", "Java", false, 50, List.of());
+        List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("build.gradle", "content", "abc123"));
+
+        GithubRepositoryAnalysis existing = GithubRepositoryAnalysis.create(1L, "99", "stable-repo", "user/stable-repo");
+        // pre-set contentHash to match what computeContentHash would return for "abc123"
+        // We'll use force=false and verify it skips when hash matches
+        existing.markAnalyzed(List.of("Java"), computeHashOf("abc123"));
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
+        when(analysisRepository.findByUserIdAndGithubRepositoryId(1L, "99")).thenReturn(Optional.of(existing));
+        when(githubClient.fetchRepositoryFiles(null, "user", "stable-repo")).thenReturn(files);
+        when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runSync(1L, "sync-1", false);
+
+        assertThat(syncStatus.getSkippedCount()).isEqualTo(1);
+        verify(analyzer, never()).analyze(any(), any());
+    }
+
+    @Test
+    void runSync_force_reAnalyzesEvenIfUnchanged() {
+        RepositorySnapshot snapshot = new RepositorySnapshot("55", "repo", "user/repo",
+                "user", "main", "Java", false, 50, List.of());
+        List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("build.gradle", "x", "sha-x"));
+
+        GithubRepositoryAnalysis existing = GithubRepositoryAnalysis.create(1L, "55", "repo", "user/repo");
+        existing.markAnalyzed(List.of("Java"), computeHashOf("sha-x"));
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
+        when(analysisRepository.findByUserIdAndGithubRepositoryId(1L, "55")).thenReturn(Optional.of(existing));
+        when(githubClient.fetchRepositoryFiles(null, "user", "repo")).thenReturn(files);
+        when(analyzer.analyze(any(), any())).thenReturn(List.of(new RepositoryFileAnalyzer.SkillFinding("Gradle", EvidenceStrength.STRONG)));
+        when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runSync(1L, "sync-1", true);
+
+        assertThat(syncStatus.getAnalyzedCount()).isEqualTo(1);
+        assertThat(syncStatus.getSkippedCount()).isEqualTo(0);
+        verify(analyzer).analyze(any(), any());
+    }
+
+    private String computeHashOf(String sha) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(sha.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.Base64.getEncoder().encodeToString(hash);
+        } catch (Exception e) {
+            return sha;
+        }
+    }
+
+    private void setField(Object target, String fieldName, Object value) {
+        try {
+            Field f = target.getClass().getDeclaredField(fieldName);
+            f.setAccessible(true);
+            f.set(target, value);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+}
