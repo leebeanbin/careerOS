@@ -38,6 +38,7 @@ public class Job {
     @Indexed private JobStatus status;
     private String lastSeenRunId;
     private int consecutiveMissingRuns;
+    private List<Double> embedding;
     private LocalDateTime postedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -101,6 +102,15 @@ public class Job {
         if (!isActive()) {
             throw new DomainException(ErrorCode.JOB_NOT_FOUND, "만료된 공고입니다.");
         }
+    }
+
+    public void updateEmbedding(List<Double> embedding) {
+        this.embedding = embedding;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public boolean hasEmbedding() {
+        return embedding != null && !embedding.isEmpty();
     }
 
     public void updateFromNormalization(RoleCategory roleCategory, RemoteType remoteType,
