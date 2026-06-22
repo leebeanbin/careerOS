@@ -1,0 +1,56 @@
+# CareerOS Wiki
+
+CareerOS is an AI Career Advisor for developers.
+
+This wiki is the project knowledge base for both developers and AI agents. It follows a Karpathy-style context engineering approach: important project behavior, domain rules, AI usage, prompts, and implementation conventions are written down in files that can be loaded before work starts.
+
+## System Overview
+
+```text
+Resume PDF
+  -> Resume Analysis
+  -> Candidate Graph
+
+GitHub
+  -> Repository Analysis
+  -> Evidence
+  -> Candidate Graph
+
+Job Sources
+  -> Collectors
+  -> Raw Jobs
+  -> Normalized Jobs
+  -> Search + Matching
+
+Candidate Graph + Jobs
+  -> Match Engine
+  -> Advisor Dashboard
+  -> Apply Link
+```
+
+## Core Wiki Pages
+
+- [architecture.md](architecture.md) — system architecture and openFinance-aligned structure
+- [conventions.md](conventions.md) — coding, testing, and commit conventions
+- [extending.md](extending.md) — new domain and feature checklist
+- [agent-tasks.md](agent-tasks.md) — task-to-context routing table
+
+## Backend Domain Pages
+
+- [backend/ai.md](backend/ai.md) — AI provider, prompt, validation, fallback rules
+- [backend/resume.md](backend/resume.md) — resume upload and analysis
+- [backend/candidate.md](backend/candidate.md) — Candidate Graph and evidence model
+- [backend/github.md](backend/github.md) — GitHub sync and repository analysis
+- [backend/job.md](backend/job.md) — raw and normalized job model
+- [backend/collector.md](backend/collector.md) — job collector strategy pattern
+- [backend/sources.md](backend/sources.md) — source API/web collection policy
+- [backend/matching.md](backend/matching.md) — match scoring and explanation
+- [backend/advisor.md](backend/advisor.md) — advisor dashboard and reports
+- [backend/taxonomy.md](backend/taxonomy.md) — skill and role taxonomy, seed data
+- [backend/notification.md](backend/notification.md) — in-app career event notifications
+
+## Related Specs
+
+- [../docs/specs/07_OpenFinance_Aligned_System_Structure.md](../docs/specs/07_OpenFinance_Aligned_System_Structure.md)
+- [../docs/specs/08_Backend_Class_Blueprint.md](../docs/specs/08_Backend_Class_Blueprint.md)
+- [../docs/specs/09_OpenFinance_Code_Quality_Analysis.md](../docs/specs/09_OpenFinance_Code_Quality_Analysis.md)

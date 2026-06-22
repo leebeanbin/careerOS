@@ -1,0 +1,119 @@
+# AI Usage
+
+CareerOS uses AI through a wiki-documented, provider-abstracted, fallback-safe design.
+
+This is the Karpathy-style rule for this project: prompts, assumptions, examples, failure modes, and model routing live here so future agents do not rediscover them from code.
+
+## Provider Configuration
+
+```yaml
+app:
+  ai:
+    provider: ${AI_PROVIDER:openai}      # openai | claude | mock
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model:
+      extraction: gpt-4o-mini
+      advisor: gpt-4o
+      embedding: text-embedding-3-small
+    timeout-seconds: 30
+    max-retries: 2
+```
+
+`provider=openai` — uses `OpenAiCompatibleAiClient` (RestClient against `base-url`). Compatible with Ollama, DeepSeek, Gemini OpenAI-compatible, or OpenAI itself.
+
+`provider=mock` — uses `StubAiStructuredExtractor` (always returns hardcoded stub data). Used in all test profiles (`application-test.yml`).
+
+`ClaudeAiClient` (Anthropic Messages API) is planned but not yet implemented.
+
+## AiStructuredExtractorImpl — Retry Logic
+
+`AiStructuredExtractorImpl` (active when `provider=openai`) wraps `AiClient` with:
+- Retry up to `max-retries` times per `AiFallbackPolicy.shouldRetry()`.
+- On `INVALID_JSON`: appends stricter JSON-only instruction to system prompt on retry.
+- On `RATE_LIMIT`: exponential backoff via `AiFallbackPolicy.retryDelayMs()`.
+- Each attempt (success or failure) is persisted to `ai_call_history` via `AuditService` (never throws).
+- After all retries exhausted: throws `DomainException(RESUME_ANALYSIS_FAILED)`.
+
+## AiJsonParser
+
+Strips markdown code fences (```json … ```) before parsing. Uses a permissive ObjectMapper copy (`FAIL_ON_UNKNOWN_PROPERTIES=false`) so new AI-response fields do not break existing schemas. Throws `AiCallException(INVALID_JSON)` on parse failure.
+
+## AI Use Cases
+
+- Resume structured extraction.
+- GitHub evidence extraction.
+- Job normalization.
+- Match explanation.
+- Advisor summary.
+
+## Rules
+
+- AI never becomes the source of truth.
+- AI output must be validated.
+- AI claims must cite evidence where possible.
+- Matching score is deterministic.
+- Advisor can explain and prioritize but cannot invent facts.
+
+## Model Routing (per use case)
+
+| Use Case | Model size | Notes |
+|---|---|---|
+| Resume extraction | small/medium (gpt-4o-mini) | structured JSON, cheap |
+| GitHub evidence extraction | small/medium | per-repo, high volume |
+| Job normalization | small/medium | high volume, batch |
+| Match explanation | small/medium | deterministic template preferred |
+| Advisor summary | medium/large | context-rich, user-visible |
+| Candidate embedding | text-embedding-3-small | 1536 dims |
+| Job embedding | text-embedding-3-small | 1536 dims |
+| Vision (README screenshots) | deferred Phase 2 | — |
+
+Always use the smallest model that produces acceptable quality. Upgrade only when output quality is measurably insufficient.
+
+## AI Output Validation Pipeline
+
+Every AI call must pass all 5 steps before the result is accepted:
+
+```text
+1. JSON parse           — raw response must be valid JSON, else INVALID_JSON
+2. Schema validation    — must match declared response schema (required fields)
+3. Confidence threshold — confidence < 0.3 → LOW_CONFIDENCE (flag, not discard)
+4. Required fields      — non-nullable fields (title, skills) must not be null/empty
+5. Taxonomy mapping     — skill names mapped to SkillTaxonomy aliases where possible
+```
+
+## Failure Type Taxonomy
+
+| Failure type | Retry | Behavior |
+|---|---|---|
+| TIMEOUT | yes (max 2) | same prompt, longer timeout |
+| RATE_LIMIT | yes (wait) | exponential backoff, up to provider reset time |
+| INVALID_JSON | yes (1) | add stricter JSON-only instruction to retry prompt |
+| SCHEMA_VALIDATION_FAILED | yes (1) | add schema violation detail to retry prompt |
+| LOW_CONFIDENCE | no | accept result, flag for human review or fallback |
+| PROVIDER_ERROR (5xx) | yes (2) | retry with backoff |
+
+After max retries exhausted: throw `AiCallException` → service catches → use fallback path.
+
+## Fallbacks
+
+| Use Case | AI Failure Behavior |
+|---|---|
+| Resume analysis | mark analysis failed with reason |
+| GitHub analysis | keep repo sync, mark analysis failed |
+| Job normalization | mark job `NEEDS_REVIEW` |
+| Match explanation | deterministic template |
+| Advisor report | rule-based summary (`RuleBasedAdvisorFallback`) |
+
+## Prompt Style
+
+All prompts must request JSON only and include:
+
+- Schema.
+- Unknown/null rule.
+- Evidence requirement.
+- No unsupported assumptions rule.
+
+## Wiki Update Rule
+
+If a prompt changes, update this page or the relevant domain page in the same commit.
