@@ -3,9 +3,14 @@ package com.careeros.domain.job.repository;
 import com.careeros.domain.job.dto.JobSearchQuery;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.entity.JobStatus;
+import com.mongodb.MongoCommandException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
@@ -16,6 +21,7 @@ import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
+@Slf4j
 public class MongoJobRepository implements JobRepository {
 
     private final MongoTemplate mongoTemplate;
@@ -92,5 +98,48 @@ public class MongoJobRepository implements JobRepository {
         return Optional.ofNullable(mongoTemplate.findOne(
                 Query.query(Criteria.where("source").is(source).and("sourceJobId").is(sourceJobId)),
                 Job.class));
+    }
+
+    /**
+     * Atlas Vector Search via $vectorSearch aggregation stage.
+     * Requires a Vector Search index named "job_embedding_idx" on the "embedding" field (1536 dims, cosine).
+     * Falls back to empty list if the index does not exist (e.g., local MongoDB without Atlas).
+     *
+     * Index definition (create once in Atlas UI or mongosh):
+     * {
+     *   "type": "vectorSearch",
+     *   "fields": [{ "type": "vector", "path": "embedding", "numDimensions": 1536, "similarity": "cosine" }]
+     * }
+     */
+    @Override
+    public List<Job> findSimilarJobs(List<Double> embedding, String excludeJobId, int limit) {
+        if (embedding == null || embedding.isEmpty()) return List.of();
+        try {
+            Document vectorSearchStage = new Document("$vectorSearch", new Document()
+                    .append("index", "job_embedding_idx")
+                    .append("path", "embedding")
+                    .append("queryVector", embedding)
+                    .append("numCandidates", Math.max(limit * 10, 100))
+                    .append("limit", limit + 1));  // +1 to account for potential self-match exclusion
+
+            Document matchStage = new Document("$match", new Document()
+                    .append("status", "ACTIVE")
+                    .append("_id", new Document("$ne", excludeJobId)));
+
+            Document limitStage = new Document("$limit", limit);
+
+            AggregationOperation rawVectorSearch = ctx -> vectorSearchStage;
+            AggregationOperation rawMatch = ctx -> matchStage;
+            AggregationOperation rawLimit = ctx -> limitStage;
+
+            Aggregation aggregation = Aggregation.newAggregation(rawVectorSearch, rawMatch, rawLimit);
+            return mongoTemplate.aggregate(aggregation, "jobs", Job.class).getMappedResults();
+        } catch (MongoCommandException e) {
+            log.warn("Vector search unavailable (index not found or non-Atlas MongoDB): {}", e.getErrorMessage());
+            return List.of();
+        } catch (Exception e) {
+            log.warn("Vector search failed: {}", e.getMessage());
+            return List.of();
+        }
     }
 }

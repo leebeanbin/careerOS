@@ -16,6 +16,7 @@ public interface JobRepository {
     List<Job> findByStatus(JobStatus status);
     List<Job> searchJobs(JobSearchQuery query, String lastId, int limit);
     Optional<Job> findBySourceAndSourceJobId(String source, String sourceJobId);
+    List<Job> findSimilarJobs(List<Double> embedding, String excludeJobId, int limit);
 
     default Job getByIdOrThrow(String id) {
         return findById(id).orElseThrow(
