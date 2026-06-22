@@ -1,0 +1,149 @@
+package com.careeros.domain.match.service;
+
+import com.careeros.domain.candidate.entity.CandidateGraph;
+import com.careeros.domain.candidate.entity.CandidatePreference;
+import com.careeros.domain.candidate.repository.CandidateGraphRepository;
+import com.careeros.domain.candidate.repository.CandidatePreferenceRepository;
+import com.careeros.domain.job.entity.Job;
+import com.careeros.domain.job.repository.JobRepository;
+import com.careeros.domain.match.dto.MatchDto;
+import com.careeros.domain.match.entity.Match;
+import com.careeros.domain.match.entity.MatchExplanation;
+import com.careeros.domain.match.entity.ScoreBreakdown;
+import com.careeros.domain.match.event.MatchCalculatedEvent;
+import com.careeros.domain.match.event.StrongMatchFoundEvent;
+import com.careeros.domain.match.repository.MatchRepository;
+import com.careeros.domain.match.repository.RedisMatchCacheRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class MatchServiceImpl implements MatchService {
+
+    private final MatchRepository matchRepository;
+    private final RedisMatchCacheRepository matchCacheRepository;
+    private final CandidateGraphRepository candidateGraphRepository;
+    private final CandidatePreferenceRepository candidatePreferenceRepository;
+    private final JobRepository jobRepository;
+    private final MatchCalculator matchCalculator;
+    private final MatchExplanationBuilder explanationBuilder;
+    private final ApplicationEventPublisher eventPublisher;
+    private final MeterRegistry meterRegistry;
+
+    @Override
+    public List<MatchDto.ListItem> listMatches(Long userId) {
+        return matchCacheRepository.findTop(userId).orElseGet(() -> {
+            List<MatchDto.ListItem> items = matchRepository.findByUserId(userId).stream()
+                    .map(m -> toListItem(m, null))
+                    .toList();
+            matchCacheRepository.putTop(userId, items);
+            return items;
+        });
+    }
+
+    @Override
+    public MatchDto.DetailResponse getMatch(String matchId, Long userId) {
+        Match match = matchRepository.getByIdOrThrow(matchId);
+        match.assertOwnership(userId);
+        return toDetailResponse(match);
+    }
+
+    @Override
+    public void calculateMatch(Long userId, String jobId) {
+        CandidateGraph graph = candidateGraphRepository.findByUserId(userId)
+                .orElse(null);
+        if (graph == null) {
+            log.warn("No candidate graph found for userId={}, skipping match calculation", userId);
+            return;
+        }
+
+        Job job = jobRepository.findById(jobId).orElse(null);
+        if (job == null || !job.isActive()) {
+            log.warn("Job {} not found or not active, skipping match calculation", jobId);
+            return;
+        }
+
+        CandidatePreference preference = candidatePreferenceRepository.findByUserId(userId)
+                .orElse(CandidatePreference.defaultPreference(userId));
+
+        Match match = matchRepository.findByUserIdAndJobId(userId, jobId)
+                .orElse(Match.pending(userId, jobId));
+
+        double previousScore = match.getScore();
+
+        try {
+            ScoreBreakdown breakdown = matchCalculator.calculate(graph, job, preference);
+            MatchExplanation explanation = explanationBuilder.build(graph, job, preference, breakdown);
+            match.applyScore(breakdown, explanation, graph.getVersion());
+            matchRepository.save(match);
+
+            eventPublisher.publishEvent(new MatchCalculatedEvent(match.getId(), userId, breakdown.getTotal(), previousScore));
+
+            if (match.isStrongMatch()) {
+                eventPublisher.publishEvent(new StrongMatchFoundEvent(userId, match.getId(), breakdown.getTotal()));
+            }
+
+            log.debug("Match calculated: userId={} jobId={} score={}", userId, jobId, breakdown.getTotal());
+            meterRegistry.counter("careeros.match.calculation.total", "status", "success").increment();
+        } catch (Exception e) {
+            log.error("Match calculation failed: userId={} jobId={}", userId, jobId, e);
+            match.markFailed();
+            matchRepository.save(match);
+            meterRegistry.counter("careeros.match.calculation.total", "status", "failure").increment();
+        }
+    }
+
+    private MatchDto.ListItem toListItem(Match match, String jobTitle) {
+        return new MatchDto.ListItem(
+                match.getId(),
+                match.getJobId(),
+                jobTitle,
+                null,
+                match.getScore(),
+                match.getStatus(),
+                match.isStale(),
+                match.getCalculatedAt()
+        );
+    }
+
+    private MatchDto.DetailResponse toDetailResponse(Match match) {
+        MatchDto.ScoreBreakdownDto breakdownDto = match.getScoreBreakdown() == null ? null :
+                new MatchDto.ScoreBreakdownDto(
+                        match.getScoreBreakdown().getSkillScore(),
+                        match.getScoreBreakdown().getEvidenceScore(),
+                        match.getScoreBreakdown().getRoleScore(),
+                        match.getScoreBreakdown().getPreferenceScore(),
+                        match.getScoreBreakdown().getFreshnessScore(),
+                        match.getScoreBreakdown().getTotal()
+                );
+
+        MatchDto.ExplanationDto explanationDto = match.getExplanation() == null ? null :
+                new MatchDto.ExplanationDto(
+                        match.getExplanation().getSummary(),
+                        match.getExplanation().getMatchedSkills(),
+                        match.getExplanation().getMissingSkills(),
+                        match.getExplanation().getPreferenceMismatches(),
+                        match.getExplanation().getGeneratedBy()
+                );
+
+        return new MatchDto.DetailResponse(
+                match.getId(),
+                match.getJobId(),
+                null,
+                null,
+                match.getScore(),
+                match.getStatus(),
+                match.isStale(),
+                breakdownDto,
+                explanationDto,
+                match.getCalculatedAt()
+        );
+    }
+}
