@@ -1,5 +1,5 @@
 package com.careeros.domain.job.entity;
 
 public enum JobSource {
-    GREENHOUSE, LEVER, ASHBY, SARAMIN, UNKNOWN
+    GREENHOUSE, LEVER, ASHBY, SARAMIN, WANTED, REMOTEOK, UNKNOWN
 }
