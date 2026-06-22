@@ -36,7 +36,7 @@ public class JobController {
 
         JobSearchQuery query = new JobSearchQuery(
                 keyword, country, roleCategory, employmentType,
-                remoteType, experienceLevel, source, skill, size);
+                remoteType, experienceLevel, source, skill, size, userId);
 
         return ApiResponse.success(jobService.searchJobs(query, cursor), "공고 목록을 조회했습니다.");
     }

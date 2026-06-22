@@ -1,0 +1,17 @@
+### CareerOS - Candidate API
+
+### 후보자 그래프 조회
+GET http://localhost:8080/api/v1/candidates/me/graph
+Authorization: Bearer {{accessToken}}
+
+### 후보자 선호도 업데이트
+PATCH http://localhost:8080/api/v1/candidates/me/preferences
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "countries": ["KR", "US"],
+  "employmentTypes": ["FULL_TIME", "CONTRACT"],
+  "remoteTypes": ["REMOTE", "HYBRID"],
+  "roleCategories": ["BACKEND_ENGINEER", "FULL_STACK_ENGINEER"]
+}

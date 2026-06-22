@@ -14,8 +14,16 @@ public record JobSearchQuery(
         ExperienceLevel experienceLevel,
         String source,
         String skill,
-        int size
+        int size,
+        Long userId
 ) {
+    public JobSearchQuery(String keyword, String country, RoleCategory roleCategory,
+                          EmploymentType employmentType, RemoteType remoteType,
+                          ExperienceLevel experienceLevel, String source, String skill, int size) {
+        this(keyword, country, roleCategory, employmentType, remoteType, experienceLevel,
+                source, skill, size, null);
+    }
+
     public JobSearchQuery {
         if (size <= 0 || size > 100) size = 20;
     }

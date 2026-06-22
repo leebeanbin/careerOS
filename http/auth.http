@@ -1,0 +1,29 @@
+### CareerOS - Auth API
+### 로컬 서버: http://localhost:8080
+### 공통 변수 파일: http-client.env.json 참조
+
+### 회원가입
+POST http://localhost:8080/api/v1/auth/signup
+Content-Type: application/json
+
+{
+  "email": "test@careeros.dev",
+  "password": "password123",
+  "name": "테스트유저"
+}
+
+### 로그인 (응답의 accessToken을 복사해서 http-client.env.json에 저장)
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@careeros.dev",
+  "password": "password123"
+}
+
+### 토큰 재발급 (refreshToken 쿠키 필요)
+POST http://localhost:8080/api/v1/auth/reissue
+
+### 로그아웃
+POST http://localhost:8080/api/v1/auth/logout
+Authorization: Bearer {{accessToken}}

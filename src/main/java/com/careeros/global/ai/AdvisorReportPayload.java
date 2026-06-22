@@ -1,0 +1,16 @@
+package com.careeros.global.ai;
+
+import java.util.List;
+
+public record AdvisorReportPayload(
+        String headline,
+        String summary,
+        List<RecommendedJobItem> recommendedJobs,
+        List<SkillGapItem> missingSkills,
+        List<NextActionItem> nextActions
+) {
+    public record RecommendedJobItem(String jobId, String title, String companyName, double score,
+                                     String applyUrl, String narrative) {}
+    public record SkillGapItem(String skillName, int priority, String reason) {}
+    public record NextActionItem(String priority, String type, String description, String skillName) {}
+}

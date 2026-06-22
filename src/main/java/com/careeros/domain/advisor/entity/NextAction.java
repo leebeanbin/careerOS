@@ -21,4 +21,13 @@ public class NextAction {
         a.description = description;
         return a;
     }
+
+    public static NextAction of(String priority, String type, String description, String skillName) {
+        NextAction a = new NextAction();
+        a.priority = priority != null ? priority : "MEDIUM";
+        a.type = type != null ? type : "GENERAL";
+        a.description = description;
+        a.skillName = skillName;
+        return a;
+    }
 }

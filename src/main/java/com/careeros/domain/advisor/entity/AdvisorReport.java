@@ -1,5 +1,7 @@
 package com.careeros.domain.advisor.entity;
 
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -57,5 +59,11 @@ public class AdvisorReport {
     public void fail() {
         this.status = ReportStatus.FAILED;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void assertOwnership(Long requestUserId) {
+        if (!this.userId.equals(requestUserId)) {
+            throw new DomainException(ErrorCode.FORBIDDEN);
+        }
     }
 }

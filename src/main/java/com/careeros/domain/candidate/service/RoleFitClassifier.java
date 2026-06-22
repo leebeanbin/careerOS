@@ -11,10 +11,13 @@ import java.util.Map;
 public class RoleFitClassifier {
 
     private static final Map<String, List<String>> ROLE_SKILL_MAP = Map.of(
-            "백엔드", List.of("Java", "Spring Boot", "Spring", "PostgreSQL", "MySQL", "Redis"),
-            "프론트엔드", List.of("React", "Vue", "TypeScript", "JavaScript", "CSS"),
-            "풀스택", List.of("Java", "React", "TypeScript", "Spring Boot"),
-            "데이터", List.of("Python", "SQL", "Spark", "Kafka", "Airflow")
+            "BACKEND_ENGINEER",   List.of("Java", "Spring Boot", "Spring", "Kotlin", "Go", "PostgreSQL", "MySQL", "Redis"),
+            "FRONTEND_ENGINEER",  List.of("React", "Vue", "Next.js", "TypeScript", "JavaScript"),
+            "FULLSTACK_ENGINEER", List.of("Java", "Spring Boot", "React", "TypeScript", "JavaScript"),
+            "DATA_ENGINEER",      List.of("Python", "SQL", "Spark", "Kafka", "Airflow"),
+            "ML_ENGINEER",        List.of("Python", "PyTorch", "TensorFlow", "Scikit-learn"),
+            "DEVOPS_ENGINEER",    List.of("Docker", "Kubernetes", "AWS", "GCP", "Terraform"),
+            "MOBILE_ENGINEER",    List.of("Kotlin", "Swift", "React Native", "Flutter")
     );
 
     public List<RoleFitProfile> classify(List<CandidateSkill> skills) {
@@ -26,8 +29,7 @@ public class RoleFitClassifier {
                     long matched = entry.getValue().stream()
                             .filter(s -> skillNames.stream().anyMatch(n -> n.equalsIgnoreCase(s)))
                             .count();
-                    double score = entry.getValue().isEmpty() ? 0 :
-                            (double) matched / entry.getValue().size();
+                    double score = (double) matched / entry.getValue().size();
                     return RoleFitProfile.of(entry.getKey(), score);
                 })
                 .filter(r -> r.getFitScore() > 0)
@@ -38,6 +40,6 @@ public class RoleFitClassifier {
         return profiles.stream()
                 .max((a, b) -> Double.compare(a.getFitScore(), b.getFitScore()))
                 .map(RoleFitProfile::getRoleCategory)
-                .orElse(null);
+                .orElse("UNKNOWN");
     }
 }

@@ -10,4 +10,5 @@ public interface AiStructuredExtractor {
     NormalizedJobData normalizeJob(String title, String description, String country);
     String explainMatch(String candidateSummary, String jobDescription);
     List<String> extractGithubSkills(String readmeContent);
+    AdvisorReportPayload generateAdvisorReport(String candidateProfileJson, String topJobsJson);
 }

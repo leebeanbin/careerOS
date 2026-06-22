@@ -250,4 +250,47 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             return List.of();
         }
     }
+
+    // ── Advisor Report Generation ────────────────────────────────────────────────
+
+    private static final String ADVISOR_REPORT_USE_CASE = "ADVISOR_REPORT";
+
+    private static final String ADVISOR_REPORT_SYSTEM_PROMPT = """
+            You are an AI career advisor. Given a candidate profile and their top job matches,
+            generate a structured career report. Return ONLY a JSON object with this structure:
+            {
+              "headline": "Short 1-line career summary",
+              "summary": "2-3 sentence career narrative highlighting strengths and focus area",
+              "recommendedJobs": [
+                {"jobId":"id","title":"title","companyName":"corp","score":85.0,"applyUrl":"url","narrative":"1-2 sentences why this job fits"}
+              ],
+              "missingSkills": [
+                {"skillName":"Kubernetes","priority":1,"reason":"Required in 3 of your top matches"}
+              ],
+              "nextActions": [
+                {"priority":"HIGH","type":"SKILL_GAP","description":"Learn Kubernetes basics","skillName":"Kubernetes"}
+              ]
+            }
+            Keep each narrative under 30 words. List at most 5 recommended jobs, 5 missing skills, 3 next actions.
+            """;
+
+    @Override
+    public AdvisorReportPayload generateAdvisorReport(String candidateProfileJson, String topJobsJson) {
+        String model = props.getModel().getAdvisor();
+        String userContent = "Candidate profile:\n" + candidateProfileJson
+                + "\n\nTop job matches:\n" + topJobsJson;
+        long startMs = System.currentTimeMillis();
+        try {
+            AiClient.AiClientResponse response = aiClient.call(
+                    model, ADVISOR_REPORT_SYSTEM_PROMPT, userContent, ADVISOR_REPORT_USE_CASE);
+            auditService.recordAiCall(AiCallHistory.success(
+                    ADVISOR_REPORT_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+            return aiJsonParser.parse(response.content(), AdvisorReportPayload.class);
+        } catch (AiCallException e) {
+            auditService.recordAiCall(AiCallHistory.failure(
+                    ADVISOR_REPORT_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+            log.warn("Advisor report AI call failed: {}", e.getMessage());
+            throw e;
+        }
+    }
 }

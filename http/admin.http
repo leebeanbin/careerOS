@@ -1,0 +1,37 @@
+### CareerOS - Admin API (내부 API)
+
+### 헬스 체크
+GET http://localhost:8080/actuator/health
+
+### 전체 소스 Job 수집 실행
+POST http://localhost:8080/internal/api/v1/collectors/jobs/run
+Content-Type: application/json
+
+{}
+
+### 특정 소스만 수집 실행 (Greenhouse + Lever)
+POST http://localhost:8080/internal/api/v1/collectors/jobs/run
+Content-Type: application/json
+
+{
+  "sources": ["GREENHOUSE", "LEVER"],
+  "force": false
+}
+
+### 강제 수집 실행 (캐시 무시)
+POST http://localhost:8080/internal/api/v1/collectors/jobs/run
+Content-Type: application/json
+
+{
+  "sources": ["GREENHOUSE"],
+  "force": true
+}
+
+### Saramin 수집 실행
+POST http://localhost:8080/internal/api/v1/collectors/jobs/run
+Content-Type: application/json
+
+{
+  "sources": ["SARAMIN"],
+  "force": false
+}

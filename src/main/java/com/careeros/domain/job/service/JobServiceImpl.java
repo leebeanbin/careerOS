@@ -6,10 +6,11 @@ import com.careeros.domain.job.entity.ApplyClick;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.entity.SavedJob;
 import com.careeros.domain.job.event.ApplyClickedEvent;
-import com.careeros.domain.job.event.JobExpiredEvent;
 import com.careeros.domain.job.repository.ApplyClickRepository;
 import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.job.repository.SavedJobRepository;
+import com.careeros.domain.match.entity.Match;
+import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.global.common.CursorEncoder;
 import com.careeros.global.common.CursorResponse;
 import com.careeros.global.exception.DomainException;
@@ -20,6 +21,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +32,7 @@ public class JobServiceImpl implements JobService {
     private final JobRepository jobRepository;
     private final SavedJobRepository savedJobRepository;
     private final ApplyClickRepository applyClickRepository;
+    private final MatchRepository matchRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -49,16 +53,15 @@ public class JobServiceImpl implements JobService {
         boolean hasNext = jobs.size() > query.size();
         List<Job> page = hasNext ? jobs.subList(0, query.size()) : jobs;
 
+        Map<String, Integer> matchScoreByJobId = buildMatchScoreMap(query.userId(), page);
+
         List<JobDto.SearchItem> items = page.stream()
                 .map(j -> new JobDto.SearchItem(
-                        j.getId(),
-                        j.getTitle(),
-                        j.getCompanyName(),
-                        j.getCountry(),
+                        j.getId(), j.getTitle(), j.getCompanyName(), j.getCountry(),
                         j.getRemoteType() != null ? j.getRemoteType().name() : null,
                         j.getEmploymentType() != null ? j.getEmploymentType().name() : null,
                         j.getSource() != null ? j.getSource().name() : null,
-                        null,   // matchScore — populated by matching engine in M7
+                        matchScoreByJobId.get(j.getId()),
                         j.hasApplyUrl(),
                         j.getPostedAt()
                 ))
@@ -72,6 +75,13 @@ public class JobServiceImpl implements JobService {
     public JobDto.DetailResponse getJob(String jobId, Long userId) {
         Job job = jobRepository.getByIdOrThrow(jobId);
 
+        Integer matchScore = null;
+        if (userId != null) {
+            matchScore = matchRepository.findByUserIdAndJobId(userId, jobId)
+                    .map(m -> (int) Math.round(m.getScore()))
+                    .orElse(null);
+        }
+
         List<JobDto.SkillItem> required = job.getRequiredSkills().stream()
                 .map(s -> new JobDto.SkillItem(s.getSkillName(), s.getWeight()))
                 .toList();
@@ -80,12 +90,9 @@ public class JobServiceImpl implements JobService {
                 .toList();
 
         return new JobDto.DetailResponse(
-                job.getId(),
-                job.getTitle(),
+                job.getId(), job.getTitle(),
                 new JobDto.CompanyInfo(job.getCompanyName()),
-                job.getDescription(),
-                required,
-                preferred,
+                job.getDescription(), required, preferred,
                 job.getCountry(),
                 job.getRemoteType() != null ? job.getRemoteType().name() : null,
                 job.getEmploymentType() != null ? job.getEmploymentType().name() : null,
@@ -123,17 +130,29 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public List<JobDto.SearchItem> getSavedJobs(Long userId) {
+        Map<String, Integer> matchScoreByJobId = matchRepository.findByUserId(userId).stream()
+                .filter(m -> !m.isStale())
+                .collect(Collectors.toMap(Match::getJobId, m -> (int) Math.round(m.getScore()), (a, b) -> a));
+
         return savedJobRepository.findByUserId(userId).stream()
                 .map(s -> jobRepository.findById(s.getJobId()).orElse(null))
                 .filter(j -> j != null)
                 .map(j -> new JobDto.SearchItem(
-                        j.getId(), j.getTitle(), j.getCompanyName(),
-                        j.getCountry(),
+                        j.getId(), j.getTitle(), j.getCompanyName(), j.getCountry(),
                         j.getRemoteType() != null ? j.getRemoteType().name() : null,
                         j.getEmploymentType() != null ? j.getEmploymentType().name() : null,
                         j.getSource() != null ? j.getSource().name() : null,
-                        null, j.hasApplyUrl(), j.getPostedAt()
+                        matchScoreByJobId.get(j.getId()),
+                        j.hasApplyUrl(), j.getPostedAt()
                 ))
                 .toList();
+    }
+
+    private Map<String, Integer> buildMatchScoreMap(Long userId, List<Job> jobs) {
+        if (userId == null || jobs.isEmpty()) return Map.of();
+        List<String> jobIds = jobs.stream().map(Job::getId).toList();
+        return matchRepository.findByUserId(userId).stream()
+                .filter(m -> !m.isStale() && jobIds.contains(m.getJobId()))
+                .collect(Collectors.toMap(Match::getJobId, m -> (int) Math.round(m.getScore()), (a, b) -> a));
     }
 }

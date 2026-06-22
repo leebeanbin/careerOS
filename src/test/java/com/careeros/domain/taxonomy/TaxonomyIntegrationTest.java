@@ -20,7 +20,7 @@ class TaxonomyIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data.length()").value(23));
+                .andExpect(jsonPath("$.data.length()").value(32));
     }
 
     @Test
@@ -29,6 +29,6 @@ class TaxonomyIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data.length()").value(9));
+                .andExpect(jsonPath("$.data.length()").value(10));
     }
 }

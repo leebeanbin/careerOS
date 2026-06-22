@@ -7,6 +7,7 @@ import com.careeros.domain.job.event.ApplyClickedEvent;
 import com.careeros.domain.job.repository.ApplyClickRepository;
 import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.job.repository.SavedJobRepository;
+import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.global.common.CursorResponse;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
@@ -35,6 +36,7 @@ class JobServiceTest {
     @Mock JobRepository jobRepository;
     @Mock SavedJobRepository savedJobRepository;
     @Mock ApplyClickRepository applyClickRepository;
+    @Mock MatchRepository matchRepository;
     @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks JobServiceImpl jobService;
 
@@ -84,6 +86,7 @@ class JobServiceTest {
     void getJob_returnsDetailResponse() {
         Job job = buildJob("job-1", "Backend Engineer");
         when(jobRepository.getByIdOrThrow("job-1")).thenReturn(job);
+        when(matchRepository.findByUserIdAndJobId(1L, "job-1")).thenReturn(Optional.empty());
 
         JobDto.DetailResponse detail = jobService.getJob("job-1", 1L);
 
@@ -176,6 +179,7 @@ class JobServiceTest {
         SavedJob saved = SavedJob.of(1L, "job-1");
         when(savedJobRepository.findByUserId(1L)).thenReturn(List.of(saved));
         when(jobRepository.findById("job-1")).thenReturn(Optional.of(job));
+        when(matchRepository.findByUserId(1L)).thenReturn(List.of());
 
         List<JobDto.SearchItem> result = jobService.getSavedJobs(1L);
 

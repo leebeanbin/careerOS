@@ -1,0 +1,18 @@
+### CareerOS - User API
+
+### 내 프로필 조회
+GET http://localhost:8080/api/v1/users/me
+Authorization: Bearer {{accessToken}}
+
+### 내 프로필 수정
+PATCH http://localhost:8080/api/v1/users/me
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "수정된이름"
+}
+
+### 계정 탈퇴 (soft-delete)
+DELETE http://localhost:8080/api/v1/users/me
+Authorization: Bearer {{accessToken}}

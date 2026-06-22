@@ -1,0 +1,26 @@
+### CareerOS - Advisor API
+
+### 어드바이저 리포트 생성 요청 (비동기)
+POST http://localhost:8080/api/v1/advisor/report
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "reason": "MANUAL"
+}
+
+### 어드바이저 대시보드 조회
+GET http://localhost:8080/api/v1/advisor/dashboard
+Authorization: Bearer {{accessToken}}
+
+### 리포트 목록 조회
+GET http://localhost:8080/api/v1/advisor/reports
+Authorization: Bearer {{accessToken}}
+
+### 리포트 목록 페이지네이션
+GET http://localhost:8080/api/v1/advisor/reports?page=0&size=10
+Authorization: Bearer {{accessToken}}
+
+### 리포트 상세 조회
+GET http://localhost:8080/api/v1/advisor/reports/{{reportId}}
+Authorization: Bearer {{accessToken}}

@@ -39,4 +39,11 @@ public class AdvisorController {
         return ResponseEntity.ok(ApiResponse.success(
                 advisorService.listReports(userId, page, size), "리포트 목록 조회 성공"));
     }
+
+    @GetMapping("/reports/{reportId}")
+    public ResponseEntity<ApiResponse<AdvisorDto.ReportDetailResponse>> getReport(
+            @PathVariable String reportId, @CurrentUser Long userId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                advisorService.getReport(userId, reportId), "리포트 상세 조회 성공"));
+    }
 }

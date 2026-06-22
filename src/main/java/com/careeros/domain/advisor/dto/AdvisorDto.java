@@ -40,4 +40,17 @@ public class AdvisorDto {
     ) {}
 
     public record ReportSummary(String reportId, ReportType reportType, LocalDateTime createdAt, boolean stale) {}
+
+    public record ReportDetailResponse(
+            String reportId,
+            String headline,
+            String summary,
+            List<RecommendedJobItem> recommendedJobs,
+            List<RecommendedJobItem> applyNowList,
+            List<SkillGapItem> missingSkills,
+            List<NextActionItem> nextActions,
+            ReportType reportType,
+            ReportStatus status,
+            LocalDateTime createdAt
+    ) {}
 }

@@ -6,7 +6,15 @@ import com.careeros.domain.advisor.event.AdvisorReportGeneratedEvent;
 import com.careeros.domain.advisor.repository.AdvisorReportRepository;
 import com.careeros.domain.advisor.repository.RedisAdvisorCacheRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
+import com.careeros.domain.candidate.entity.CandidateSkill;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
+import com.careeros.domain.job.entity.Job;
+import com.careeros.domain.job.repository.JobRepository;
+import com.careeros.domain.match.entity.Match;
+import com.careeros.domain.match.repository.MatchRepository;
+import com.careeros.global.ai.AdvisorReportPayload;
+import com.careeros.global.ai.AiCallException;
+import com.careeros.global.ai.AiStructuredExtractor;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +25,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -26,6 +36,9 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final AdvisorReportRepository reportRepository;
     private final RedisAdvisorCacheRepository advisorCacheRepository;
     private final CandidateGraphRepository graphRepository;
+    private final MatchRepository matchRepository;
+    private final JobRepository jobRepository;
+    private final AiStructuredExtractor aiExtractor;
     private final RuleBasedAdvisorFallback fallback;
     private final ApplicationEventPublisher eventPublisher;
     private final RedisQueueConsumer redisQueueConsumer;
@@ -46,9 +59,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     public AdvisorDto.DashboardResponse getDashboard(Long userId) {
         return advisorCacheRepository.find(userId).orElseGet(() -> {
             AdvisorReport report = reportRepository.findLatestByUserId(userId).orElse(null);
-            if (report == null) {
-                return null;
-            }
+            if (report == null) return null;
             AdvisorDto.DashboardResponse response = toResponse(report);
             advisorCacheRepository.put(userId, response);
             return response;
@@ -68,6 +79,13 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     @Override
+    public AdvisorDto.ReportDetailResponse getReport(Long userId, String reportId) {
+        AdvisorReport report = reportRepository.getByIdOrThrow(reportId);
+        report.assertOwnership(userId);
+        return toDetailResponse(report);
+    }
+
+    @Override
     public void generateReport(String reportId, Long userId, String reason) {
         AdvisorReport report = reportRepository.getByIdOrThrow(reportId);
         CandidateGraph graph = graphRepository.findByUserId(userId).orElse(null);
@@ -75,17 +93,100 @@ public class AdvisorServiceImpl implements AdvisorService {
         if (graph == null) {
             report.fail();
             reportRepository.save(report);
+            log.warn("Advisor report failed — no graph: userId={}", userId);
             return;
         }
 
         try {
-            fallback.populate(report, graph, userId);
+            boolean aiSucceeded = tryAiReport(report, graph, userId);
+            if (!aiSucceeded) {
+                log.info("AI advisor failed, using rule-based fallback: reportId={}", reportId);
+                fallback.populate(report, graph, userId);
+            }
             reportRepository.save(report);
-            eventPublisher.publishEvent(new AdvisorReportGeneratedEvent(userId, reportId, report.getReportType(), reason));
+            eventPublisher.publishEvent(
+                    new AdvisorReportGeneratedEvent(userId, reportId, report.getReportType(), reason));
+            advisorCacheRepository.invalidate(userId);
         } catch (Exception e) {
             log.error("Advisor report generation failed: reportId={}", reportId, e);
             report.fail();
             reportRepository.save(report);
+        }
+    }
+
+    private boolean tryAiReport(AdvisorReport report, CandidateGraph graph, Long userId) {
+        try {
+            String profileJson = buildCandidateProfileJson(graph);
+            String jobsJson = buildTopJobsJson(userId);
+            AdvisorReportPayload payload = aiExtractor.generateAdvisorReport(profileJson, jobsJson);
+
+            List<RecommendedJob> recommended = payload.recommendedJobs() == null ? List.of() :
+                    payload.recommendedJobs().stream()
+                            .map(j -> RecommendedJob.of(j.jobId(), j.title(), j.companyName(),
+                                    j.score(), j.applyUrl(), j.narrative()))
+                            .toList();
+
+            List<RecommendedJob> applyNow = recommended.stream()
+                    .filter(r -> r.getApplyUrl() != null && !r.getApplyUrl().isBlank())
+                    .filter(r -> r.getScore() > 70)
+                    .toList();
+
+            List<SkillGap> gaps = payload.missingSkills() == null ? List.of() :
+                    payload.missingSkills().stream()
+                            .map(g -> SkillGap.of(g.skillName(), g.priority(), g.reason()))
+                            .toList();
+
+            List<NextAction> actions = payload.nextActions() == null ? List.of() :
+                    payload.nextActions().stream()
+                            .map(a -> NextAction.of(a.priority(), a.type(), a.description(), a.skillName()))
+                            .toList();
+
+            report.complete(payload.headline(), payload.summary(),
+                    recommended, applyNow, gaps, actions, ReportType.AI);
+            return true;
+        } catch (AiCallException e) {
+            log.warn("AI advisor report call failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private String buildCandidateProfileJson(CandidateGraph graph) {
+        try {
+            record ProfileSummary(String primaryRole, List<String> skills, int version) {}
+            List<String> skillNames = graph.getSkills() == null ? List.of() :
+                    graph.getSkills().stream().map(CandidateSkill::getSkillName).toList();
+            return objectMapper.writeValueAsString(
+                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillNames, graph.getVersion()));
+        } catch (JsonProcessingException e) {
+            return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[]}";
+        }
+    }
+
+    private String buildTopJobsJson(Long userId) {
+        try {
+            List<Match> topMatches = matchRepository.findByUserId(userId).stream()
+                    .filter(m -> !m.isStale())
+                    .limit(5)
+                    .toList();
+
+            List<Object> jobItems = topMatches.stream()
+                    .map(m -> {
+                        Optional<Job> job = jobRepository.findById(m.getJobId());
+                        if (job.isEmpty()) return null;
+                        Job j = job.get();
+                        record JobItem(String jobId, String title, String company, double score,
+                                       String applyUrl, List<String> missingSkills) {}
+                        List<String> missing = m.getExplanation() != null
+                                ? m.getExplanation().getMissingSkills() : List.of();
+                        return (Object) new JobItem(j.getId(), j.getTitle(), j.getCompanyName(),
+                                m.getScore(), j.getApplyUrl(), missing);
+                    })
+                    .filter(item -> item != null)
+                    .toList();
+
+            return objectMapper.writeValueAsString(jobItems);
+        } catch (JsonProcessingException e) {
+            return "[]";
         }
     }
 
@@ -99,31 +200,42 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
     }
 
+    private AdvisorDto.ReportDetailResponse toDetailResponse(AdvisorReport r) {
+        return new AdvisorDto.ReportDetailResponse(
+                r.getId(), r.getHeadline(), r.getSummary(),
+                mapRecommended(r.getRecommendedJobs()), mapRecommended(r.getApplyNowList()),
+                mapGaps(r.getMissingSkills()), mapActions(r.getNextActions()),
+                r.getReportType(), r.getStatus(), r.getCreatedAt()
+        );
+    }
+
     private AdvisorDto.DashboardResponse toResponse(AdvisorReport r) {
-        List<AdvisorDto.RecommendedJobItem> jobs = r.getRecommendedJobs() == null ? List.of() :
-                r.getRecommendedJobs().stream().map(j ->
-                        new AdvisorDto.RecommendedJobItem(j.getJobId(), j.getTitle(), j.getCompanyName(),
-                                j.getScore(), j.getApplyUrl(), j.getNarrative())).toList();
-
-        List<AdvisorDto.RecommendedJobItem> applyNow = r.getApplyNowList() == null ? List.of() :
-                r.getApplyNowList().stream().map(j ->
-                        new AdvisorDto.RecommendedJobItem(j.getJobId(), j.getTitle(), j.getCompanyName(),
-                                j.getScore(), j.getApplyUrl(), j.getNarrative())).toList();
-
-        List<AdvisorDto.SkillGapItem> gaps = r.getMissingSkills() == null ? List.of() :
-                r.getMissingSkills().stream().map(g ->
-                        new AdvisorDto.SkillGapItem(g.getSkillName(), g.getPriority(), g.getReason())).toList();
-
-        List<AdvisorDto.NextActionItem> actions = r.getNextActions() == null ? List.of() :
-                r.getNextActions().stream().map(a ->
-                        new AdvisorDto.NextActionItem(a.getPriority(), a.getType(), a.getDescription(), a.getSkillName())).toList();
-
         return new AdvisorDto.DashboardResponse(
                 r.getId(), r.getHeadline(), r.getSummary(),
-                jobs, applyNow, gaps, actions,
+                mapRecommended(r.getRecommendedJobs()), mapRecommended(r.getApplyNowList()),
+                mapGaps(r.getMissingSkills()), mapActions(r.getNextActions()),
                 r.getReportType(), r.getStatus(),
                 r.getStatus() != ReportStatus.READY,
                 r.getCreatedAt()
         );
+    }
+
+    private List<AdvisorDto.RecommendedJobItem> mapRecommended(List<RecommendedJob> list) {
+        if (list == null) return List.of();
+        return list.stream().map(j -> new AdvisorDto.RecommendedJobItem(
+                j.getJobId(), j.getTitle(), j.getCompanyName(),
+                j.getScore(), j.getApplyUrl(), j.getNarrative())).toList();
+    }
+
+    private List<AdvisorDto.SkillGapItem> mapGaps(List<SkillGap> list) {
+        if (list == null) return List.of();
+        return list.stream().map(g -> new AdvisorDto.SkillGapItem(
+                g.getSkillName(), g.getPriority(), g.getReason())).toList();
+    }
+
+    private List<AdvisorDto.NextActionItem> mapActions(List<NextAction> list) {
+        if (list == null) return List.of();
+        return list.stream().map(a -> new AdvisorDto.NextActionItem(
+                a.getPriority(), a.getType(), a.getDescription(), a.getSkillName())).toList();
     }
 }

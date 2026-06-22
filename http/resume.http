@@ -1,0 +1,33 @@
+### CareerOS - Resume API
+
+### 이력서 업로드 (PDF 파일)
+POST http://localhost:8080/api/v1/resumes
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="resume.pdf"
+Content-Type: application/pdf
+
+< /path/to/your/resume.pdf
+--boundary--
+
+### 이력서 목록 조회
+GET http://localhost:8080/api/v1/resumes
+Authorization: Bearer {{accessToken}}
+
+### 이력서 상세 조회
+GET http://localhost:8080/api/v1/resumes/{{resumeId}}
+Authorization: Bearer {{accessToken}}
+
+### 이력서 분석 결과 조회
+GET http://localhost:8080/api/v1/resumes/{{resumeId}}/analysis
+Authorization: Bearer {{accessToken}}
+
+### 이력서 활성화
+PATCH http://localhost:8080/api/v1/resumes/{{resumeId}}/active
+Authorization: Bearer {{accessToken}}
+
+### 이력서 삭제
+DELETE http://localhost:8080/api/v1/resumes/{{resumeId}}
+Authorization: Bearer {{accessToken}}

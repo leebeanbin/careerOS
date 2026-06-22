@@ -34,4 +34,16 @@ public class StubAiStructuredExtractor implements AiStructuredExtractor {
     public List<String> extractGithubSkills(String readmeContent) {
         return List.of();
     }
+
+    @Override
+    public AdvisorReportPayload generateAdvisorReport(String candidateProfileJson, String topJobsJson) {
+        log.debug("StubAiStructuredExtractor: returning stub advisor report");
+        return new AdvisorReportPayload(
+                "커리어 요약 (Stub)",
+                "스텁 어드바이저 리포트입니다.",
+                List.of(),
+                List.of(),
+                List.of()
+        );
+    }
 }
