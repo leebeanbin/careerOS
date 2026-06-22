@@ -69,4 +69,18 @@ public class MongoMatchRepository implements MatchRepository {
                 new Update().set("status", MatchStatus.STALE).set("updatedAt", LocalDateTime.now()),
                 Match.class);
     }
+
+    @Override
+    public void deleteByJobId(String jobId) {
+        mongoTemplate.remove(
+                Query.query(Criteria.where("jobId").is(jobId)),
+                Match.class);
+    }
+
+    @Override
+    public int countByUserId(Long userId) {
+        return (int) mongoTemplate.count(
+                Query.query(Criteria.where("userId").is(userId)),
+                Match.class);
+    }
 }

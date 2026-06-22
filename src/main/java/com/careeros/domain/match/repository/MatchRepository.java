@@ -15,6 +15,8 @@ public interface MatchRepository {
     List<Match> findByJobId(String jobId);
     void markStaleByUserId(Long userId);
     void markStaleByJobId(String jobId);
+    void deleteByJobId(String jobId);
+    int countByUserId(Long userId);
 
     default Match getByIdOrThrow(String id) {
         return findById(id).orElseThrow(
