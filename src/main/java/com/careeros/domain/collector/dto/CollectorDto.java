@@ -21,4 +21,15 @@ public class CollectorDto {
             LocalDateTime startedAt,
             LocalDateTime completedAt
     ) {}
+
+    public record RunHistoryItem(
+            String runId,
+            String source,
+            String status,
+            int collectedCount,
+            int upsertedCount,
+            int failedCount,
+            LocalDateTime startedAt,
+            LocalDateTime completedAt
+    ) {}
 }

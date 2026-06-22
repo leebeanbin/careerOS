@@ -10,4 +10,5 @@ public interface CollectionRunRepository {
     CollectionRun save(CollectionRun run);
     Optional<CollectionRun> findById(String id);
     List<CollectionRun> findBySource(JobSource source);
+    List<CollectionRun> findRecent(int limit);
 }
