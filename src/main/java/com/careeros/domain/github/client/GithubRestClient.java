@@ -163,4 +163,41 @@ public class GithubRestClient implements GithubClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record GithubContentJson(String path, String content, String encoding, String sha) {}
+
+    @Override
+    public List<String> fetchPinnedRepositoryNames(String username, String token) {
+        String query = """
+                {"query": "{ user(login: \\"%s\\") { pinnedItems(first: 6, types: REPOSITORY) { nodes { ... on Repository { name } } } } }"}
+                """.formatted(username);
+        try {
+            RestClient.RequestHeadersSpec<?> request = apiClient.post()
+                    .uri("https://api.github.com/graphql")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(query);
+            if (token != null) request = request.header("Authorization", "Bearer " + token);
+
+            String body = request.retrieve().body(String.class);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> root = objectMapper.readValue(body, Map.class);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = (Map<String, Object>) root.get("data");
+            if (data == null) return List.of();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> user = (Map<String, Object>) data.get("user");
+            if (user == null) return List.of();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> pinnedItems = (Map<String, Object>) user.get("pinnedItems");
+            if (pinnedItems == null) return List.of();
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> nodes = (List<Map<String, Object>>) pinnedItems.get("nodes");
+            if (nodes == null) return List.of();
+            return nodes.stream()
+                    .map(n -> (String) n.get("name"))
+                    .filter(name -> name != null)
+                    .toList();
+        } catch (Exception e) {
+            log.warn("GitHub pinned repo fetch failed for {}: {}", username, e.getMessage());
+            return List.of();
+        }
+    }
 }

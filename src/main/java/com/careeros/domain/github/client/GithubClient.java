@@ -13,4 +13,6 @@ public interface GithubClient {
     List<RepositorySnapshot> fetchRepositories(String username, String token);
 
     List<GithubRepositoryFile> fetchRepositoryFiles(String token, String owner, String repo);
+
+    List<String> fetchPinnedRepositoryNames(String username, String token);
 }
