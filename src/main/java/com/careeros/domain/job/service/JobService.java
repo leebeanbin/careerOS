@@ -1,0 +1,14 @@
+package com.careeros.domain.job.service;
+
+import com.careeros.domain.job.dto.JobDto;
+import com.careeros.domain.job.dto.JobSearchQuery;
+import com.careeros.global.common.CursorResponse;
+
+public interface JobService {
+    CursorResponse<JobDto.SearchItem> searchJobs(JobSearchQuery query, String cursor);
+    JobDto.DetailResponse getJob(String jobId, Long userId);
+    JobDto.ApplyClickResponse recordApplyClick(String jobId, Long userId);
+    void saveJob(String jobId, Long userId);
+    void unsaveJob(String jobId, Long userId);
+    java.util.List<JobDto.SearchItem> getSavedJobs(Long userId);
+}

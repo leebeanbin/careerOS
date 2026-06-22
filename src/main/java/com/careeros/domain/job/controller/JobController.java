@@ -1,0 +1,74 @@
+package com.careeros.domain.job.controller;
+
+import com.careeros.domain.job.dto.JobDto;
+import com.careeros.domain.job.dto.JobSearchQuery;
+import com.careeros.domain.job.entity.EmploymentType;
+import com.careeros.domain.job.entity.ExperienceLevel;
+import com.careeros.domain.job.entity.RemoteType;
+import com.careeros.domain.job.entity.RoleCategory;
+import com.careeros.domain.job.service.JobService;
+import com.careeros.global.common.ApiResponse;
+import com.careeros.global.common.CursorResponse;
+import com.careeros.global.security.CurrentUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/jobs")
+@RequiredArgsConstructor
+public class JobController {
+
+    private final JobService jobService;
+
+    @GetMapping
+    public ApiResponse<CursorResponse<JobDto.SearchItem>> searchJobs(
+            @CurrentUser Long userId,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) RoleCategory roleCategory,
+            @RequestParam(required = false) EmploymentType employmentType,
+            @RequestParam(required = false) RemoteType remoteType,
+            @RequestParam(required = false) ExperienceLevel experienceLevel,
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) String skill,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String cursor) {
+
+        JobSearchQuery query = new JobSearchQuery(
+                keyword, country, roleCategory, employmentType,
+                remoteType, experienceLevel, source, skill, size);
+
+        return ApiResponse.success(jobService.searchJobs(query, cursor), "공고 목록을 조회했습니다.");
+    }
+
+    @GetMapping("/{jobId}")
+    public ApiResponse<JobDto.DetailResponse> getJob(
+            @CurrentUser Long userId,
+            @PathVariable String jobId) {
+        return ApiResponse.success(jobService.getJob(jobId, userId), "공고 상세를 조회했습니다.");
+    }
+
+    @PostMapping("/{jobId}/apply-click")
+    public ApiResponse<JobDto.ApplyClickResponse> applyClick(
+            @CurrentUser Long userId,
+            @PathVariable String jobId) {
+        return ApiResponse.success(jobService.recordApplyClick(jobId, userId), "지원 링크를 반환했습니다.");
+    }
+
+    @PostMapping("/{jobId}/save")
+    public ApiResponse<Void> saveJob(@CurrentUser Long userId, @PathVariable String jobId) {
+        jobService.saveJob(jobId, userId);
+        return ApiResponse.success(null, "공고를 저장했습니다.");
+    }
+
+    @DeleteMapping("/{jobId}/save")
+    public ApiResponse<Void> unsaveJob(@CurrentUser Long userId, @PathVariable String jobId) {
+        jobService.unsaveJob(jobId, userId);
+        return ApiResponse.success(null, "저장 공고를 삭제했습니다.");
+    }
+
+    @GetMapping("/saved")
+    public ApiResponse<java.util.List<JobDto.SearchItem>> getSavedJobs(@CurrentUser Long userId) {
+        return ApiResponse.success(jobService.getSavedJobs(userId), "저장 공고 목록을 조회했습니다.");
+    }
+}

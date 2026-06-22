@@ -1,0 +1,23 @@
+package com.careeros.domain.job.repository;
+
+import com.careeros.domain.job.dto.JobSearchQuery;
+import com.careeros.domain.job.entity.Job;
+import com.careeros.domain.job.entity.JobStatus;
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface JobRepository {
+    Job save(Job job);
+    Optional<Job> findById(String id);
+    List<Job> findByStatus(JobStatus status);
+    List<Job> searchJobs(JobSearchQuery query, String lastId, int limit);
+    Optional<Job> findBySourceAndSourceJobId(String source, String sourceJobId);
+
+    default Job getByIdOrThrow(String id) {
+        return findById(id).orElseThrow(
+                () -> new DomainException(ErrorCode.JOB_NOT_FOUND, "공고를 찾을 수 없습니다."));
+    }
+}
