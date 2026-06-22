@@ -481,6 +481,75 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 
 ---
 
+---
+
+## Harness Engine & Agent Pipeline
+
+> 기존 M0–M10 구현 완료 후 추가된 AI 오케스트레이션 레이어.
+
+### global/ai/harness/ — 핵심 타입
+- [x] `AgentIntent` enum: `DAILY_DIGEST`, `RESUME_MATCHING`, `ONBOARDING`
+- [x] `AgentContext` immutable record — `with(key,value)` 체이닝
+- [x] `AgentStep`, `AgentPlan`, `AgentMemory`, `InMemoryAgentMemory`
+- [x] `AgentTool<I,O>`, `AgentToolRegistry`
+- [x] `AgentEvaluator`, `DefaultAgentEvaluator` — `AiJsonParser` 위임
+- [x] `AgentRetryManager`, `FallbackPolicyAgentRetryManager` — `AiFallbackPolicy` 위임
+- [x] `HarnessLogger` — `AuditService` + MDC runId 래핑
+- [x] `AgentWorkflowEngine`, `SequentialAgentWorkflowEngine`
+- [x] `AgentContextBuilder`, `DefaultAgentContextBuilder`
+- [x] `AgentPlanner`, `DefaultAgentPlanner` — DAILY_DIGEST / RESUME_MATCHING / ONBOARDING (`@Primary`)
+- [x] `HarnessProperties` — `@ConfigurationProperties("app.harness")`
+- [x] `HarnessEngine`, `HarnessEngineImpl`
+
+### global/ai/harness/token/
+- [x] `TokenBudgetManager` — step별 max chars 예산 (`app.harness.budget.*`)
+- [x] `TextTruncationStrategy`, `SmartTruncationStrategy` — 앞 70% + 뒤 30%, `[...중략...]`
+
+### global/ai/harness/context/
+- [x] `ContextPruner` — 스텝 완료 후 원본 데이터 제거
+
+### global/outbound/ — 멀티채널 알림
+- [x] `NotificationChannel` interface
+- [x] `DiscordWebhookChannel` — POST /careeros/jobs/daily, X-Webhook-Secret 헤더
+- [x] `TelegramNotificationChannel` — `@ConditionalOnProperty("app.telegram.enabled")`
+- [x] `NotificationChannelRouter` — 채널별 실패 격리
+
+### domain/github/strategy/
+- [x] `PinnedRepoStrategy` — GitHub GraphQL `user.pinnedItems(first:6)`
+- [x] `HeuristicRepoStrategy` — README/size/language 점수, max 9개
+- [x] `HybridRepoSelectionStrategy` — UserDesignated → Pinned → Heuristic, 최대 15개
+
+### domain/digest/ — DailyDigestAgent
+- [x] `JobDigestRecord` entity + repository (`{jobId, digestDate}` 복합 인덱스)
+- [x] 5개 스텝: FetchNewJobsStep → ScoreJobsForAllUsersStep → DeduplicateDigestStep → FormatDigestStep → PostToWebhookStep
+- [x] `DailyDigestAgent` (interface + impl)
+- [x] `DailyDigestScheduler` — `@ConditionalOnProperty`, cron `0 0 8 * * *`
+
+### domain/agent/ — ResumeMatchingAgent
+- [x] 4개 스텝: LoadCandidateContextStep → FindSimilarJobsStep → BatchScoreJobsStep → GenerateMatchNarrativeStep
+- [x] `ResumeMatchingAgent` (interface + impl), `ResumeMatchingResult` dto
+
+### domain/onboarding/ — OnboardingAgent
+- [x] `OnboardingSession` entity + repository (TTL 7일)
+- [x] 4개 스텝: ValidateCareerGoalStep → ProcessResumeUploadStep → AnalyzePinnedReposStep → BuildInitialGraphStep
+
+### AgentTool 구현체
+- [x] `MatchCalculatorTool` (`match.calculate`)
+- [x] `FindSimilarJobsTool` (`job.findSimilar`)
+- [x] `FindJobsSince24hTool` (`job.findSince24h`)
+- [x] `GenerateNarrativeTool` (`ai.explainMatch`)
+
+### Tests
+- [x] `HybridRepoSelectionStrategyTest` — designated first, max 15, dedup, heuristic fill
+- [x] `HeuristicRepoStrategyTest` — fork/size exclusion, README ranking, max 9 limit
+- [x] `PinnedRepoStrategyTest` — matching repos, empty pins, pinnedMax, case-insensitive
+- [x] `BatchScoreJobsStepTest` — top10 descending, scoredJobs in context, no preference
+
+### Wiki
+- [x] `wiki/backend/harness.md`
+
+---
+
 ## Phase 2: Vector Search (Post-MVP)
 
 > These items are deferred until MongoDB Atlas Vector Search is provisioned and M10 is complete.

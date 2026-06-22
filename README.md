@@ -48,6 +48,92 @@ global/{common,exception,security,lock,config,aop,ai,storage}
 | `notification` | In-app career event notifications |
 | `taxonomy` | Skill and role taxonomy with alias normalization |
 | `audit` | AI call history logging |
+| `digest` | Daily job digest pipeline (DailyDigestAgent, 08:00 UTC scheduler) |
+| `agent` | ResumeMatchingAgent — similarity search + AI narrative generation |
+| `onboarding` | Guided onboarding flow driven by dinobot (CAREER_GOAL → RESUME → GITHUB → COMPLETE) |
+
+### Global Modules
+
+| Module | Responsibility |
+|---|---|
+| `global/ai/harness` | Harness Engine — multi-step AI workflow orchestration |
+| `global/outbound` | NotificationChannelRouter (Discord webhook + Telegram) |
+
+---
+
+## Harness Engine
+
+`global/ai/harness/` is a multi-step AI workflow orchestration layer that sits above the existing `AiStructuredExtractorImpl`. It provides:
+
+- **AgentPlanner** — maps `AgentIntent` to an ordered `List<AgentStep>` (swappable with LLM-based planner via `app.harness.planner=llm`)
+- **AgentWorkflowEngine** — executes steps sequentially, accumulating output in an immutable `AgentContext`
+- **AgentRetryManager** — delegates to `AiFallbackPolicy` for retry decisions
+- **AgentEvaluator** — wraps `AiJsonParser` for schema validation on every AI output
+- **HarnessLogger** — propagates `runId` in MDC, delegates to `AuditService`
+- **TokenBudgetManager** — enforces per-step character budgets; `SmartTruncationStrategy` keeps the front 70% + back 30%
+- **ContextPruner** — drops raw data keys after a step finishes to prevent memory bloat
+
+All components are interfaces — swap implementations with `@Primary` + `@ConditionalOnProperty`.
+
+### Agents
+
+| Agent | Intent | Steps |
+|---|---|---|
+| `DailyDigestAgent` | `DAILY_DIGEST` | FetchNewJobs → ScoreForAllUsers → Deduplicate → Format → PostToWebhook |
+| `ResumeMatchingAgent` | `RESUME_MATCHING` | LoadContext → FindSimilarJobs → BatchScore → GenerateNarrative |
+| `OnboardingAgent` | `ONBOARDING` | ValidateCareerGoal → ProcessResume → AnalyzePinnedRepos → BuildInitialGraph |
+
+### GitHub Repository Selection
+
+`domain/github/strategy/` provides three strategies composed by `HybridRepoSelectionStrategy`:
+
+1. `UserDesignatedStrategy` — repos the user explicitly named during onboarding (highest priority)
+2. `PinnedRepoStrategy` — GitHub GraphQL pinned items (up to 6)
+3. `HeuristicRepoStrategy` — scored by README presence, push recency, star count, dependency files (up to 9)
+
+Hybrid result is deduplicated and capped at 15 repos.
+
+---
+
+## dinobot Integration
+
+CareerOS pushes job digests and onboarding events to [dinobot](https://github.com/leebeanbin/dinobot), a Discord + FastAPI bot.
+
+### How it works
+
+```
+CareerOS DailyDigestAgent
+  └── PostToWebhookStep
+        └── NotificationChannelRouter
+              ├── DiscordWebhookChannel  → POST dinobot /careeros/jobs/daily
+              └── TelegramNotificationChannel  → Telegram Bot API (direct)
+```
+
+### Required CareerOS config
+
+```yaml
+app:
+  dinobot:
+    base-url: ${DINOBOT_BASE_URL:http://localhost:8001}
+    webhook-secret: ${DINOBOT_WEBHOOK_SECRET:}
+  telegram:
+    enabled: ${TELEGRAM_ENABLED:false}
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+  digest:
+    scheduler:
+      enabled: ${DIGEST_SCHEDULER_ENABLED:false}
+      cron: ${DIGEST_CRON:0 0 8 * * *}
+  harness:
+    models:
+      generate-narrative: ${AI_MODEL_NARRATIVE:gpt-4o}
+      resume-extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}
+    budget:
+      resume-extraction: 8000
+      github-readme: 2000
+```
+
+See `docs/specs/` for the full spec and [dinobot README](https://github.com/leebeanbin/dinobot) for the receiving side.
 
 ---
 
