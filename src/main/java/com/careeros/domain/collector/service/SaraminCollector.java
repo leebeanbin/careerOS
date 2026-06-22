@@ -26,13 +26,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SaraminCollector implements JobCollector {
 
-    private static final String API_URL = "https://oapi.saramin.co.kr/job-search";
-
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
     @Value("${app.collector.saramin.access-key:}")
     private String accessKey;
+
+    @Value("${app.collector.saramin.api-url:https://oapi.saramin.co.kr/job-search}")
+    private String apiUrl;
 
     @Override
     public JobSource source() { return JobSource.SARAMIN; }
@@ -56,7 +57,7 @@ public class SaraminCollector implements JobCollector {
 
         try {
             while (true) {
-                String url = UriComponentsBuilder.fromHttpUrl(API_URL)
+                String url = UriComponentsBuilder.fromHttpUrl(apiUrl)
                         .queryParam("access-key", accessKey)
                         .queryParam("job_type", "1")
                         .queryParam("count", pageSize)
