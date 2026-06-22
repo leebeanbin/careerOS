@@ -1,0 +1,16 @@
+package com.careeros.domain.github.client;
+
+import java.util.List;
+
+public interface GithubClient {
+
+    record GithubUserProfile(String id, String login, String name) {}
+
+    String exchangeCodeForToken(String code);
+
+    GithubUserProfile fetchUserProfile(String token);
+
+    List<RepositorySnapshot> fetchRepositories(String username, String token);
+
+    List<GithubRepositoryFile> fetchRepositoryFiles(String token, String owner, String repo);
+}
