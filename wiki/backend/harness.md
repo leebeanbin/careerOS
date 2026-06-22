@@ -1,0 +1,153 @@
+# AI Harness Engine
+
+## 개요
+
+`global/ai/harness/` 패키지는 CareerOS의 멀티스텝 AI 워크플로우 조율 레이어다.
+기존 `AiStructuredExtractorImpl` 하나에 뭉쳐 있던 재시도·평가·로깅 로직을 분리하고,
+새 에이전트를 추가할 때 스텝만 만들면 되는 구조를 제공한다.
+
+---
+
+## 아키텍처
+
+```
+HarnessEngine.execute(intent, userId)
+  ├── AgentContextBuilder  ← 인텐트별 필요 도메인 데이터 프리로드
+  ├── AgentPlanner         ← 인텐트 → List<AgentStep> 결정
+  └── AgentWorkflowEngine  ← 스텝 순차 실행
+        └── per step:
+              ├── AgentRetryManager  ← AiFallbackPolicy 위임
+              └── HarnessLogger      ← AuditService + MDC runId
+```
+
+### 핵심 타입
+
+| 타입 | 역할 |
+|---|---|
+| `AgentIntent` | 워크플로우 종류 (DAILY_DIGEST, RESUME_MATCHING, ONBOARDING) |
+| `AgentContext` | 불변 데이터 컨테이너. `with(key, value)` → 새 인스턴스 |
+| `AgentStep` | 단위 작업 인터페이스 |
+| `AgentPlan` | intent + List<AgentStep> |
+| `AgentMemory` | 런타임 중간 결과 저장 (runId 스코프, finally에서 clear) |
+| `AgentTool` | 도메인 서비스를 이름 기반으로 래핑 |
+| `AgentToolRegistry` | name → AgentTool 맵 |
+
+---
+
+## 컴포넌트 교체 가능성
+
+모든 Harness 컴포넌트는 인터페이스다. `@Primary` + `@ConditionalOnProperty`로 교체.
+
+| 컴포넌트 | 인터페이스 | 교체 방법 |
+|---|---|---|
+| AI 모델 | `AiClient` | `app.ai.provider: claude` |
+| 스텝별 모델 | `app.harness.models.*` | yml 값 변경만 |
+| 플래너 | `AgentPlanner` | `app.harness.planner: llm` |
+| 평가기 | `AgentEvaluator` | `app.harness.evaluator: confidence` |
+| 재시도 | `AgentRetryManager` | `app.harness.retry: circuit-breaker` |
+| 툴 | `AgentTool` | 같은 `name()`으로 새 빈 |
+| 알림 채널 | `NotificationChannel` | 새 `@Component` 추가 |
+
+---
+
+## 에이전트 목록
+
+### DailyDigestAgent
+
+`domain/digest/` — 매일 08:00 KST 실행 (`DIGEST_SCHEDULER_ENABLED=true`로 활성화)
+
+스텝 순서:
+1. `FetchNewJobsStep` — 최근 24h 신규 공고 조회
+2. `ScoreJobsForAllUsersStep` — 전체 READY 사용자 × 공고 점수 계산 (유저당 top 5)
+3. `DeduplicateDigestStep` — `job_digest_records`로 중복 제거
+4. `FormatDigestStep` — `DinoJobDigestPayload` 조립
+5. `PostToWebhookStep` — `NotificationChannelRouter` 경유 Discord/Telegram 전송
+
+### ResumeMatchingAgent
+
+`domain/agent/` — API 트리거 또는 그래프 업데이트 후 호출
+
+스텝 순서:
+1. `LoadCandidateContextStep` — GraphStatus.READY 검증
+2. `FindSimilarJobsStep` — 스킬 텍스트 임베딩 → 벡터 유사 공고
+3. `BatchScoreJobsStep` — top 10 결정론적 점수화
+4. `GenerateMatchNarrativeStep` — AI 내러티브 생성 (실패 시 폴백 텍스트)
+
+### OnboardingAgent
+
+`domain/onboarding/` — dinobot `/onboard` 커맨드로 시작
+
+스텝 순서:
+1. `ValidateCareerGoalStep` — 커리어 목표 입력값 검증
+2. `ProcessResumeUploadStep` — 이력서 OCR → TokenBudgetManager(8000자) → 분석 트리거
+3. `AnalyzePinnedReposStep` — HybridRepoSelectionStrategy → GitHub 분석 트리거
+4. `BuildInitialGraphStep` — CandidateGraphBuilder.rebuild() → status READY 확인
+
+---
+
+## 토큰 최적화
+
+### TokenBudgetManager
+
+`global/ai/harness/token/`
+
+- `applyBudget(text, stepName)` — HarnessProperties에서 stepName별 max chars 조회 후 잘라냄
+- 설정: `app.harness.budget.resume-extraction: 8000`, `app.harness.budget.github-readme: 2000`
+
+### SmartTruncationStrategy
+
+앞 70% + 뒤 30% 보존, 중간에 `[...중략...]` 삽입
+
+### ContextPruner
+
+`global/ai/harness/context/`
+
+- 스텝 완료 후 대용량 원본 키 제거
+- `prune(ctx, "rawResumeText")` → 해당 키 없는 새 AgentContext 반환
+
+---
+
+## GitHub 레포 선택 전략
+
+`domain/github/strategy/`
+
+| 전략 | 설명 |
+|---|---|
+| `PinnedRepoStrategy` | GitHub GraphQL로 핀 레포 조회 |
+| `HeuristicRepoStrategy` | README·size·language 점수 기반 자동 추천 |
+| `UserDesignatedStrategy` | OnboardingSession.designatedRepos에서 로드 |
+| `HybridRepoSelectionStrategy` | UserDesignated → Pinned → Heuristic, 최대 15개 |
+
+---
+
+## 멀티채널 알림
+
+`global/outbound/`
+
+- `NotificationChannel` 인터페이스
+- `DiscordWebhookChannel` — dinobot POST `/careeros/jobs/daily`
+- `TelegramNotificationChannel` — `TELEGRAM_ENABLED=true`일 때만 등록
+- `NotificationChannelRouter` — 활성 채널 모두 호출, 개별 채널 실패 격리
+
+---
+
+## 설정
+
+```yaml
+app:
+  harness:
+    models:
+      generate-narrative: gpt-4o
+      resume-extraction: gpt-4o-mini
+    budget:
+      resume-extraction: 8000
+      github-readme: 2000
+  dinobot:
+    base-url: ${DINOBOT_BASE_URL:http://localhost:8001}
+    webhook-secret: ${DINOBOT_WEBHOOK_SECRET:}
+  telegram:
+    enabled: ${TELEGRAM_ENABLED:false}
+  digest:
+    scheduler:
+      enabled: ${DIGEST_SCHEDULER_ENABLED:false}
+```
