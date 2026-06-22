@@ -116,4 +116,25 @@ class MongoJobRepositoryTest extends BaseIntegrationTest {
 
         assertThat(result).isEmpty();
     }
+
+    @Test
+    void findByIds_returnsMatchingJobs() {
+        Job j1 = repository.save(activeJob("bulk-1", "Job One", "Corp A", "US",
+                RoleCategory.BACKEND_ENGINEER, RemoteType.REMOTE));
+        Job j2 = repository.save(activeJob("bulk-2", "Job Two", "Corp B", "US",
+                RoleCategory.FRONTEND_ENGINEER, RemoteType.HYBRID));
+        repository.save(activeJob("bulk-3", "Job Three", "Corp C", "US",
+                RoleCategory.DEVOPS_ENGINEER, RemoteType.ON_SITE));
+
+        List<Job> result = repository.findByIds(List.of(j1.getId(), j2.getId()));
+
+        assertThat(result).hasSize(2);
+        assertThat(result).extracting(Job::getTitle).containsExactlyInAnyOrder("Job One", "Job Two");
+    }
+
+    @Test
+    void findByIds_emptyInput_returnsEmpty() {
+        List<Job> result = repository.findByIds(List.of());
+        assertThat(result).isEmpty();
+    }
 }
