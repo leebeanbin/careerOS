@@ -1,0 +1,97 @@
+package com.careeros.domain.candidate.service;
+
+import com.careeros.domain.candidate.entity.*;
+import com.careeros.domain.candidate.event.CandidateGraphUpdatedEvent;
+import com.careeros.domain.candidate.repository.CandidateGraphRepository;
+import com.careeros.domain.github.entity.GithubRepositoryAnalysis;
+import com.careeros.domain.github.repository.GithubRepositoryAnalysisRepository;
+import com.careeros.domain.resume.entity.Resume;
+import com.careeros.domain.resume.entity.ResumeAnalysisResult;
+import com.careeros.domain.resume.repository.ResumeRepository;
+import com.careeros.domain.taxonomy.repository.MongoSkillTaxonomyRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class CandidateGraphBuilder {
+
+    private final CandidateGraphRepository graphRepository;
+    private final ResumeRepository resumeRepository;
+    private final GithubRepositoryAnalysisRepository githubAnalysisRepository;
+    private final MongoSkillTaxonomyRepository skillTaxonomyRepository;
+    private final SkillProfileBuilder skillProfileBuilder;
+    private final ProjectProfileBuilder projectProfileBuilder;
+    private final RoleFitClassifier roleFitClassifier;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void rebuild(Long userId, String resumeId) {
+        ResumeAnalysisResult analysisResult = null;
+
+        if (resumeId != null) {
+            Resume resume = resumeRepository.getByIdOrThrow(resumeId);
+            analysisResult = resume.getAnalysisResult();
+        } else {
+            // use the active resume if no specific resumeId
+            var activeResume = resumeRepository.findActiveByUserId(userId);
+            if (activeResume.isPresent()) {
+                analysisResult = activeResume.get().getAnalysisResult();
+            }
+        }
+
+        List<CandidateSkill> resumeSkills = skillProfileBuilder.build(analysisResult);
+        List<CandidateSkill> githubSkills = buildGithubSkills(userId);
+        List<CandidateSkill> skills = mergeSkills(resumeSkills, githubSkills);
+
+        List<CandidateProject> projects = projectProfileBuilder.build(analysisResult);
+        List<RoleFitProfile> roleFits = roleFitClassifier.classify(skills);
+        String primaryRole = roleFitClassifier.primaryRole(roleFits);
+
+        CandidateGraph graph = graphRepository.findByUserId(userId)
+                .orElseGet(() -> CandidateGraph.empty(userId));
+
+        graph.applyAnalysis(skills, projects, roleFits, primaryRole);
+        CandidateGraph saved = graphRepository.save(graph);
+
+        eventPublisher.publishEvent(new CandidateGraphUpdatedEvent(userId, saved.getId(), saved.getVersion()));
+        log.info("CandidateGraph rebuilt: userId={} version={}", userId, saved.getVersion());
+    }
+
+    private List<CandidateSkill> buildGithubSkills(Long userId) {
+        List<GithubRepositoryAnalysis> analyses = githubAnalysisRepository.findAllByUserId(userId);
+        Map<String, CandidateSkill> skillMap = new LinkedHashMap<>();
+        for (GithubRepositoryAnalysis analysis : analyses) {
+            if (analysis.getSkills() == null) continue;
+            String repoName = analysis.getFullName();
+            for (String skillName : analysis.getSkills()) {
+                String key = skillName.toLowerCase();
+                if (!skillMap.containsKey(key)) {
+                    String taxonomyId = skillTaxonomyRepository.findByAliasIgnoreCase(skillName)
+                            .map(t -> t.getSkillId())
+                            .orElse(null);
+                    SkillEvidence evidence = SkillEvidence.fromGithub(repoName, EvidenceStrength.STRONG);
+                    EvidenceSet evidenceSet = EvidenceSet.of(List.of(evidence));
+                    skillMap.put(key, CandidateSkill.withTaxonomy(skillName, taxonomyId, 0.6, EvidenceStrength.STRONG, evidenceSet));
+                }
+            }
+        }
+        return List.copyOf(skillMap.values());
+    }
+
+    private List<CandidateSkill> mergeSkills(List<CandidateSkill> resumeSkills, List<CandidateSkill> githubSkills) {
+        Map<String, CandidateSkill> merged = new LinkedHashMap<>();
+        resumeSkills.forEach(s -> merged.put(s.getSkillName().toLowerCase(), s));
+        githubSkills.forEach(s -> merged.putIfAbsent(s.getSkillName().toLowerCase(), s));
+        return List.copyOf(merged.values());
+    }
+}

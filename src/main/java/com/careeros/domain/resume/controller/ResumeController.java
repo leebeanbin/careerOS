@@ -1,0 +1,59 @@
+package com.careeros.domain.resume.controller;
+
+import com.careeros.domain.resume.dto.ResumeDto;
+import com.careeros.domain.resume.service.ResumeService;
+import com.careeros.global.common.ApiResponse;
+import com.careeros.global.security.CurrentUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@RequestMapping("/api/v1/resumes")
+@RequiredArgsConstructor
+public class ResumeController {
+
+    private final ResumeService resumeService;
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<ResumeDto.UploadResponse> upload(
+            @CurrentUser Long userId,
+            @RequestPart("file") MultipartFile file) {
+        return ApiResponse.success(resumeService.uploadResume(userId, file), "이력서가 업로드되었습니다.");
+    }
+
+    @GetMapping
+    public ApiResponse<ResumeDto.ListResponse> list(@CurrentUser Long userId) {
+        return ApiResponse.success(resumeService.list(userId), "이력서 목록을 조회했습니다.");
+    }
+
+    @GetMapping("/{resumeId}")
+    public ApiResponse<ResumeDto.DetailResponse> getDetail(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId) {
+        return ApiResponse.success(resumeService.getDetail(userId, resumeId), "이력서 상세를 조회했습니다.");
+    }
+
+    @GetMapping("/{resumeId}/analysis")
+    public ApiResponse<ResumeDto.AnalysisResponse> getAnalysis(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId) {
+        return ApiResponse.success(resumeService.getAnalysis(userId, resumeId), "이력서 분석 결과를 조회했습니다.");
+    }
+
+    @PatchMapping("/{resumeId}/active")
+    public ApiResponse<ResumeDto.SetActiveResponse> setActive(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId) {
+        return ApiResponse.success(resumeService.setActive(userId, resumeId), "이력서가 활성화되었습니다.");
+    }
+
+    @DeleteMapping("/{resumeId}")
+    public ApiResponse<Void> delete(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId) {
+        resumeService.deleteResume(userId, resumeId);
+        return ApiResponse.success(null, "이력서가 삭제되었습니다.");
+    }
+}

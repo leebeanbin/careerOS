@@ -1,0 +1,82 @@
+package com.careeros.domain.resume.entity;
+
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+import java.time.LocalDateTime;
+
+@Document(collection = "resumes")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Resume {
+
+    @Id
+    private String id;
+
+    @Indexed
+    private Long userId;
+
+    private String fileName;
+    private String storagePath;
+    private long fileSizeBytes;
+    private ResumeStatus status;
+    private boolean active;
+    private ResumeAnalysisResult analysisResult;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+
+    public static Resume create(Long userId, String fileName, String storagePath, long fileSizeBytes) {
+        Resume r = new Resume();
+        r.userId = userId;
+        r.fileName = fileName;
+        r.storagePath = storagePath;
+        r.fileSizeBytes = fileSizeBytes;
+        r.status = ResumeStatus.UPLOADED;
+        r.active = false;
+        r.createdAt = LocalDateTime.now();
+        r.updatedAt = LocalDateTime.now();
+        return r;
+    }
+
+    public void startAnalysis() {
+        this.status = ResumeStatus.ANALYZING;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void markAnalyzed(ResumeAnalysisResult result) {
+        this.analysisResult = result;
+        this.status = ResumeStatus.ANALYZED;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void markFailed(String reason) {
+        this.status = ResumeStatus.FAILED;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void activate() {
+        if (!status.isAnalyzed()) {
+            throw new DomainException(ErrorCode.INVALID_RESUME_STATUS,
+                    "분석이 완료된 이력서만 활성화할 수 있습니다. 현재 상태: " + status);
+        }
+        this.active = true;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void deactivate() {
+        this.active = false;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void assertOwnership(Long requestUserId) {
+        if (!this.userId.equals(requestUserId)) {
+            throw new DomainException(ErrorCode.FORBIDDEN);
+        }
+    }
+}
