@@ -42,6 +42,7 @@ public class NotificationEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onAdvisorReportGenerated(AdvisorReportGeneratedEvent event) {
+        boolean isWeekly = "WEEKLY".equalsIgnoreCase(event.triggerReason());
         try {
             Map<String, String> metadata = new HashMap<>();
             metadata.put("reportId", event.reportId());
@@ -50,16 +51,19 @@ public class NotificationEventListener {
                 metadata.put("simplified", "true");
             }
 
-            notificationService.createNotification(
-                    event.userId(),
-                    NotificationType.ADVISOR_REPORT_READY,
-                    event.reportType() == ReportType.RULE_BASED
+            NotificationType type = isWeekly
+                    ? NotificationType.WEEKLY_REPORT_READY
+                    : NotificationType.ADVISOR_REPORT_READY;
+
+            String message = isWeekly
+                    ? "이번 주 커리어 리포트가 준비되었습니다."
+                    : event.reportType() == ReportType.RULE_BASED
                             ? "커리어 요약 리포트가 준비되었습니다 (간소화 보기)."
-                            : "AI 커리어 분석 리포트가 준비되었습니다.",
-                    metadata
-            );
+                            : "AI 커리어 분석 리포트가 준비되었습니다.";
+
+            notificationService.createNotification(event.userId(), type, message, metadata);
         } catch (Exception e) {
-            log.error("Failed to create ADVISOR_REPORT_READY notification for userId={}", event.userId(), e);
+            log.error("Failed to create advisor report notification for userId={}", event.userId(), e);
         }
 
         if (event.applyNowCount() > 0) {
