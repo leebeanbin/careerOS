@@ -82,6 +82,28 @@ class NotificationEventListenerTest {
     }
 
     @Test
+    void onAdvisorReportGenerated_weeklyTrigger_createsWeeklyReportReadyNotification() {
+        listener.onAdvisorReportGenerated(
+                new AdvisorReportGeneratedEvent(1L, "rep-4", ReportType.AI, "WEEKLY", 0));
+
+        verify(notificationService).createNotification(
+                eq(1L), eq(NotificationType.WEEKLY_REPORT_READY),
+                argThat(msg -> msg.contains("이번 주")),
+                anyMap());
+        verify(notificationService, never()).createNotification(
+                anyLong(), eq(NotificationType.ADVISOR_REPORT_READY), anyString(), anyMap());
+    }
+
+    @Test
+    void onAdvisorReportGenerated_weeklyTriggerCaseInsensitive_createsWeeklyNotification() {
+        listener.onAdvisorReportGenerated(
+                new AdvisorReportGeneratedEvent(1L, "rep-5", ReportType.AI, "weekly", 0));
+
+        verify(notificationService).createNotification(
+                eq(1L), eq(NotificationType.WEEKLY_REPORT_READY), anyString(), anyMap());
+    }
+
+    @Test
     void onStrongMatchFound_serviceThrows_doesNotPropagate() {
         doThrow(new RuntimeException("db error")).when(notificationService)
                 .createNotification(anyLong(), any(), anyString(), anyMap());
