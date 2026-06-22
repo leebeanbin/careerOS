@@ -31,6 +31,12 @@ public class MongoJobRepository implements JobRepository {
     }
 
     @Override
+    public List<Job> findByIds(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return mongoTemplate.find(Query.query(Criteria.where("_id").in(ids)), Job.class);
+    }
+
+    @Override
     public List<Job> findByStatus(JobStatus status) {
         return mongoTemplate.find(Query.query(Criteria.where("status").is(status)), Job.class);
     }

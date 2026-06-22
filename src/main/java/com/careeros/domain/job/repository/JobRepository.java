@@ -12,6 +12,7 @@ import java.util.Optional;
 public interface JobRepository {
     Job save(Job job);
     Optional<Job> findById(String id);
+    List<Job> findByIds(List<String> ids);
     List<Job> findByStatus(JobStatus status);
     List<Job> searchJobs(JobSearchQuery query, String lastId, int limit);
     Optional<Job> findBySourceAndSourceJobId(String source, String sourceJobId);

@@ -21,6 +21,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -40,8 +42,10 @@ public class MatchServiceImpl implements MatchService {
     @Override
     public List<MatchDto.ListItem> listMatches(Long userId) {
         return matchCacheRepository.findTop(userId).orElseGet(() -> {
-            List<MatchDto.ListItem> items = matchRepository.findByUserId(userId).stream()
-                    .map(m -> toListItem(m, null))
+            List<Match> matches = matchRepository.findByUserId(userId);
+            Map<String, Job> jobById = loadJobMap(matches.stream().map(Match::getJobId).toList());
+            List<MatchDto.ListItem> items = matches.stream()
+                    .map(m -> toListItem(m, jobById.get(m.getJobId())))
                     .toList();
             matchCacheRepository.putTop(userId, items);
             return items;
@@ -52,7 +56,8 @@ public class MatchServiceImpl implements MatchService {
     public MatchDto.DetailResponse getMatch(String matchId, Long userId) {
         Match match = matchRepository.getByIdOrThrow(matchId);
         match.assertOwnership(userId);
-        return toDetailResponse(match);
+        Job job = jobRepository.findById(match.getJobId()).orElse(null);
+        return toDetailResponse(match, job);
     }
 
     @Override
@@ -100,12 +105,18 @@ public class MatchServiceImpl implements MatchService {
         }
     }
 
-    private MatchDto.ListItem toListItem(Match match, String jobTitle) {
+    private Map<String, Job> loadJobMap(List<String> jobIds) {
+        if (jobIds.isEmpty()) return Map.of();
+        return jobRepository.findByIds(jobIds).stream()
+                .collect(Collectors.toMap(Job::getId, j -> j));
+    }
+
+    private MatchDto.ListItem toListItem(Match match, Job job) {
         return new MatchDto.ListItem(
                 match.getId(),
                 match.getJobId(),
-                jobTitle,
-                null,
+                job != null ? job.getTitle() : null,
+                job != null ? job.getCompanyName() : null,
                 match.getScore(),
                 match.getStatus(),
                 match.isStale(),
@@ -113,7 +124,7 @@ public class MatchServiceImpl implements MatchService {
         );
     }
 
-    private MatchDto.DetailResponse toDetailResponse(Match match) {
+    private MatchDto.DetailResponse toDetailResponse(Match match, Job job) {
         MatchDto.ScoreBreakdownDto breakdownDto = match.getScoreBreakdown() == null ? null :
                 new MatchDto.ScoreBreakdownDto(
                         match.getScoreBreakdown().getSkillScore(),
@@ -136,8 +147,8 @@ public class MatchServiceImpl implements MatchService {
         return new MatchDto.DetailResponse(
                 match.getId(),
                 match.getJobId(),
-                null,
-                null,
+                job != null ? job.getTitle() : null,
+                job != null ? job.getCompanyName() : null,
                 match.getScore(),
                 match.getStatus(),
                 match.isStale(),
