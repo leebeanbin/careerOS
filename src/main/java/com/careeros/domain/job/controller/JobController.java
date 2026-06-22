@@ -71,4 +71,12 @@ public class JobController {
     public ApiResponse<java.util.List<JobDto.SearchItem>> getSavedJobs(@CurrentUser Long userId) {
         return ApiResponse.success(jobService.getSavedJobs(userId), "저장 공고 목록을 조회했습니다.");
     }
+
+    @GetMapping("/{jobId}/similar")
+    public ApiResponse<java.util.List<JobDto.SearchItem>> findSimilarJobs(
+            @CurrentUser Long userId,
+            @PathVariable String jobId,
+            @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.success(jobService.findSimilarJobs(jobId, userId, size), "유사 공고 목록을 조회했습니다.");
+    }
 }

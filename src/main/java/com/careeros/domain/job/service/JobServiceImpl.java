@@ -33,6 +33,7 @@ public class JobServiceImpl implements JobService {
     private final SavedJobRepository savedJobRepository;
     private final ApplyClickRepository applyClickRepository;
     private final MatchRepository matchRepository;
+    private final JobEmbeddingService jobEmbeddingService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -137,6 +138,22 @@ public class JobServiceImpl implements JobService {
         return savedJobRepository.findByUserId(userId).stream()
                 .map(s -> jobRepository.findById(s.getJobId()).orElse(null))
                 .filter(j -> j != null)
+                .map(j -> new JobDto.SearchItem(
+                        j.getId(), j.getTitle(), j.getCompanyName(), j.getCountry(),
+                        j.getRemoteType() != null ? j.getRemoteType().name() : null,
+                        j.getEmploymentType() != null ? j.getEmploymentType().name() : null,
+                        j.getSource() != null ? j.getSource().name() : null,
+                        matchScoreByJobId.get(j.getId()),
+                        j.hasApplyUrl(), j.getPostedAt()
+                ))
+                .toList();
+    }
+
+    @Override
+    public List<JobDto.SearchItem> findSimilarJobs(String jobId, Long userId, int limit) {
+        List<Job> similar = jobEmbeddingService.findSimilar(jobId, limit);
+        Map<String, Integer> matchScoreByJobId = buildMatchScoreMap(userId, similar);
+        return similar.stream()
                 .map(j -> new JobDto.SearchItem(
                         j.getId(), j.getTitle(), j.getCompanyName(), j.getCountry(),
                         j.getRemoteType() != null ? j.getRemoteType().name() : null,

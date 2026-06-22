@@ -11,4 +11,5 @@ public interface JobService {
     void saveJob(String jobId, Long userId);
     void unsaveJob(String jobId, Long userId);
     java.util.List<JobDto.SearchItem> getSavedJobs(Long userId);
+    java.util.List<JobDto.SearchItem> findSimilarJobs(String jobId, Long userId, int limit);
 }
