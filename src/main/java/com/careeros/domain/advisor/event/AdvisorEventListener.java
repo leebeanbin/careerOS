@@ -26,6 +26,7 @@ public class AdvisorEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async("eventExecutor")
     public void onAdvisorReportGenerated(AdvisorReportGeneratedEvent event) {
         advisorCacheRepository.invalidate(event.userId());
         log.debug("Advisor cache invalidated after report generation: userId={} reportId={}",

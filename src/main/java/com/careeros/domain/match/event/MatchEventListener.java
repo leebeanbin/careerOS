@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -28,6 +29,7 @@ public class MatchEventListener {
     private String matchQueueKey;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async("eventExecutor")
     public void onCandidateGraphUpdated(CandidateGraphUpdatedEvent event) {
         Long userId = event.userId();
         matchRepository.markStaleByUserId(userId);
@@ -37,6 +39,7 @@ public class MatchEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async("eventExecutor")
     public void onJobNormalized(JobNormalizedEvent event) {
         String jobId = event.jobId();
         matchRepository.markStaleByJobId(jobId);
@@ -48,6 +51,7 @@ public class MatchEventListener {
      * This ensures the next GET /matches call fetches fresh results from MongoDB.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async("eventExecutor")
     public void onMatchCalculated(MatchCalculatedEvent event) {
         matchCacheRepository.invalidate(event.userId());
         log.debug("Match cache invalidated after calculation: userId={} matchId={}",
