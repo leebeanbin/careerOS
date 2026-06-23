@@ -560,5 +560,5 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Add `embedding` field to `Job` entity — already present with `updateEmbedding()` / `hasEmbedding()`
 - [x] Wire `CandidateGraphBuilder.rebuild()` to call `EmbeddingClient.embed()` after graph build (spec 13 §3)
 - [x] Implement `findByVectorEmbeddingNearest` in `MongoJobRepository.findSimilarJobs()` via `$vectorSearch` aggregation + graceful fallback
-- [ ] Add semantic job search option to `GET /api/v1/jobs` via Atlas Vector Search
-- [ ] Add vision LLM resume layout review endpoint (spec 04 §4 — Phase 2 only)
+- [x] Add semantic job search option to `GET /api/v1/jobs` via Atlas Vector Search
+- [x] Add vision LLM resume layout review endpoint (spec 04 §4 — Phase 2 only)
