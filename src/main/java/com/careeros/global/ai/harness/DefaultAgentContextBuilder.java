@@ -4,6 +4,7 @@ import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.entity.CandidatePreference;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
 import com.careeros.domain.candidate.repository.CandidatePreferenceRepository;
+import com.careeros.domain.onboarding.repository.OnboardingSessionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
@@ -17,6 +18,7 @@ public class DefaultAgentContextBuilder implements AgentContextBuilder {
 
     private final CandidateGraphRepository candidateGraphRepository;
     private final CandidatePreferenceRepository candidatePreferenceRepository;
+    private final OnboardingSessionRepository onboardingSessionRepository;
 
     @Override
     public AgentContext build(AgentIntent intent, Long userId) {
@@ -30,6 +32,13 @@ public class DefaultAgentContextBuilder implements AgentContextBuilder {
             CandidatePreference preference = candidatePreferenceRepository.findByUserId(userId).orElse(null);
             if (preference != null) {
                 ctx = ctx.with("candidatePreference", preference);
+            }
+        }
+
+        if (intent == AgentIntent.ONBOARDING && userId != null) {
+            var session = onboardingSessionRepository.findByUserId(userId).orElse(null);
+            if (session != null) {
+                ctx = ctx.with("onboardingSession", session);
             }
         }
 
