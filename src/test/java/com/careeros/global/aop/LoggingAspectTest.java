@@ -106,4 +106,24 @@ class LoggingAspectTest {
         // sensitive args still not logged on error
         assertThat(messages).noneMatch(m -> m.contains("arg1"));
     }
+
+    @Test
+    void logExecution_sensitiveFieldValues_neverAppearInLog() throws Throwable {
+        String fakePassword = "myS3cretP@ssword";
+        String fakeToken = "ghp_abcdef123456token";
+        String fakeEncryptedToken = "AES256EncryptedPayload==";
+        String fakeResumeText = "John Doe\nWork Experience: ...\nSkills: Java, Spring";
+        ProceedingJoinPoint jp = mockJoinPoint(fakePassword, fakeToken, fakeEncryptedToken, fakeResumeText);
+
+        aspect.logExecution(jp);
+
+        List<String> messages = logAppender.list.stream()
+                .map(ILoggingEvent::getFormattedMessage)
+                .toList();
+        assertThat(messages).noneMatch(m -> m.contains(fakePassword));
+        assertThat(messages).noneMatch(m -> m.contains(fakeToken));
+        assertThat(messages).noneMatch(m -> m.contains(fakeEncryptedToken));
+        assertThat(messages).noneMatch(m -> m.contains(fakeResumeText));
+        assertThat(messages).anyMatch(m -> m.contains("args:4"));
+    }
 }
