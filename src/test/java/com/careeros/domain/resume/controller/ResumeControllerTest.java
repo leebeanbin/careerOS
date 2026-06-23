@@ -2,6 +2,7 @@ package com.careeros.domain.resume.controller;
 
 import com.careeros.domain.resume.dto.ResumeDto;
 import com.careeros.domain.resume.entity.ResumeStatus;
+import com.careeros.domain.resume.service.ResumeLayoutReviewService;
 import com.careeros.domain.resume.service.ResumeService;
 import com.careeros.global.config.SecurityConfig;
 import com.careeros.global.exception.DomainException;
@@ -19,9 +20,12 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,6 +40,9 @@ class ResumeControllerTest {
 
     @MockBean
     ResumeService resumeService;
+
+    @MockBean
+    ResumeLayoutReviewService resumeLayoutReviewService;
 
     @MockBean
     JwtTokenProvider jwtTokenProvider;
@@ -88,5 +95,41 @@ class ResumeControllerTest {
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("C005"));
+    }
+
+    @Test
+    void layoutReview_validResume_returns200() throws Exception {
+        when(resumeLayoutReviewService.review(eq("resume-1"), eq(1L)))
+                .thenReturn(new ResumeDto.LayoutReviewResponse(
+                        "resume-1", "GOOD",
+                        List.of("Clear structure"), List.of("Add more whitespace"),
+                        true, "gpt-4o"));
+
+        mockMvc.perform(get("/api/v1/resumes/resume-1/layout-review")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resumeId").value("resume-1"))
+                .andExpect(jsonPath("$.data.overallRating").value("GOOD"))
+                .andExpect(jsonPath("$.data.atsCompatible").value(true));
+    }
+
+    @Test
+    void layoutReview_otherUsersResume_returns403() throws Exception {
+        when(resumeLayoutReviewService.review(eq("resume-1"), eq(1L)))
+                .thenThrow(new DomainException(ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(get("/api/v1/resumes/resume-1/layout-review")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void layoutReview_unknownResume_returns404() throws Exception {
+        when(resumeLayoutReviewService.review(eq("no-such"), eq(1L)))
+                .thenThrow(new DomainException(ErrorCode.RESUME_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/resumes/no-such/layout-review")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNotFound());
     }
 }
