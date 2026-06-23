@@ -2,7 +2,7 @@ package com.careeros.domain.agent.step;
 
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.entity.CandidateSkill;
-import com.careeros.domain.digest.step.ScoreJobsForAllUsersStep;
+import com.careeros.domain.agent.dto.ScoredJob;
 import com.careeros.global.ai.AiCallException;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentStep;
@@ -28,7 +28,7 @@ public class GenerateMatchNarrativeStep implements AgentStep {
 
     @Override
     public AgentContext execute(AgentContext ctx) {
-        List<ScoreJobsForAllUsersStep.ScoredJob> scoredJobs = ctx.get("scoredJobs");
+        List<ScoredJob> scoredJobs = ctx.get("scoredJobs");
         CandidateGraph graph = ctx.get("candidateGraph");
 
         if (scoredJobs == null || scoredJobs.isEmpty()) {
