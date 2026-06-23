@@ -25,7 +25,7 @@ public class JobNormalizationWorker {
     @Value("${app.queue.job-normalization}")
     private String queueKey;
 
-    @Scheduled(fixedDelay = 500)
+    @Scheduled(fixedDelay = 1000)
     public void process() {
         String raw = redisQueueConsumer.poll(queueKey);
         if (raw == null) return;

@@ -25,7 +25,7 @@ public class AdvisorReportWorker {
     @Value("${app.queue.advisor-report}")
     private String queueKey;
 
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 2000)
     public void process() {
         String raw = redisQueueConsumer.poll(queueKey);
         if (raw == null) return;

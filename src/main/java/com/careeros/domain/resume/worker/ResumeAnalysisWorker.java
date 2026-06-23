@@ -26,7 +26,7 @@ public class ResumeAnalysisWorker {
     @Value("${app.queue.resume-analysis}")
     private String queueKey;
 
-    @Scheduled(fixedDelay = 500)
+    @Scheduled(fixedDelay = 1000)
     public void process() {
         String raw = redisQueueConsumer.poll(queueKey);
         if (raw == null) return;

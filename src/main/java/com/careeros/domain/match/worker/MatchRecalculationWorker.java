@@ -1,8 +1,5 @@
 package com.careeros.domain.match.worker;
 
-import com.careeros.domain.job.entity.Job;
-import com.careeros.domain.job.entity.JobStatus;
-import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.match.service.MatchService;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -15,8 +12,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
 @Component
 @ConditionalOnProperty(name = "app.collector.scheduler.enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
@@ -25,13 +20,12 @@ public class MatchRecalculationWorker {
 
     private final RedisQueueConsumer redisQueueConsumer;
     private final MatchService matchService;
-    private final JobRepository jobRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.queue.match-recalculation}")
     private String queueKey;
 
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 2000)
     public void process() {
         String raw = redisQueueConsumer.poll(queueKey);
         if (raw == null) return;
@@ -42,15 +36,8 @@ public class MatchRecalculationWorker {
             if (msg.jobId() != null) {
                 matchService.calculateMatch(msg.userId(), msg.jobId());
             } else {
-                List<Job> activeJobs = jobRepository.findByStatus(JobStatus.ACTIVE);
-                for (Job job : activeJobs) {
-                    try {
-                        matchService.calculateMatch(msg.userId(), job.getId());
-                    } catch (Exception e) {
-                        log.warn("Match recalculation failed for userId={} jobId={}: {}",
-                                msg.userId(), job.getId(), e.getMessage());
-                    }
-                }
+                // ponytail: guard against unbounded ACTIVE job scan; enqueue per-job messages instead
+                log.warn("Skipping unbounded match recalculation for userId={} — jobId must be specified", msg.userId());
             }
             redisQueueConsumer.ack(queueKey, raw);
         } catch (JsonProcessingException e) {
