@@ -7,7 +7,6 @@ import com.careeros.domain.github.strategy.HybridRepoSelectionStrategy;
 import com.careeros.domain.onboarding.entity.OnboardingSession;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentStep;
-import com.careeros.global.ai.harness.token.TokenBudgetManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -23,7 +22,6 @@ public class AnalyzePinnedReposStep implements AgentStep {
     private final GithubClient githubClient;
     private final HybridRepoSelectionStrategy hybridRepoSelectionStrategy;
     private final GithubAnalysisService githubAnalysisService;
-    private final TokenBudgetManager tokenBudgetManager;
 
     @Override
     public String name() {

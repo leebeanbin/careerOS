@@ -4,7 +4,6 @@ import com.careeros.domain.onboarding.entity.OnboardingSession;
 import com.careeros.domain.resume.service.ResumeAnalysisService;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentStep;
-import com.careeros.global.ai.harness.context.ContextPruner;
 import com.careeros.global.ai.harness.token.TokenBudgetManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +16,6 @@ public class ProcessResumeUploadStep implements AgentStep {
 
     private final ResumeAnalysisService resumeAnalysisService;
     private final TokenBudgetManager tokenBudgetManager;
-    private final ContextPruner contextPruner;
 
     @Override
     public String name() {
@@ -37,8 +35,7 @@ public class ProcessResumeUploadStep implements AgentStep {
         if (ctx.has("rawResumeText")) {
             String rawText = ctx.get("rawResumeText");
             String truncated = tokenBudgetManager.applyBudget(rawText, "resume-extraction");
-            ctx = ctx.with("resumeText", truncated);
-            ctx = contextPruner.prune(ctx, "rawResumeText");
+            ctx = ctx.with("resumeText", truncated).without("rawResumeText");
         }
 
         resumeAnalysisService.analyze(ctx.userId(), resumeId);

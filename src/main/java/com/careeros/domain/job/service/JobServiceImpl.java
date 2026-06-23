@@ -44,15 +44,7 @@ public class JobServiceImpl implements JobService {
             return searchJobsSemantic(query, cursor);
         }
 
-        String lastId = null;
-        if (cursor != null && !cursor.isBlank()) {
-            try {
-                CursorEncoder.CursorPayload payload = CursorEncoder.decode(cursor);
-                lastId = payload.lastId();
-            } catch (Exception e) {
-                log.debug("Invalid cursor ignored: {}", cursor);
-            }
-        }
+        String lastId = decodeCursorLastId(cursor);
 
         int fetchSize = query.size() + 1;
         List<Job> jobs = jobRepository.searchJobs(query, lastId, fetchSize);
@@ -71,14 +63,7 @@ public class JobServiceImpl implements JobService {
     }
 
     private CursorResponse<JobDto.SearchItem> searchJobsSemantic(JobSearchQuery query, String cursor) {
-        String lastId = null;
-        if (cursor != null && !cursor.isBlank()) {
-            try {
-                lastId = CursorEncoder.decode(cursor).lastId();
-            } catch (Exception e) {
-                log.debug("Invalid semantic cursor ignored: {}", cursor);
-            }
-        }
+        String lastId = decodeCursorLastId(cursor);
 
         List<Job> jobs;
         try {
@@ -86,14 +71,8 @@ public class JobServiceImpl implements JobService {
             jobs = jobRepository.findSimilarJobs(embedding, null, query.size() + 1);
             // ponytail: cursor-filtering by lastId for vector results (no native cursor support in $vectorSearch)
             if (lastId != null) {
-                final String finalLastId = lastId;
-                boolean found = false;
-                java.util.List<Job> filtered = new java.util.ArrayList<>();
-                for (Job j : jobs) {
-                    if (found) filtered.add(j);
-                    if (j.getId().equals(finalLastId)) found = true;
-                }
-                jobs = filtered;
+                final String id = lastId;
+                jobs = jobs.stream().dropWhile(j -> !j.getId().equals(id)).skip(1).toList();
             }
         } catch (Exception e) {
             log.warn("Semantic search embedding failed, falling back to text search: {}", e.getMessage());
@@ -201,6 +180,16 @@ public class JobServiceImpl implements JobService {
         return similar.stream()
                 .map(j -> toSearchItem(j, matchScoreByJobId))
                 .toList();
+    }
+
+    private String decodeCursorLastId(String cursor) {
+        if (cursor == null || cursor.isBlank()) return null;
+        try {
+            return CursorEncoder.decode(cursor).lastId();
+        } catch (Exception e) {
+            log.debug("Invalid cursor ignored: {}", cursor);
+            return null;
+        }
     }
 
     private Map<String, Integer> buildMatchScoreMap(Long userId, List<Job> jobs) {

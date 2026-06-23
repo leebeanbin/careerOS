@@ -6,9 +6,7 @@ import com.careeros.domain.onboarding.entity.OnboardingState;
 import com.careeros.domain.resume.service.ResumeAnalysisService;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentIntent;
-import com.careeros.global.ai.harness.context.ContextPruner;
 import com.careeros.global.ai.harness.token.SmartTruncationStrategy;
-import com.careeros.global.ai.harness.token.TextTruncationStrategy;
 import com.careeros.global.ai.harness.token.TokenBudgetManager;
 import com.careeros.global.ai.harness.HarnessProperties;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,10 +29,8 @@ class ProcessResumeUploadStepTest {
 
     @BeforeEach
     void setUp() {
-        TextTruncationStrategy truncationStrategy = new SmartTruncationStrategy();
-        TokenBudgetManager tokenBudgetManager = new TokenBudgetManager(harnessProperties, truncationStrategy);
-        ContextPruner contextPruner = new ContextPruner();
-        step = new ProcessResumeUploadStep(resumeAnalysisService, tokenBudgetManager, contextPruner);
+        TokenBudgetManager tokenBudgetManager = new TokenBudgetManager(harnessProperties, new SmartTruncationStrategy());
+        step = new ProcessResumeUploadStep(resumeAnalysisService, tokenBudgetManager);
 
         session = OnboardingSession.create(1L, ChannelType.DISCORD, "discord-user-1");
         session.setResumeId("resume-abc");
