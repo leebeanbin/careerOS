@@ -1,7 +1,7 @@
 package com.careeros.domain.agent.service;
 
 import com.careeros.domain.agent.dto.ResumeMatchingResult;
-import com.careeros.domain.digest.step.ScoreJobsForAllUsersStep;
+import com.careeros.domain.agent.dto.ScoredJob;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentIntent;
 import com.careeros.global.ai.harness.HarnessEngine;
@@ -19,7 +19,7 @@ public class ResumeMatchingAgentImpl implements ResumeMatchingAgent {
     @Override
     public ResumeMatchingResult match(Long userId) {
         AgentContext result = harnessEngine.execute(AgentIntent.RESUME_MATCHING, userId);
-        List<ScoreJobsForAllUsersStep.ScoredJob> scoredJobs = result.get("scoredJobs");
+        List<ScoredJob> scoredJobs = result.get("scoredJobs");
         String narrative = result.get("narrative");
         return new ResumeMatchingResult(userId, scoredJobs, narrative);
     }

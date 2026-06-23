@@ -1,7 +1,7 @@
 package com.careeros.domain.agent.step;
 
+import com.careeros.domain.agent.dto.ScoredJob;
 import com.careeros.domain.candidate.entity.CandidateGraph;
-import com.careeros.domain.digest.step.ScoreJobsForAllUsersStep;
 import com.careeros.domain.job.entity.*;
 import com.careeros.domain.match.entity.ScoreBreakdown;
 import com.careeros.global.ai.harness.AgentContext;
@@ -47,7 +47,7 @@ class BatchScoreJobsStepTest {
 
         AgentContext result = step.execute(ctx);
 
-        List<ScoreJobsForAllUsersStep.ScoredJob> scored = result.get("scoredJobs");
+        List<ScoredJob> scored = result.get("scoredJobs");
         assertThat(scored).hasSize(10);
         assertThat(scored.get(0).job().getRawJobId()).isEqualTo("job-15");
         assertThat(scored.get(9).job().getRawJobId()).isEqualTo("job-6");
@@ -66,7 +66,7 @@ class BatchScoreJobsStepTest {
         AgentContext result = step.execute(ctx);
 
         assertThat(result.has("scoredJobs")).isTrue();
-        List<ScoreJobsForAllUsersStep.ScoredJob> scored = result.get("scoredJobs");
+        List<ScoredJob> scored = result.get("scoredJobs");
         assertThat(scored).hasSize(1);
     }
 

@@ -6,8 +6,8 @@ import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.match.entity.ScoreBreakdown;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentStep;
+import com.careeros.domain.agent.dto.ScoredJob;
 import com.careeros.global.ai.harness.tool.MatchCalculatorTool;
-import com.careeros.domain.digest.step.ScoreJobsForAllUsersStep;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -36,13 +36,13 @@ public class BatchScoreJobsStep implements AgentStep {
         CandidateGraph graph = ctx.get("candidateGraph");
         CandidatePreference preference = ctx.has("candidatePreference") ? ctx.get("candidatePreference") : null;
 
-        List<ScoreJobsForAllUsersStep.ScoredJob> scoredJobs = jobs.stream()
+        List<ScoredJob> scoredJobs = jobs.stream()
                 .map(job -> {
                     ScoreBreakdown sb = matchCalculatorTool.invoke(
                             new MatchCalculatorTool.Input(graph, job, preference));
-                    return new ScoreJobsForAllUsersStep.ScoredJob(job, sb.getTotal());
+                    return new ScoredJob(job, sb.getTotal());
                 })
-                .sorted(Comparator.comparingDouble(ScoreJobsForAllUsersStep.ScoredJob::score).reversed())
+                .sorted(Comparator.comparingDouble(ScoredJob::score).reversed())
                 .limit(TOP_N)
                 .collect(Collectors.toList());
 
