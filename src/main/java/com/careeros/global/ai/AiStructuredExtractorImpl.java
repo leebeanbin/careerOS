@@ -3,6 +3,7 @@ package com.careeros.global.ai;
 import com.careeros.domain.audit.entity.AiCallHistory;
 import com.careeros.domain.audit.service.AuditService;
 import com.careeros.domain.job.dto.NormalizedJobData;
+import com.careeros.domain.resume.dto.ResumeDto;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
@@ -293,4 +294,55 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             throw e;
         }
     }
+
+    // ── Resume Layout Review (Vision) ─────────────────────────────────────────────
+
+    private static final String LAYOUT_REVIEW_USE_CASE = "RESUME_LAYOUT_REVIEW";
+
+    private static final String LAYOUT_REVIEW_SYSTEM_PROMPT = """
+            You are a resume layout expert. Analyze the resume image and evaluate its visual design and ATS compatibility.
+            Return ONLY a JSON object with exactly this structure (no markdown, no code blocks):
+            {
+              "overallRating": "GOOD",
+              "strengths": ["Clear section headers", "Consistent font sizes"],
+              "improvements": ["Add more whitespace between sections", "Use bullet points consistently"],
+              "atsCompatible": true
+            }
+            overallRating must be one of: EXCELLENT, GOOD, NEEDS_IMPROVEMENT.
+            strengths and improvements should be concise, actionable strings (max 5 each).
+            atsCompatible is true if the layout uses standard sections and avoids tables/graphics that confuse ATS.
+            """;
+
+    @Override
+    public ResumeDto.LayoutReviewResponse reviewResumeLayout(String base64Image, String resumeId) {
+        String model = props.getModel().getVision();
+        long startMs = System.currentTimeMillis();
+        try {
+            AiClient.AiClientResponse response = aiClient.callWithImage(
+                    model, LAYOUT_REVIEW_SYSTEM_PROMPT, base64Image, LAYOUT_REVIEW_USE_CASE);
+            auditService.recordAiCall(AiCallHistory.success(
+                    LAYOUT_REVIEW_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+            AiLayoutReviewResponse dto = aiJsonParser.parse(response.content(), AiLayoutReviewResponse.class);
+            return new ResumeDto.LayoutReviewResponse(
+                    resumeId,
+                    dto.overallRating() != null ? dto.overallRating() : "NEEDS_IMPROVEMENT",
+                    dto.strengths() != null ? dto.strengths() : List.of(),
+                    dto.improvements() != null ? dto.improvements() : List.of(),
+                    dto.atsCompatible(),
+                    model
+            );
+        } catch (AiCallException e) {
+            auditService.recordAiCall(AiCallHistory.failure(
+                    LAYOUT_REVIEW_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+            log.warn("Resume layout review failed: {}", e.getMessage());
+            throw e;
+        }
+    }
+
+    private record AiLayoutReviewResponse(
+            String overallRating,
+            List<String> strengths,
+            List<String> improvements,
+            boolean atsCompatible
+    ) {}
 }

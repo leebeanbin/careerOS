@@ -76,4 +76,13 @@ public class ResumeDto {
             return new SetActiveResponse(r.getId(), r.isActive());
         }
     }
+
+    public record LayoutReviewResponse(
+            String resumeId,
+            String overallRating,
+            List<String> strengths,
+            List<String> improvements,
+            boolean atsCompatible,
+            String aiModel
+    ) {}
 }

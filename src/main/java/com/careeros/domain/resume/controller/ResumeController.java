@@ -1,6 +1,7 @@
 package com.careeros.domain.resume.controller;
 
 import com.careeros.domain.resume.dto.ResumeDto;
+import com.careeros.domain.resume.service.ResumeLayoutReviewService;
 import com.careeros.domain.resume.service.ResumeService;
 import com.careeros.global.common.ApiResponse;
 import com.careeros.global.security.CurrentUser;
@@ -15,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class ResumeController {
 
     private final ResumeService resumeService;
+    private final ResumeLayoutReviewService resumeLayoutReviewService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ResumeDto.UploadResponse> upload(
@@ -55,5 +57,12 @@ public class ResumeController {
             @PathVariable String resumeId) {
         resumeService.deleteResume(userId, resumeId);
         return ApiResponse.success(null, "이력서가 삭제되었습니다.");
+    }
+
+    @GetMapping("/{resumeId}/layout-review")
+    public ApiResponse<ResumeDto.LayoutReviewResponse> layoutReview(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId) {
+        return ApiResponse.success(resumeLayoutReviewService.review(resumeId, userId), "이력서 레이아웃 분석 결과를 조회했습니다.");
     }
 }

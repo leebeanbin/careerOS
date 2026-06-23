@@ -1,6 +1,7 @@
 package com.careeros.global.ai;
 
 import com.careeros.domain.job.dto.NormalizedJobData;
+import com.careeros.domain.resume.dto.ResumeDto;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -44,6 +45,16 @@ public class StubAiStructuredExtractor implements AiStructuredExtractor {
                 List.of(),
                 List.of(),
                 List.of()
+        );
+    }
+
+    @Override
+    public ResumeDto.LayoutReviewResponse reviewResumeLayout(String base64Image, String resumeId) {
+        return new ResumeDto.LayoutReviewResponse(
+                resumeId, "GOOD",
+                List.of("Clear structure", "Good use of whitespace"),
+                List.of("Add more action verbs"),
+                true, "stub"
         );
     }
 }

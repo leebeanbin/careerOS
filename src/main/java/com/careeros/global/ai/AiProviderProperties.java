@@ -24,5 +24,6 @@ public class AiProviderProperties {
         private String extraction = "gpt-4o-mini";
         private String advisor = "gpt-4o";
         private String embedding = "text-embedding-3-small";
+        private String vision = "gpt-4o";
     }
 }
