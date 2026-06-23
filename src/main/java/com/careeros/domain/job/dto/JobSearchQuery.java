@@ -15,13 +15,14 @@ public record JobSearchQuery(
         String source,
         String skill,
         int size,
-        Long userId
+        Long userId,
+        boolean semantic
 ) {
     public JobSearchQuery(String keyword, String country, RoleCategory roleCategory,
                           EmploymentType employmentType, RemoteType remoteType,
                           ExperienceLevel experienceLevel, String source, String skill, int size) {
         this(keyword, country, roleCategory, employmentType, remoteType, experienceLevel,
-                source, skill, size, null);
+                source, skill, size, null, false);
     }
 
     public JobSearchQuery {

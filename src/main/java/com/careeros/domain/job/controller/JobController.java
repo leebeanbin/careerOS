@@ -32,11 +32,12 @@ public class JobController {
             @RequestParam(required = false) String source,
             @RequestParam(required = false) String skill,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String cursor) {
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "false") boolean semantic) {
 
         JobSearchQuery query = new JobSearchQuery(
                 keyword, country, roleCategory, employmentType,
-                remoteType, experienceLevel, source, skill, size, userId);
+                remoteType, experienceLevel, source, skill, size, userId, semantic);
 
         return ApiResponse.success(jobService.searchJobs(query, cursor), "공고 목록을 조회했습니다.");
     }
