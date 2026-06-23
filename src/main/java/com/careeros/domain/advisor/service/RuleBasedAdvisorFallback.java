@@ -10,7 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -21,12 +23,13 @@ public class RuleBasedAdvisorFallback {
     private final SkillGapAnalyzer skillGapAnalyzer;
 
     public void populate(AdvisorReport report, CandidateGraph graph, Long userId) {
-        List<Match> topMatches = matchRepository.findByUserId(userId).stream()
+        List<Match> allMatches = matchRepository.findByUserId(userId);
+        List<Match> topMatches = allMatches.stream()
                 .filter(m -> !m.isStale())
                 .limit(5)
                 .toList();
 
-        List<SkillGap> gaps = skillGapAnalyzer.analyze(graph, matchRepository.findByUserId(userId));
+        List<SkillGap> gaps = skillGapAnalyzer.analyze(graph, allMatches);
         List<SkillGap> topGaps = skillGapAnalyzer.topPriority(gaps, 5);
 
         List<RecommendedJob> recommended = buildRecommendedJobs(topMatches);
@@ -54,13 +57,15 @@ public class RuleBasedAdvisorFallback {
     }
 
     private List<RecommendedJob> buildRecommendedJobs(List<Match> matches) {
+        List<String> jobIds = matches.stream().map(Match::getJobId).toList();
+        Map<String, Job> jobMap = jobRepository.findByIds(jobIds).stream()
+                .collect(Collectors.toMap(Job::getId, j -> j));
         return matches.stream()
                 .map(m -> {
-                    Optional<Job> job = jobRepository.findById(m.getJobId());
-                    return job.map(j -> RecommendedJob.of(
+                    Job j = jobMap.get(m.getJobId());
+                    return j == null ? null : RecommendedJob.of(
                             j.getId(), j.getTitle(), j.getCompanyName(),
-                            m.getScore(), j.getApplyUrl(), null
-                    )).orElse(null);
+                            m.getScore(), j.getApplyUrl(), null);
                 })
                 .filter(r -> r != null)
                 .toList();

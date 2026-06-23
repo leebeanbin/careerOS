@@ -17,7 +17,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -84,16 +86,19 @@ public class AdvisorReportGenerator {
                     .limit(5)
                     .toList();
 
-            List<Object> jobItems = topMatches.stream()
+            List<String> jobIds = topMatches.stream().map(Match::getJobId).toList();
+            Map<String, Job> jobMap = jobRepository.findByIds(jobIds).stream()
+                    .collect(Collectors.toMap(Job::getId, j -> j));
+
+            record JobItem(String jobId, String title, String company, double score,
+                           String applyUrl, List<String> missingSkills) {}
+            List<JobItem> jobItems = topMatches.stream()
                     .map(m -> {
-                        Optional<Job> job = jobRepository.findById(m.getJobId());
-                        if (job.isEmpty()) return null;
-                        Job j = job.get();
-                        record JobItem(String jobId, String title, String company, double score,
-                                       String applyUrl, List<String> missingSkills) {}
+                        Job j = jobMap.get(m.getJobId());
+                        if (j == null) return null;
                         List<String> missing = m.getExplanation() != null
                                 ? m.getExplanation().getMissingSkills() : List.of();
-                        return (Object) new JobItem(j.getId(), j.getTitle(), j.getCompanyName(),
+                        return new JobItem(j.getId(), j.getTitle(), j.getCompanyName(),
                                 m.getScore(), j.getApplyUrl(), missing);
                     })
                     .filter(item -> item != null)

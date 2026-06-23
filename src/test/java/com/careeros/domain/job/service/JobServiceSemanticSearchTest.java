@@ -40,7 +40,7 @@ class JobServiceSemanticSearchTest {
         Job job = buildJob("j1", "Backend Engineer");
         when(embeddingClient.embed("Java developer")).thenReturn(embedding);
         when(jobRepository.findSimilarJobs(eq(embedding), isNull(), anyInt())).thenReturn(List.of(job));
-        when(matchRepository.findByUserId(anyLong())).thenReturn(List.of());
+        when(matchRepository.findByUserIdAndJobIdIn(anyLong(), anyList())).thenReturn(List.of());
 
         JobSearchQuery query = new JobSearchQuery(
                 "Java developer", null, null, null, null, null, null, null, 20, 1L, true);

@@ -178,8 +178,8 @@ class JobServiceTest {
         Job job = buildJob("job-1", "Backend Engineer");
         SavedJob saved = SavedJob.of(1L, "job-1");
         when(savedJobRepository.findByUserId(1L)).thenReturn(List.of(saved));
-        when(jobRepository.findById("job-1")).thenReturn(Optional.of(job));
-        when(matchRepository.findByUserId(1L)).thenReturn(List.of());
+        when(jobRepository.findByIds(List.of("job-1"))).thenReturn(List.of(job));
+        when(matchRepository.findByUserIdAndJobIdIn(1L, List.of("job-1"))).thenReturn(List.of());
 
         List<JobDto.SearchItem> result = jobService.getSavedJobs(1L);
 

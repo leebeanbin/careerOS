@@ -16,7 +16,6 @@ public class CandidateServiceImpl implements CandidateService {
 
     private final CandidateGraphRepository graphRepository;
     private final CandidatePreferenceRepository preferenceRepository;
-    private final CandidateGraphBuilder graphBuilder;
 
     @Override
     @Transactional(readOnly = true)
@@ -34,9 +33,6 @@ public class CandidateServiceImpl implements CandidateService {
         preference.update(request.countries(), request.employmentTypes(),
                 request.remoteTypes(), request.roleCategories());
         CandidatePreference saved = preferenceRepository.save(preference);
-
-        // preferences change triggers a graph rebuild
-        graphBuilder.rebuild(userId, null);
 
         return CandidateDto.PreferenceResponse.from(saved);
     }

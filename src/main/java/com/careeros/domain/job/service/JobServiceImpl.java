@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -162,13 +163,19 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public List<JobDto.SearchItem> getSavedJobs(Long userId) {
-        Map<String, Integer> matchScoreByJobId = matchRepository.findByUserId(userId).stream()
+        List<String> savedIds = savedJobRepository.findByUserId(userId).stream()
+                .map(SavedJob::getJobId).toList();
+        if (savedIds.isEmpty()) return List.of();
+
+        Map<String, Job> jobMap = jobRepository.findByIds(savedIds).stream()
+                .collect(Collectors.toMap(Job::getId, j -> j));
+        Map<String, Integer> matchScoreByJobId = matchRepository.findByUserIdAndJobIdIn(userId, savedIds).stream()
                 .filter(m -> !m.isStale())
                 .collect(Collectors.toMap(Match::getJobId, m -> (int) Math.round(m.getScore()), (a, b) -> a));
 
-        return savedJobRepository.findByUserId(userId).stream()
-                .map(s -> jobRepository.findById(s.getJobId()).orElse(null))
-                .filter(j -> j != null)
+        return savedIds.stream()
+                .map(jobMap::get)
+                .filter(Objects::nonNull)
                 .map(j -> toSearchItem(j, matchScoreByJobId))
                 .toList();
     }
@@ -195,8 +202,8 @@ public class JobServiceImpl implements JobService {
     private Map<String, Integer> buildMatchScoreMap(Long userId, List<Job> jobs) {
         if (userId == null || jobs.isEmpty()) return Map.of();
         List<String> jobIds = jobs.stream().map(Job::getId).toList();
-        return matchRepository.findByUserId(userId).stream()
-                .filter(m -> !m.isStale() && jobIds.contains(m.getJobId()))
+        return matchRepository.findByUserIdAndJobIdIn(userId, jobIds).stream()
+                .filter(m -> !m.isStale())
                 .collect(Collectors.toMap(Match::getJobId, m -> (int) Math.round(m.getScore()), (a, b) -> a));
     }
 }

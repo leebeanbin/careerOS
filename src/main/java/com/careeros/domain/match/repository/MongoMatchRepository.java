@@ -46,6 +46,13 @@ public class MongoMatchRepository implements MatchRepository {
     }
 
     @Override
+    public List<Match> findByUserIdAndJobIdIn(Long userId, List<String> jobIds) {
+        return mongoTemplate.find(
+                Query.query(Criteria.where("userId").is(userId).and("jobId").in(jobIds)),
+                Match.class);
+    }
+
+    @Override
     public List<Match> findByJobId(String jobId) {
         return mongoTemplate.find(
                 Query.query(Criteria.where("jobId").is(jobId)),

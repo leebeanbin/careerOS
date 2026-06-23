@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 public class RoleFitClassifier {
@@ -23,11 +25,13 @@ public class RoleFitClassifier {
     public List<RoleFitProfile> classify(List<CandidateSkill> skills) {
         if (skills == null || skills.isEmpty()) return List.of();
 
-        List<String> skillNames = skills.stream().map(CandidateSkill::getSkillName).toList();
+        Set<String> skillNamesLower = skills.stream()
+                .map(s -> s.getSkillName().toLowerCase())
+                .collect(Collectors.toSet());
         return ROLE_SKILL_MAP.entrySet().stream()
                 .map(entry -> {
                     long matched = entry.getValue().stream()
-                            .filter(s -> skillNames.stream().anyMatch(n -> n.equalsIgnoreCase(s)))
+                            .filter(s -> skillNamesLower.contains(s.toLowerCase()))
                             .count();
                     double score = (double) matched / entry.getValue().size();
                     return RoleFitProfile.of(entry.getKey(), score);
