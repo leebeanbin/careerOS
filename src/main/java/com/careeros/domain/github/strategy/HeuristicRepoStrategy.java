@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
-public class HeuristicRepoStrategy implements RepoSelectionStrategy {
+public class HeuristicRepoStrategy {
 
     private static final int DEFAULT_MAX = 9;
     private static final List<String> DEPENDENCY_FILES =
@@ -23,7 +23,6 @@ public class HeuristicRepoStrategy implements RepoSelectionStrategy {
         this.maxRepos = maxRepos;
     }
 
-    @Override
     public List<RepositorySnapshot> select(List<RepositorySnapshot> allRepos, String githubUsername) {
         return allRepos.stream()
                 .filter(r -> !r.fork())

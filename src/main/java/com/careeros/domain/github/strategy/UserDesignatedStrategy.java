@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class UserDesignatedStrategy implements RepoSelectionStrategy {
+public class UserDesignatedStrategy {
 
     private final List<String> designatedRepos;
 
@@ -14,7 +14,6 @@ public class UserDesignatedStrategy implements RepoSelectionStrategy {
         this.designatedRepos = designatedRepos;
     }
 
-    @Override
     public List<RepositorySnapshot> select(List<RepositorySnapshot> allRepos, String githubUsername) {
         if (designatedRepos == null || designatedRepos.isEmpty()) return List.of();
         Set<String> names = designatedRepos.stream()

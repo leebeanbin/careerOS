@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 
 @Component
 @Slf4j
-public class PinnedRepoStrategy implements RepoSelectionStrategy {
+public class PinnedRepoStrategy {
 
     private final GithubClient githubClient;
     private final int pinnedMax;
@@ -25,7 +25,6 @@ public class PinnedRepoStrategy implements RepoSelectionStrategy {
         this.pinnedMax = pinnedMax;
     }
 
-    @Override
     public List<RepositorySnapshot> select(List<RepositorySnapshot> allRepos, String githubUsername) {
         List<String> pinnedNames = githubClient.fetchPinnedRepositoryNames(githubUsername, null);
         if (pinnedNames.isEmpty()) return List.of();

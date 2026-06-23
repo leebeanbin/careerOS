@@ -1,16 +1,13 @@
 package com.careeros.global.ai.harness.token;
 
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 @Component
-@Primary
-public class SmartTruncationStrategy implements TextTruncationStrategy {
+public class SmartTruncationStrategy {
 
     private static final String ELLIPSIS = "\n[...중략...]\n";
     private static final double FRONT_RATIO = 0.70;
 
-    @Override
     public String truncate(String text, int maxChars) {
         if (text == null || text.length() <= maxChars) return text;
 

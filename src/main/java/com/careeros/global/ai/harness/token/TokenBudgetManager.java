@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class TokenBudgetManager {
 
     private final HarnessProperties harnessProperties;
-    private final TextTruncationStrategy truncationStrategy;
+    private final SmartTruncationStrategy truncationStrategy;
 
     public String applyBudget(String text, String stepName) {
         int maxChars = harnessProperties.budgetFor(stepName);

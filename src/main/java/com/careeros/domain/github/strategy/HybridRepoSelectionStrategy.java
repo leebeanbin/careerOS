@@ -11,14 +11,13 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class HybridRepoSelectionStrategy implements RepoSelectionStrategy {
+public class HybridRepoSelectionStrategy {
 
     private static final int MAX_TOTAL = 15;
 
     private final PinnedRepoStrategy pinnedRepoStrategy;
     private final HeuristicRepoStrategy heuristicRepoStrategy;
 
-    @Override
     public List<RepositorySnapshot> select(List<RepositorySnapshot> allRepos, String githubUsername) {
         return select(allRepos, githubUsername, List.of());
     }
