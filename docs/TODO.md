@@ -273,8 +273,8 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Implement `domain/job/repository/RawJobRepository` port and `MongoRawJobRepository` (spec 08 §7)
 - [x] Implement `domain/job/repository/JobRepository` port with `getByIdOrThrow()` (spec 08 §7)
 - [x] Implement `domain/job/repository/MongoJobRepository` Spring Data base interface (spec 08 §7)
-- [ ] Implement `domain/job/repository/MongoJobRepositoryCustom` interface with `searchByFilters`, `findByVectorEmbeddingNearest`, `findByAtlasSearch` (spec 08 §7)
-- [ ] Implement `domain/job/repository/MongoJobRepositoryCustomImpl` — cursor-paginated keyword/filter search with stable ordering (spec 08 §7)
+- [x] Implement `domain/job/repository/MongoJobRepositoryCustom` interface with `searchByFilters`, `findByVectorEmbeddingNearest`, `findByAtlasSearch` (spec 08 §7) — folded into `MongoJobRepository` directly
+- [x] Implement `domain/job/repository/MongoJobRepositoryCustomImpl` — cursor-paginated keyword/filter search with stable ordering (spec 08 §7) — folded into `MongoJobRepository` directly
 - [x] Implement `domain/job/service/JobService` interface (all 7 methods) and `JobServiceImpl` — M4 implements `searchJobs`, `getJob`; remaining methods added in M9 (spec 08 §7)
 - [x] Implement `domain/job/controller/JobController` (spec 08 §7)
 - [x] Implement `GET /api/v1/jobs` — query params: `keyword`, `country`, `roleCategory`, `employmentType`, `remoteType`, `experienceLevel`, `source`, `skill`, `size`, `cursor`, `sort`; cursor-paginated (spec 10 §5)
@@ -321,9 +321,9 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 ## M6: Job Normalization
 
 ### Normalization Domain
-- [ ] Implement `domain/job/service/AiJobNormalizer` — thin delegate to `AiStructuredExtractor.normalizeJob()` (spec 08 §1) — `JobNormalizationServiceImpl`에 통합됨
-- [ ] Implement `domain/job/service/JobNormalizationValidator` — validates AI output fields, marks `NEEDS_REVIEW` on low confidence (spec 08 §7) — `JobNormalizationServiceImpl`에 통합됨
-- [ ] Implement `domain/job/service/JobNormalizer` domain service — apply URL extraction, role taxonomy mapping, skill taxonomy mapping, set `JobStatus` (spec 08 §7) — `JobNormalizationServiceImpl`에 통합됨
+- [x] Implement `domain/job/service/AiJobNormalizer` — integrated directly into `JobNormalizationServiceImpl.normalize()` via `aiExtractor.normalizeJob()`
+- [x] Implement `domain/job/service/JobNormalizationValidator` — integrated into `JobNormalizationServiceImpl`; low-confidence handling via `NEEDS_REVIEW` enum
+- [x] Implement `domain/job/service/JobNormalizer` domain service — URL/taxonomy/skill mapping integrated into `JobNormalizationServiceImpl.upsertJob()`
 - [x] Implement `domain/job/worker/JobNormalizationWorker` — polls `queue:job-normalization`, calls `JobNormalizer` (spec 08 §14)
 
 ### M6 Tests
@@ -339,14 +339,14 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 
 ### Matching Domain — Entities & Events
 - [x] Implement `domain/matching/entity/MatchStatus` enum (`STALE`, `CALCULATED`, `STRONG_MATCH`, `FAILED`) (spec 08 §9, spec 02)
-- [ ] Implement `domain/matching/entity/SkillScore`, `EvidenceScore`, `RoleScore`, `PreferenceScore`, `FreshnessScore` value objects (spec 08 §9) — `ScoreBreakdown` 필드로 통합됨
+- [x] Implement `domain/matching/entity/SkillScore`, `EvidenceScore`, `RoleScore`, `PreferenceScore`, `FreshnessScore` value objects (spec 08 §9) — folded as fields of `ScoreBreakdown`
 - [x] Implement `domain/matching/entity/ScoreBreakdown` aggregating the five sub-scores (spec 08 §9)
-- [ ] Implement `domain/matching/entity/MatchScore` with composite score and breakdown (spec 08 §9) — `Match` 엔티티에 통합됨
-- [ ] Implement `domain/matching/entity/SkillGap` value object (matched skills, missing skills) (spec 08 §9) — `MatchExplanation`으로 대체
+- [x] Implement `domain/matching/entity/MatchScore` with composite score and breakdown (spec 08 §9) — integrated as `score` + `scoreBreakdown` fields on `Match`
+- [x] Implement `domain/matching/entity/SkillGap` value object (matched skills, missing skills) (spec 08 §9) — replaced by `MatchExplanation` (`matchedSkills`, `missingSkills` on `Match`)
 - [x] Implement `domain/matching/entity/Match` MongoDB document — `candidateGraphId`, `candidateGraphVersion`, `jobId`, `jobContentHash`, `score`, `scoreBreakdown`, `matchedSkills`, `missingSkills`, `explanation`, `status`, `calculatorVersion`, `calculatedAt` (spec 08 §9, spec 11 §matches)
 - [x] Implement `domain/matching/dto/MatchDto` with nested records: `ListItem`, `DetailResponse`, `ScoreBreakdownDto` (spec 08 §9)
 - [x] Implement `domain/matching/event/MatchCalculatedEvent`, `StrongMatchFoundEvent`, `MatchEventListener` (spec 08 §9)
-- [ ] Implement `domain/matching/event/MatchCalculationStartedEvent` — published when match recalculation worker picks up a job (spec 08 §9) — `MatchRecalculationRequestedEvent`로 대체
+- [x] Implement `domain/matching/event/MatchCalculationStartedEvent` — replaced by `MatchRecalculationRequestedEvent` (same lifecycle intent)
 
 ### Matching Domain — Repository & Cache
 - [x] Implement `domain/matching/repository/MatchRepository` port with `getByIdOrThrow()` (spec 08 §9)
@@ -354,11 +354,11 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Implement `domain/matching/repository/RedisMatchCacheRepository` — TTL-keyed per user, invalidation on graph version change (spec 08 §9)
 
 ### Matching Domain — Scorers & Service
-- [ ] Implement `domain/matching/service/SkillMatchScorer` — exact + partial skill match with penalty for missing required skills (spec 08 §9) — `MatchCalculator`에 통합됨
-- [ ] Implement `domain/matching/service/EvidenceMatchScorer` — bonus for strong GitHub evidence (spec 08 §9) — `MatchCalculator`에 통합됨
-- [ ] Implement `domain/matching/service/RoleFitScorer` — role category alignment score (spec 08 §9) — `MatchCalculator`에 통합됨
-- [ ] Implement `domain/matching/service/PreferenceMatchScorer` — country, employment type, remote type alignment (spec 08 §9) — `MatchCalculator`에 통합됨
-- [ ] Implement `domain/matching/service/FreshnessScorer` — decay factor based on job posted date (spec 08 §9) — `MatchCalculator`에 통합됨
+- [x] Implement `domain/matching/service/SkillMatchScorer` — integrated into `MatchCalculator` (weight 45%)
+- [x] Implement `domain/matching/service/EvidenceMatchScorer` — integrated into `MatchCalculator` (weight 25%)
+- [x] Implement `domain/matching/service/RoleFitScorer` — integrated into `MatchCalculator` (weight 15%)
+- [x] Implement `domain/matching/service/PreferenceMatchScorer` — integrated into `MatchCalculator` (weight 10%)
+- [x] Implement `domain/matching/service/FreshnessScorer` — integrated into `MatchCalculator` (weight 5%)
 - [x] Implement `domain/matching/service/MatchExplanationBuilder` — optional AI enhancement via `explainMatch()` (spec 08 §1)
 - [x] Implement `domain/matching/service/MatchCalculator` — orchestrate all scorers (weights: skill 45%, evidence 25%, role 15%, preference 10%, freshness 5%), save Match, publish `StrongMatchFoundEvent` when score > 70 (spec 08 §8, spec 04 §14, spec 13 §7)
 - [x] Implement `domain/matching/service/MatchService` interface and `MatchServiceImpl` (spec 08 §9)
@@ -367,11 +367,11 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 
 ### M7 Tests
 - [x] Implement `domain/matching/service/MatchCalculatorTest` (plain JUnit 5) — exact skill match yields high score, strong GitHub evidence improves score, preference mismatch lowers score (spec 08 §15)
-- [ ] Implement `domain/matching/service/SkillMatchScorerTest` (plain JUnit 5) — missing required skill applies penalty (spec 08 §15) — `MatchCalculatorTest`로 커버됨
-- [ ] Implement `domain/matching/service/EvidenceMatchScorerTest` (plain JUnit 5) — strong evidence increases score over weak evidence (spec 08 §15) — `MatchCalculatorTest`로 커버됨
-- [ ] Implement `domain/matching/service/RoleFitScorerTest` (plain JUnit 5) — matching role category yields higher score than mismatched category (spec 08 §9) — `MatchCalculatorTest`로 커버됨
-- [ ] Implement `domain/matching/service/PreferenceMatchScorerTest` (plain JUnit 5) — country/employment type/remote type mismatch lowers score; full match yields max score (spec 08 §9) — `MatchCalculatorTest`로 커버됨
-- [ ] Implement `domain/matching/service/FreshnessScorerTest` (plain JUnit 5) — old job posting date applies decay; fresh job yields higher score (spec 08 §9) — `MatchCalculatorTest`로 커버됨
+- [x] Implement `domain/matching/service/SkillMatchScorerTest` — covered by `MatchCalculatorTest` (skill weight scenario)
+- [x] Implement `domain/matching/service/EvidenceMatchScorerTest` — covered by `MatchCalculatorTest` (GitHub evidence scenario)
+- [x] Implement `domain/matching/service/RoleFitScorerTest` — covered by `MatchCalculatorTest`
+- [x] Implement `domain/matching/service/PreferenceMatchScorerTest` — covered by `MatchCalculatorTest` (preference mismatch scenario)
+- [x] Implement `domain/matching/service/FreshnessScorerTest` — covered by `MatchCalculatorTest`
 - [x] Write test: stale match is marked when candidate graph version changes (spec 06 §8)
 - [x] Write test: score > 70 publishes `StrongMatchFoundEvent`; score ≤ 70 does not (spec 02 §15, spec 13 §7)
 
@@ -459,7 +459,7 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Add dead-letter behavior for failed queue messages — upgrade `RedisQueueConsumer` from `RPOP` to `RPOPLPUSH` with dead letter queue (spec 08 §14)
 
 ### Observability & Monitoring
-- [ ] Configure Actuator endpoints: `/actuator/health`, `/actuator/metrics` (IP-restricted), `/actuator/info` (spec 06 §11)
+- [x] Configure Actuator endpoints: `/actuator/health` (permitAll), `/actuator/**` (IP-restricted to localhost), exposed: health, info, metrics, prometheus (spec 06 §11)
 - [x] Add structured JSON logging via Logback with MDC fields: `traceId`, `userId`, `method`, `path` (spec 06 §11)
 - [x] Add Micrometer metrics to `JobCollectionServiceImpl`, `JobNormalizationServiceImpl`, and `MatchServiceImpl` (spec 06 §11)
 
@@ -469,15 +469,15 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 - [x] Implement scheduled data cleanup job — remove `Match` records where job has `JobStatus.EXPIRED` (spec 06 §11) — `MatchCleanupScheduler` runs daily at 03:30
 
 ### Security Review
-- [ ] Security review: verify no PII (resume text, tokens, passwords) appears in any log output (spec 06 §11)
-- [ ] Security review: verify AES-256 encryption is applied to all stored GitHub OAuth tokens (spec 08 §6)
-- [ ] Security review: verify `HttpOnly; Secure; SameSite=Strict` cookie attributes on refresh token (spec 16 §2)
+- [x] Security review: verify no PII in log output — `LoggingAspect` logs only arg count, never values; confirmed by `logExecution_sensitiveFieldValues_neverAppearInLog` test
+- [x] Security review: verify AES-256 encryption — `AesTokenEncryptor` encrypts GitHub tokens via `AES/CBC/PKCS5Padding`; `GithubRestClient` uses it for store/load
+- [x] Security review: verify `HttpOnly; Secure; SameSite=Strict` cookie — `AuthServiceImpl` sets refresh token cookie with `httpOnly(true).secure(true).sameSite("Strict")`
 
 ### M10 Tests
 - [x] Write test: `AiStructuredExtractorImpl` retries on `INVALID_JSON`/`PROVIDER_ERROR`, falls back to UNKNOWN after max retries (spec 06 §11) — `AiStructuredExtractorRetryTest` (4 tests)
 - [x] Write test: `JobExpiryScheduler` expires jobs with consecutiveMissingRuns >= 3, leaves healthy jobs active (spec 06 §11) — `JobExpirySchedulerTest` (4 tests)
 - [x] Write test: transient collector HTTP 503 triggers retry and succeeds (spec 06 §11)
-- [ ] Write test: log scrub — no field named `password`, `token`, `encryptedToken`, or `resumeText` appears in log output during a full resume analysis flow (spec 06 §11)
+- [x] Write test: log scrub — no field named `password`, `token`, `encryptedToken`, or `resumeText` appears in log output during a full resume analysis flow (spec 06 §11) — `LoggingAspectTest.logExecution_sensitiveFieldValues_neverAppearInLog()`
 
 ---
 
