@@ -9,6 +9,7 @@ import com.careeros.domain.resume.entity.Resume;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.domain.taxonomy.repository.MongoSkillTaxonomyRepository;
+import com.careeros.global.ai.EmbeddingClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,6 +34,7 @@ public class CandidateGraphBuilder {
     private final ProjectProfileBuilder projectProfileBuilder;
     private final RoleFitClassifier roleFitClassifier;
     private final ApplicationEventPublisher eventPublisher;
+    private final EmbeddingClient embeddingClient;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void rebuild(Long userId, String resumeId) {
@@ -61,10 +63,28 @@ public class CandidateGraphBuilder {
                 .orElseGet(() -> CandidateGraph.empty(userId));
 
         graph.applyAnalysis(skills, projects, roleFits, primaryRole);
+        generateEmbedding(graph, skills, primaryRole);
         CandidateGraph saved = graphRepository.save(graph);
 
         eventPublisher.publishEvent(new CandidateGraphUpdatedEvent(userId, saved.getId(), saved.getVersion()));
         log.info("CandidateGraph rebuilt: userId={} version={}", userId, saved.getVersion());
+    }
+
+    private void generateEmbedding(CandidateGraph graph, List<CandidateSkill> skills, String primaryRole) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            if (primaryRole != null) sb.append("Role: ").append(primaryRole).append(". ");
+            if (!skills.isEmpty()) {
+                sb.append("Skills: ");
+                skills.stream().limit(30).forEach(s -> sb.append(s.getSkillName()).append(" "));
+            }
+            String input = sb.toString().strip();
+            if (!input.isBlank()) {
+                graph.updateEmbedding(embeddingClient.embed(input));
+            }
+        } catch (Exception e) {
+            log.warn("Candidate graph embedding failed for userId={}: {}", graph.getUserId(), e.getMessage());
+        }
     }
 
     private List<CandidateSkill> buildGithubSkills(Long userId) {

@@ -29,6 +29,7 @@ public class CandidateGraph {
     private List<CandidateProject> projects;
     private List<RoleFitProfile> roleFits;
     private String primaryRoleCategory;
+    private List<Double> embedding;
     private LocalDateTime updatedAt;
 
     public static CandidateGraph empty(Long userId) {
@@ -52,6 +53,14 @@ public class CandidateGraph {
         this.status = GraphStatus.READY;
         this.version++;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void updateEmbedding(List<Double> embedding) {
+        this.embedding = embedding;
+    }
+
+    public boolean hasEmbedding() {
+        return embedding != null && !embedding.isEmpty();
     }
 
     public void assertOwnership(Long requestUserId) {
