@@ -21,7 +21,6 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.lang.reflect.Field;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -70,7 +69,7 @@ class GithubAnalysisServiceTest {
 
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
-        when(analysisRepository.findByUserIdAndGithubRepositoryId(1L, "42")).thenReturn(Optional.empty());
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
         when(githubClient.fetchRepositoryFiles(null, "testuser", "my-repo")).thenReturn(files);
         when(analyzer.analyze("user/my-repo", files))
                 .thenReturn(List.of(new RepositoryFileAnalyzer.SkillFinding("Spring Boot", EvidenceStrength.STRONG)));
@@ -95,6 +94,7 @@ class GithubAnalysisServiceTest {
 
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(false);
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
 
         service.runSync(1L, "sync-1", false);
 
@@ -116,7 +116,7 @@ class GithubAnalysisServiceTest {
 
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
-        when(analysisRepository.findByUserIdAndGithubRepositoryId(1L, "99")).thenReturn(Optional.of(existing));
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of(existing));
         when(githubClient.fetchRepositoryFiles(null, "user", "stable-repo")).thenReturn(files);
         when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -137,7 +137,7 @@ class GithubAnalysisServiceTest {
 
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
-        when(analysisRepository.findByUserIdAndGithubRepositoryId(1L, "55")).thenReturn(Optional.of(existing));
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of(existing));
         when(githubClient.fetchRepositoryFiles(null, "user", "repo")).thenReturn(files);
         when(analyzer.analyze(any(), any())).thenReturn(List.of(new RepositoryFileAnalyzer.SkillFinding("Gradle", EvidenceStrength.STRONG)));
         when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

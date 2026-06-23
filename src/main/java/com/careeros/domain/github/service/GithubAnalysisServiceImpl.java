@@ -22,6 +22,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,9 +54,24 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
 
             List<RepositorySnapshot> snapshots = githubClient.fetchRepositories(profile.getUsername(), token);
 
-            for (RepositorySnapshot snapshot : snapshots) {
-                processRepositoryWithFallback(userId, snapshot, token, syncStatus, force);
-            }
+            // B-2: bulk-load existing analyses once; avoids N+1 per-repo DB reads
+            Map<String, GithubRepositoryAnalysis> existingByRepoId = analysisRepository.findAllByUserId(userId).stream()
+                    .collect(Collectors.toMap(GithubRepositoryAnalysis::getGithubRepositoryId, a -> a));
+
+            // B-3: parallel repo analysis; ponytail: commonPool for simplicity, use bounded I/O executor if throughput matters
+            List<CompletableFuture<RepositoryOutcome>> futures = snapshots.stream()
+                    .map(snapshot -> CompletableFuture.supplyAsync(
+                            () -> analyzeWithFallback(userId, snapshot, token, existingByRepoId, force)))
+                    .toList();
+
+            futures.stream().map(CompletableFuture::join).forEach(outcome -> {
+                switch (outcome) {
+                    case ANALYZED  -> syncStatus.incrementAnalyzed();
+                    case SKIPPED   -> syncStatus.incrementSkipped();
+                    case EXCLUDED  -> syncStatus.incrementExcluded();
+                    case FAILED    -> syncStatus.incrementFailed();
+                }
+            });
 
             syncStatus.complete();
             syncStatusRepository.save(syncStatus);
@@ -73,40 +90,40 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
         }
     }
 
-    private void processRepositoryWithFallback(Long userId, RepositorySnapshot snapshot,
-                                               String token, GithubSyncStatus syncStatus, boolean force) {
+    private enum RepositoryOutcome { ANALYZED, SKIPPED, EXCLUDED, FAILED }
+
+    private RepositoryOutcome analyzeWithFallback(Long userId, RepositorySnapshot snapshot,
+                                                   String token, Map<String, GithubRepositoryAnalysis> existing,
+                                                   boolean force) {
         try {
-            processRepository(userId, snapshot, token, syncStatus, force);
+            return analyzeRepository(userId, snapshot, token, existing, force);
         } catch (Exception e) {
             log.error("Repository analysis failed: repoId={} fullName={}", snapshot.repositoryId(), snapshot.fullName(), e);
             try {
-                GithubRepositoryAnalysis analysis = analysisRepository
-                        .findByUserIdAndGithubRepositoryId(userId, snapshot.repositoryId())
-                        .orElseGet(() -> GithubRepositoryAnalysis.create(userId, snapshot.repositoryId(), snapshot.name(), snapshot.fullName()));
+                GithubRepositoryAnalysis analysis = existing.getOrDefault(snapshot.repositoryId(),
+                        GithubRepositoryAnalysis.create(userId, snapshot.repositoryId(), snapshot.name(), snapshot.fullName()));
                 analysis.markFailed();
                 analysisRepository.save(analysis);
             } catch (Exception saveEx) {
                 log.error("Failed to persist failed analysis state: fullName={}", snapshot.fullName(), saveEx);
             }
-            syncStatus.incrementFailed();
+            return RepositoryOutcome.FAILED;
         }
     }
 
-    private void processRepository(Long userId, RepositorySnapshot snapshot,
-                                   String token, GithubSyncStatus syncStatus, boolean force) {
+    private RepositoryOutcome analyzeRepository(Long userId, RepositorySnapshot snapshot,
+                                                 String token, Map<String, GithubRepositoryAnalysis> existing,
+                                                 boolean force) {
         if (!repositoryFilter.shouldInclude(snapshot)) {
-            syncStatus.incrementExcluded();
-            return;
+            return RepositoryOutcome.EXCLUDED;
         }
 
-        GithubRepositoryAnalysis analysis = analysisRepository
-                .findByUserIdAndGithubRepositoryId(userId, snapshot.repositoryId())
-                .orElseGet(() -> GithubRepositoryAnalysis.create(userId, snapshot.repositoryId(), snapshot.name(), snapshot.fullName()));
+        GithubRepositoryAnalysis analysis = existing.getOrDefault(snapshot.repositoryId(),
+                GithubRepositoryAnalysis.create(userId, snapshot.repositoryId(), snapshot.name(), snapshot.fullName()));
 
         if (!analysis.isIncluded()) {
-            syncStatus.incrementExcluded();
             analysisRepository.save(analysis);
-            return;
+            return RepositoryOutcome.EXCLUDED;
         }
 
         List<GithubRepositoryFile> files = githubClient.fetchRepositoryFiles(token, snapshot.owner(), snapshot.name());
@@ -114,15 +131,14 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
 
         if (!force && analysis.isUnchanged(contentHash)) {
             analysis.markSkipped();
-            syncStatus.incrementSkipped();
             analysisRepository.save(analysis);
-            return;
+            return RepositoryOutcome.SKIPPED;
         }
 
         List<String> skills = runAnalyzers(snapshot.fullName(), files);
         analysis.markAnalyzed(skills, contentHash);
-        syncStatus.incrementAnalyzed();
         analysisRepository.save(analysis);
+        return RepositoryOutcome.ANALYZED;
     }
 
     private List<String> runAnalyzers(String fullName, List<GithubRepositoryFile> files) {
