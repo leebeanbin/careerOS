@@ -555,10 +555,10 @@ Cross-references: spec 06 = Implementation Roadmap, spec 08 = Backend Class Blue
 > These items are deferred until MongoDB Atlas Vector Search is provisioned and M10 is complete.
 
 - [ ] Configure MongoDB Atlas Vector Search index on `candidate_graphs` and `jobs` collections (spec 04 §21)
-- [ ] Implement `global/ai/EmbeddingService` — calls `text-embedding-3-small`, 1536 dims, excludes PII (spec 04 §21)
-- [ ] Add `embedding` field to `CandidateGraph` entity (candidate: role summary + skills + projects + preferences)
-- [ ] Add `embedding` field to `Job` entity (job: title + role category + required skills + description summary)
-- [ ] Wire `CandidateGraphBuilder.rebuild()` to call `EmbeddingService.embedCandidate()` after all scorers (spec 13 §3)
-- [ ] Implement `findByVectorEmbeddingNearest` in `MongoJobRepositoryCustomImpl` (spec 08 §6)
+- [x] Implement `global/ai/EmbeddingService` — `EmbeddingClient` interface + `OpenAiEmbeddingClient` + `StubEmbeddingClient`; `JobEmbeddingServiceImpl` wraps it
+- [x] Add `embedding` field to `CandidateGraph` entity — `List<Double> embedding` with `updateEmbedding()` / `hasEmbedding()`
+- [x] Add `embedding` field to `Job` entity — already present with `updateEmbedding()` / `hasEmbedding()`
+- [x] Wire `CandidateGraphBuilder.rebuild()` to call `EmbeddingClient.embed()` after graph build (spec 13 §3)
+- [x] Implement `findByVectorEmbeddingNearest` in `MongoJobRepository.findSimilarJobs()` via `$vectorSearch` aggregation + graceful fallback
 - [ ] Add semantic job search option to `GET /api/v1/jobs` via Atlas Vector Search
 - [ ] Add vision LLM resume layout review endpoint (spec 04 §4 — Phase 2 only)
