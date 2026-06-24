@@ -11,4 +11,12 @@ public class SecurityTestSupport {
             return request;
         };
     }
+
+    public static RequestPostProcessor withUser(Long userId, com.careeros.domain.user.entity.UserRole role) {
+        return request -> {
+            UserContext.setUserId(userId);
+            request.setAttribute("test-user-role", role);
+            return request;
+        };
+    }
 }

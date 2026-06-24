@@ -47,6 +47,7 @@ class JwtAuthenticationFilterTest {
 
         when(tokenProvider.validateToken(token)).thenReturn(true);
         when(tokenProvider.parseUserId(token)).thenReturn(userId);
+        when(tokenProvider.parseUserRole(token)).thenReturn(com.careeros.domain.user.entity.UserRole.USER);
         when(redisTokenRepository.isAccessTokenValid(userId, token)).thenReturn(true);
 
         filter.doFilterInternal(request, response, chain);
@@ -82,6 +83,7 @@ class JwtAuthenticationFilterTest {
 
         when(tokenProvider.validateToken(token)).thenReturn(true);
         when(tokenProvider.parseUserId(token)).thenReturn(userId);
+        when(tokenProvider.parseUserRole(token)).thenReturn(com.careeros.domain.user.entity.UserRole.USER);
         when(redisTokenRepository.isAccessTokenValid(userId, token)).thenReturn(false);
 
         filter.doFilterInternal(request, response, chain);

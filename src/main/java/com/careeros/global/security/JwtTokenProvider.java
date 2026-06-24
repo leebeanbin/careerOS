@@ -35,11 +35,12 @@ public class JwtTokenProvider implements TokenProvider {
     }
 
     @Override
-    public String generateToken(Long userId) {
+    public String generateToken(Long userId, com.careeros.domain.user.entity.UserRole role) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessTokenValidityMs);
         return Jwts.builder()
                 .subject(String.valueOf(userId))
+                .claim("role", role.name())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
@@ -55,6 +56,17 @@ public class JwtTokenProvider implements TokenProvider {
                 .getPayload()
                 .getSubject();
         return Long.parseLong(subject);
+    }
+
+    @Override
+    public com.careeros.domain.user.entity.UserRole parseUserRole(String token) {
+        String role = Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .get("role", String.class);
+        return com.careeros.domain.user.entity.UserRole.valueOf(role);
     }
 
     @Override
