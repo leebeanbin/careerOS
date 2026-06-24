@@ -26,6 +26,14 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public CandidateDto.PreferenceResponse getPreferences(Long userId) {
+        CandidatePreference preference = preferenceRepository.findByUserId(userId)
+                .orElseGet(() -> CandidatePreference.defaultPreference(userId));
+        return CandidateDto.PreferenceResponse.from(preference);
+    }
+
+    @Override
     public CandidateDto.PreferenceResponse updatePreferences(Long userId, CandidateDto.PreferenceRequest request) {
         CandidatePreference preference = preferenceRepository.findByUserId(userId)
                 .orElseGet(() -> CandidatePreference.defaultPreference(userId));

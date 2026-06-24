@@ -20,6 +20,11 @@ public class CandidateController {
         return ApiResponse.success(candidateService.getGraph(userId), "후보자 그래프를 조회했습니다.");
     }
 
+    @GetMapping("/preferences")
+    public ApiResponse<CandidateDto.PreferenceResponse> getPreferences(@CurrentUser Long userId) {
+        return ApiResponse.success(candidateService.getPreferences(userId), "선호도를 조회했습니다.");
+    }
+
     @PatchMapping("/preferences")
     public ApiResponse<CandidateDto.PreferenceResponse> updatePreferences(
             @CurrentUser Long userId,
