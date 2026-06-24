@@ -56,4 +56,16 @@ public class NotificationServiceImpl implements NotificationService {
         notification.markRead();
         notificationRepository.save(notification);
     }
+
+    @Override
+    public void markAllRead(Long userId) {
+        notificationRepository.markAllReadByUserId(userId);
+    }
+
+    @Override
+    public void delete(Long userId, String notificationId) {
+        Notification notification = notificationRepository.getByIdOrThrow(notificationId);
+        notification.assertOwnership(userId);
+        notificationRepository.deleteById(notificationId);
+    }
 }

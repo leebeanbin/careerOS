@@ -11,6 +11,8 @@ public interface NotificationRepository {
     Notification save(Notification notification);
     Optional<Notification> findById(String id);
     List<Notification> findByUserIdUnreadFirst(Long userId, String lastId, int limit);
+    void markAllReadByUserId(Long userId);
+    void deleteById(String id);
 
     default Notification getByIdOrThrow(String id) {
         return findById(id).orElseThrow(
