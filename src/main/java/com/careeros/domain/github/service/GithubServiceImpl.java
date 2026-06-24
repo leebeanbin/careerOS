@@ -113,6 +113,7 @@ public class GithubServiceImpl implements GithubService {
     @Transactional(readOnly = true)
     public GithubDto.SyncStatusResponse getSyncStatus(Long userId, String syncId) {
         GithubSyncStatus syncStatus = syncStatusRepository.getByIdOrThrow(syncId);
+        syncStatus.assertOwnership(userId);
         return new GithubDto.SyncStatusResponse(
                 syncStatus.syncId(),
                 syncStatus.getStatus(),

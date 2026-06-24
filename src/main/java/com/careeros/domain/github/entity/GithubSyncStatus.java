@@ -1,5 +1,7 @@
 package com.careeros.domain.github.entity;
 
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -54,6 +56,12 @@ public class GithubSyncStatus {
     public void incrementSkipped()  { this.skippedCount++; }
     public void incrementFailed()   { this.failedCount++; }
     public void incrementExcluded() { this.excludedCount++; }
+
+    public void assertOwnership(Long requestUserId) {
+        if (!this.userId.equals(requestUserId)) {
+            throw new DomainException(ErrorCode.FORBIDDEN);
+        }
+    }
 
     public String syncId() { return id; }
 }
