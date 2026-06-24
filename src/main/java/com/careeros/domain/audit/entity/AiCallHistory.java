@@ -5,11 +5,14 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 
 @Document(collection = "ai_call_history")
+@CompoundIndex(name = "useCase_success", def = "{'useCase': 1, 'success': 1}")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AiCallHistory {
@@ -21,6 +24,7 @@ public class AiCallHistory {
     private AiFailureType failureType;
     private int tokensUsed;
     private long durationMs;
+    @Indexed
     private LocalDateTime calledAt;
 
     public static AiCallHistory success(String useCase, String model, int tokensUsed, long durationMs) {
