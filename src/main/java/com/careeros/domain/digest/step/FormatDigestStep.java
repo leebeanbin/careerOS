@@ -74,6 +74,6 @@ public class FormatDigestStep implements AgentStep {
         }
 
         return new JobCardDto(job.getId(), job.getTitle(), job.getCompanyName(),
-                job.getApplyUrl(), sj.score(), matched, missing);
+                job.getApplyUrl(), sj.score(), matched, missing, null);
     }
 }

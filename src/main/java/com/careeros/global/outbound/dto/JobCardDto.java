@@ -7,5 +7,10 @@ public record JobCardDto(
         String applyUrl,
         double score,
         java.util.List<String> matchedSkills,
-        java.util.List<String> missingSkills
-) {}
+        java.util.List<String> missingSkills,
+        String narrative
+) {
+    public JobCardDto withNarrative(String narrative) {
+        return new JobCardDto(jobId, title, companyName, applyUrl, score, matchedSkills, missingSkills, narrative);
+    }
+}

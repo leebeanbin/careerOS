@@ -21,6 +21,7 @@ public class DefaultAgentPlanner implements AgentPlanner {
     private final ScoreJobsForAllUsersStep scoreJobsForAllUsersStep;
     private final DeduplicateDigestStep deduplicateDigestStep;
     private final FormatDigestStep formatDigestStep;
+    private final AiEnrichDigestStep aiEnrichDigestStep;
     private final PostToWebhookStep postToWebhookStep;
 
     private final LoadCandidateContextStep loadCandidateContextStep;
@@ -41,6 +42,7 @@ public class DefaultAgentPlanner implements AgentPlanner {
                     scoreJobsForAllUsersStep,
                     deduplicateDigestStep,
                     formatDigestStep,
+                    aiEnrichDigestStep,
                     postToWebhookStep
             ));
             case RESUME_MATCHING -> new AgentPlan(intent, List.of(
