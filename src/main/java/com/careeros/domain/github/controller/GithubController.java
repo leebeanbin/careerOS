@@ -76,7 +76,7 @@ public class GithubController {
     public ApiResponse<GithubDto.RepositoryUpdateResponse> updateRepository(
             @CurrentUser Long userId,
             @PathVariable String repositoryId,
-            @RequestBody GithubDto.RepositoryUpdateRequest request) {
+            @Valid @RequestBody GithubDto.RepositoryUpdateRequest request) {
         return ApiResponse.success(
                 githubService.updateRepository(userId, repositoryId, request.included()),
                 "레포지토리 설정이 업데이트되었습니다."

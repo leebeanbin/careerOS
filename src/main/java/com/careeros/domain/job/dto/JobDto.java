@@ -52,7 +52,7 @@ public class JobDto {
     ) {}
 
     public record UpdateJobStatusRequest(
-            String status
+            @jakarta.validation.constraints.NotBlank String status
     ) {}
 
     public record CreateJobRequest(

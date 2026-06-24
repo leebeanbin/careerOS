@@ -10,7 +10,7 @@ import java.util.List;
 public class GithubDto {
 
     public record ConnectRequest(
-            @NotNull String mode,
+            @NotBlank String mode,
             String code,
             String username
     ) {}

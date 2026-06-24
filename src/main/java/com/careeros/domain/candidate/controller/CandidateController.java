@@ -4,6 +4,7 @@ import com.careeros.domain.candidate.dto.CandidateDto;
 import com.careeros.domain.candidate.service.CandidateService;
 import com.careeros.global.common.ApiResponse;
 import com.careeros.global.security.CurrentUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,7 +23,7 @@ public class CandidateController {
     @PatchMapping("/preferences")
     public ApiResponse<CandidateDto.PreferenceResponse> updatePreferences(
             @CurrentUser Long userId,
-            @RequestBody CandidateDto.PreferenceRequest request) {
+            @Valid @RequestBody CandidateDto.PreferenceRequest request) {
         return ApiResponse.success(candidateService.updatePreferences(userId, request), "선호도가 업데이트되었습니다.");
     }
 }
