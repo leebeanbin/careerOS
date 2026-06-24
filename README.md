@@ -192,6 +192,16 @@ Tests use Testcontainers (MongoDB + PostgreSQL spun up automatically). No local 
 
 ---
 
+## Security
+
+All `/api/v1/**` endpoints require `Authorization: Bearer <access_token>` (JWT).  
+Public exceptions: `/api/v1/auth/**` and `/actuator/health`.  
+Admin endpoints additionally require `ADMIN` role embedded in the JWT.
+
+Without a valid token → `401 {"status":"ERROR","code":"E002","message":"인증이 필요합니다."}`.
+
+---
+
 ## API Overview
 
 All responses use `ApiResponse<T>`:
@@ -202,99 +212,121 @@ All responses use `ApiResponse<T>`:
 
 Errors return `{ "status": "ERROR", "code": "Xnnn", "message": "..." }`.
 
+HTTP status codes: `201` resource created · `202` async accepted · `204` no content · `200` everything else.
+
 ### Auth
 
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/v1/auth/signup` | Register |
-| POST | `/api/v1/auth/login` | Login → access + refresh token |
-| POST | `/api/v1/auth/reissue` | Rotate tokens |
-| POST | `/api/v1/auth/logout` | Revoke tokens |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| POST | 201 | `/api/v1/auth/signup` | Register |
+| POST | 200 | `/api/v1/auth/login` | Login → access + refresh token |
+| POST | 200 | `/api/v1/auth/reissue` | Rotate tokens (refresh cookie) |
+| POST | 200 | `/api/v1/auth/logout` | Revoke tokens |
 
 ### User
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/users/me` | My profile |
-| PATCH | `/api/v1/users/me` | Update profile |
-| DELETE | `/api/v1/users/me` | Deactivate account |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/users/me` | My profile |
+| PATCH | 200 | `/api/v1/users/me` | Update profile |
+| DELETE | 204 | `/api/v1/users/me` | Deactivate account |
 
 ### Resume
 
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/v1/resumes` | Upload PDF |
-| GET | `/api/v1/resumes` | List resumes |
-| GET | `/api/v1/resumes/{id}` | Resume detail |
-| GET | `/api/v1/resumes/{id}/analysis` | Analysis result |
-| PATCH | `/api/v1/resumes/{id}/active` | Set active resume |
-| DELETE | `/api/v1/resumes/{id}` | Delete resume |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| POST | 201 | `/api/v1/resumes` | Upload PDF (multipart/form-data) |
+| GET | 200 | `/api/v1/resumes` | List resumes |
+| GET | 200 | `/api/v1/resumes/{id}` | Resume detail |
+| GET | 200 | `/api/v1/resumes/{id}/analysis` | AI analysis result |
+| GET | 200 | `/api/v1/resumes/{id}/layout-review` | Layout review (AI) |
+| GET | 200 | `/api/v1/resumes/{id}/download` | Download original PDF |
+| PATCH | 200 | `/api/v1/resumes/{id}/active` | Set as active resume |
+| DELETE | 204 | `/api/v1/resumes/{id}` | Delete resume |
 
 ### Candidate
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/candidates/me/graph` | Candidate graph (skills + evidence) |
-| PATCH | `/api/v1/candidates/me/preferences` | Update job preferences |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/candidates/me/graph` | Candidate graph (skills + evidence) |
+| GET | 200 | `/api/v1/candidates/me/preferences` | Get job preferences |
+| PATCH | 200 | `/api/v1/candidates/me/preferences` | Update job preferences |
 
 ### GitHub
 
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/v1/github/connect` | Connect (OAuth or public username) |
-| DELETE | `/api/v1/github` | Disconnect |
-| POST | `/api/v1/github/sync` | Trigger repository sync |
-| GET | `/api/v1/github/sync/{syncId}` | Poll sync status |
-| GET | `/api/v1/github/repositories` | List analyzed repositories |
-| PATCH | `/api/v1/github/repositories/{id}` | Include / exclude repository |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| POST | 201 | `/api/v1/github/connect` | Connect (mode: `oauth` or `public`) |
+| GET | 200 | `/api/v1/github/profile` | GitHub profile |
+| DELETE | 204 | `/api/v1/github/connect` | Disconnect |
+| POST | 202 | `/api/v1/github/sync` | Trigger repository sync (async) |
+| GET | 200 | `/api/v1/github/sync/{syncId}` | Poll sync status |
+| GET | 200 | `/api/v1/github/repositories` | List analyzed repositories |
+| PATCH | 200 | `/api/v1/github/repositories/{id}` | Include / exclude repository |
 
 ### Jobs
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/jobs` | Search (keyword, country, role, type, remote, skill) — cursor paginated |
-| GET | `/api/v1/jobs/{id}` | Job detail |
-| POST | `/api/v1/jobs/{id}/apply-click` | Record apply click → return apply URL |
-| POST | `/api/v1/jobs/{id}/save` | Save job |
-| DELETE | `/api/v1/jobs/{id}/save` | Unsave job |
-| GET | `/api/v1/jobs/saved` | Saved job list |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/jobs` | Search — cursor paginated (keyword, country, role, type, remote, skill, semantic) |
+| GET | 200 | `/api/v1/jobs/{id}` | Job detail with match score |
+| GET | 200 | `/api/v1/jobs/{id}/similar` | Similar jobs (embedding search) |
+| POST | 200 | `/api/v1/jobs/{id}/apply-click` | Record apply click → return apply URL |
+| POST | 201 | `/api/v1/jobs/{id}/save` | Save job |
+| DELETE | 204 | `/api/v1/jobs/{id}/save` | Unsave job |
+| GET | 200 | `/api/v1/jobs/saved` | Saved job list |
 
 ### Matching
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/matches` | Top matches (Redis-cached, 30 min TTL) |
-| GET | `/api/v1/matches/{id}` | Match detail with score breakdown and explanation |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/matches` | Top matches (Redis-cached, 30 min TTL) |
+| GET | 200 | `/api/v1/matches/{id}` | Match detail — score breakdown and explanation |
+| PATCH | 204 | `/api/v1/matches/{id}/hide` | Hide match from list |
 
 ### Advisor
 
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/v1/advisor/report` | Trigger AI advisor report (async) |
-| GET | `/api/v1/advisor/dashboard` | Latest dashboard (Redis-cached) |
-| GET | `/api/v1/advisor/reports` | Report history (paginated) |
-| GET | `/api/v1/advisor/reports/{id}` | Report detail |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| POST | 202 | `/api/v1/advisor/report` | Trigger AI advisor report (async) |
+| GET | 200 | `/api/v1/advisor/dashboard` | Latest dashboard (Redis-cached) |
+| GET | 200 | `/api/v1/advisor/reports` | Report history (cursor paginated) |
+| GET | 200 | `/api/v1/advisor/reports/{id}` | Report detail |
 
 ### Notifications
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/notifications` | List notifications (cursor paginated) |
-| PATCH | `/api/v1/notifications/{id}/read` | Mark read |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/notifications` | List (cursor paginated) |
+| PATCH | 204 | `/api/v1/notifications/{id}/read` | Mark one read |
+| PATCH | 204 | `/api/v1/notifications/read-all` | Mark all read |
+| DELETE | 204 | `/api/v1/notifications/{id}` | Delete notification |
 
 ### Taxonomy
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/taxonomy/skills` | All skill taxonomy entries |
-| GET | `/api/v1/taxonomy/roles` | All role taxonomy entries |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/taxonomy/skills` | All skill taxonomy entries |
+| GET | 200 | `/api/v1/taxonomy/roles` | All role taxonomy entries |
 
-### Admin (localhost only)
+### Admin — requires `ADMIN` role
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/internal/api/v1/health` | Health check |
-| POST | `/internal/api/v1/collectors/jobs/run` | Trigger job collection run |
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/api/v1/users` | User list (cursor paginated, keyword + status filter) |
+| GET | 200 | `/api/v1/users/{userId}` | User detail |
+| PATCH | 200 | `/api/v1/users/{userId}/role` | Change user role |
+| PATCH | 200 | `/api/v1/users/{userId}/status` | Change user status |
+| POST | 201 | `/api/v1/jobs` | Create job |
+| GET | 200 | `/api/v1/jobs/admin` | Job list (status + source filter) |
+| PATCH | 200 | `/api/v1/jobs/{id}/status` | Change job status |
+
+### Internal (IP-restricted to localhost/private)
+
+| Method | Status | Path | Description |
+|---|---|---|---|
+| GET | 200 | `/internal/api/v1/health` | Health check |
+| POST | 200 | `/internal/api/v1/collectors/jobs/run` | Trigger job collection run |
 
 ---
 
