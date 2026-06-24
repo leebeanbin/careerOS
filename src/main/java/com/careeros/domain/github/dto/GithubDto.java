@@ -53,4 +53,12 @@ public class GithubDto {
     public record RepositoryUpdateRequest(boolean included) {}
 
     public record RepositoryUpdateResponse(String repositoryId, boolean included) {}
+
+    public record ProfileResponse(
+            String githubProfileId,
+            String username,
+            boolean connectedByOAuth,
+            LocalDateTime connectedAt,
+            LocalDateTime lastSyncedAt
+    ) {}
 }

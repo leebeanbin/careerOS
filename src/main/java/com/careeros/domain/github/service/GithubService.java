@@ -6,6 +6,7 @@ public interface GithubService {
     GithubDto.ConnectResponse connectByOAuth(Long userId, String code);
     GithubDto.ConnectResponse connectByUsername(Long userId, String username);
     void disconnect(Long userId);
+    GithubDto.ProfileResponse getProfile(Long userId);
     GithubDto.SyncResponse startSync(Long userId, boolean force);
     GithubDto.SyncStatusResponse getSyncStatus(Long userId, String syncId);
     GithubDto.RepositoryListResponse listRepositories(Long userId);

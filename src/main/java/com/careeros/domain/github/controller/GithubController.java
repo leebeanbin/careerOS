@@ -41,6 +41,11 @@ public class GithubController {
         return ApiResponse.success(response, "GitHub가 연결되었습니다.");
     }
 
+    @GetMapping("/profile")
+    public ApiResponse<GithubDto.ProfileResponse> getProfile(@CurrentUser Long userId) {
+        return ApiResponse.success(githubService.getProfile(userId), "GitHub 프로필을 조회했습니다.");
+    }
+
     @DeleteMapping("/connect")
     public ApiResponse<Void> disconnect(@CurrentUser Long userId) {
         githubService.disconnect(userId);

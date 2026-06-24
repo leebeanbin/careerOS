@@ -79,6 +79,18 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    public GithubDto.ProfileResponse getProfile(Long userId) {
+        GithubProfile profile = profileRepository.getByUserIdOrThrow(userId);
+        return new GithubDto.ProfileResponse(
+                profile.getId(),
+                profile.getUsername(),
+                profile.isConnectedByOAuth(),
+                profile.getConnectedAt(),
+                profile.getLastSyncedAt()
+        );
+    }
+
+    @Override
     public GithubDto.SyncResponse startSync(Long userId, boolean force) {
         profileRepository.getByUserIdOrThrow(userId); // validate connected
 
