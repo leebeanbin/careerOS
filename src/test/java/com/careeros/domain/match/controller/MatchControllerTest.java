@@ -21,8 +21,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MatchController.class)
@@ -98,5 +101,24 @@ class MatchControllerTest {
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("M001"));
+    }
+
+    @Test
+    void hideMatch_returns204() throws Exception {
+        doNothing().when(matchService).hideMatch("match-1", 1L);
+
+        mockMvc.perform(patch("/api/v1/matches/match-1/hide")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void hideMatch_otherUser_returns403() throws Exception {
+        doThrow(new DomainException(ErrorCode.FORBIDDEN))
+                .when(matchService).hideMatch("match-1", 1L);
+
+        mockMvc.perform(patch("/api/v1/matches/match-1/hide")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isForbidden());
     }
 }
