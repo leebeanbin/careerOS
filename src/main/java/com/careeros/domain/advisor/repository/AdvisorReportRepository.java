@@ -11,6 +11,7 @@ public interface AdvisorReportRepository {
     AdvisorReport save(AdvisorReport report);
     Optional<AdvisorReport> findById(String id);
     Optional<AdvisorReport> findLatestByUserId(Long userId);
+    List<AdvisorReport> findByUserIdCursor(Long userId, String lastId, int limit);
     List<AdvisorReport> findByUserIdPaged(Long userId, int page, int size);
     long countByUserId(Long userId);
 

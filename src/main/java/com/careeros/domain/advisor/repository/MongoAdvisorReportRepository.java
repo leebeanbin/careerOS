@@ -37,6 +37,19 @@ public class MongoAdvisorReportRepository implements AdvisorReportRepository {
     }
 
     @Override
+    public List<AdvisorReport> findByUserIdCursor(Long userId, String lastId, int limit) {
+        Criteria criteria = Criteria.where("userId").is(userId);
+        if (lastId != null && !lastId.isBlank()) {
+            criteria = criteria.and("_id").lt(lastId);
+        }
+        return mongoTemplate.find(
+                Query.query(criteria)
+                        .with(Sort.by(Sort.Direction.DESC, "createdAt"))
+                        .limit(limit),
+                AdvisorReport.class);
+    }
+
+    @Override
     public List<AdvisorReport> findByUserIdPaged(Long userId, int page, int size) {
         return mongoTemplate.find(
                 Query.query(Criteria.where("userId").is(userId))

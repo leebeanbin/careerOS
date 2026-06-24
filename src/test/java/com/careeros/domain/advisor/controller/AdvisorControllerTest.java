@@ -93,15 +93,15 @@ class AdvisorControllerTest {
     void listReports_returns200() throws Exception {
         AdvisorDto.ReportListResponse listResponse = new AdvisorDto.ReportListResponse(
                 List.of(new AdvisorDto.ReportSummary("rep-1", ReportType.AI, LocalDateTime.now(), false)),
-                0, 10, 1L
+                null, false
         );
-        when(advisorService.listReports(1L, 0, 10)).thenReturn(listResponse);
+        when(advisorService.listReports(eq(1L), any(com.careeros.global.common.CursorRequest.class))).thenReturn(listResponse);
 
         mockMvc.perform(get("/api/v1/advisor/reports")
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reports[0].reportId").value("rep-1"))
-                .andExpect(jsonPath("$.data.totalElements").value(1));
+                .andExpect(jsonPath("$.data.hasNext").value(false));
     }
 
     @Test

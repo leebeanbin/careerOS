@@ -8,6 +8,7 @@ import com.careeros.domain.advisor.repository.AdvisorReportRepository;
 import com.careeros.domain.advisor.repository.RedisAdvisorCacheRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
+import com.careeros.global.common.CursorRequest;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,15 +58,17 @@ public class AdvisorServiceImpl implements AdvisorService {
     }
 
     @Override
-    public AdvisorDto.ReportListResponse listReports(Long userId, int page, int size) {
-        int clampedSize = Math.min(size, 50);
-        List<AdvisorReport> reports = reportRepository.findByUserIdPaged(userId, page, clampedSize);
-        long total = reportRepository.countByUserId(userId);
-        List<AdvisorDto.ReportSummary> summaries = reports.stream()
+    public AdvisorDto.ReportListResponse listReports(Long userId, CursorRequest cursor) {
+        int fetchSize = Math.min(cursor.size(), 50) + 1;
+        List<AdvisorReport> reports = reportRepository.findByUserIdCursor(userId, cursor.cursor(), fetchSize);
+        boolean hasNext = reports.size() > cursor.size();
+        List<AdvisorReport> page = hasNext ? reports.subList(0, cursor.size()) : reports;
+        String nextCursor = hasNext ? page.get(page.size() - 1).getId() : null;
+        List<AdvisorDto.ReportSummary> summaries = page.stream()
                 .map(r -> new AdvisorDto.ReportSummary(
                         r.getId(), r.getReportType(), r.getCreatedAt(), r.getStatus() != ReportStatus.READY))
                 .toList();
-        return new AdvisorDto.ReportListResponse(summaries, page, clampedSize, total);
+        return new AdvisorDto.ReportListResponse(summaries, nextCursor, hasNext);
     }
 
     @Override

@@ -36,7 +36,7 @@ public class AdvisorDto {
     public record NextActionItem(String priority, String type, String description, String skillName) {}
 
     public record ReportListResponse(
-            List<ReportSummary> reports, int page, int size, long totalElements
+            List<ReportSummary> reports, String nextCursor, boolean hasNext
     ) {}
 
     public record ReportSummary(String reportId, ReportType reportType, LocalDateTime createdAt, boolean stale) {}
