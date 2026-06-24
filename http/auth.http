@@ -1,8 +1,13 @@
 ### CareerOS - Auth API
 ### 로컬 서버: http://localhost:8080
 ### 공통 변수 파일: http-client.env.json 참조
+###
+### [토큰 흐름 확인 방법]
+### 1. 회원가입 → 2. 로그인 (accessToken + refreshToken 자동 캡처) → 3. 아무 API 호출
+### 4. 토큰 재발급: accessToken 만료 후 /reissue 호출 → 새 accessToken 자동 캡처
+### 5. 로그아웃 → Redis에서 토큰 삭제
 
-### 회원가입
+### 1. 회원가입
 POST http://localhost:8080/api/v1/auth/signup
 Content-Type: application/json
 
@@ -12,7 +17,7 @@ Content-Type: application/json
   "name": "테스트유저"
 }
 
-### 로그인 (응답의 accessToken을 복사해서 http-client.env.json에 저장)
+### 2. 로그인 — accessToken + refreshToken 자동 캡처
 POST http://localhost:8080/api/v1/auth/login
 Content-Type: application/json
 
@@ -21,9 +26,61 @@ Content-Type: application/json
   "password": "password123"
 }
 
-### 토큰 재발급 (refreshToken 쿠키 필요)
+> {%
+    if (response.status === 200) {
+        const token = response.body.data.accessToken;
+        client.global.set("accessToken", token);
+        client.log("✅ accessToken 저장: " + token.substring(0, 30) + "...");
+
+        // refreshToken은 Set-Cookie 헤더에서 추출 (httpOnly지만 HTTP 클라이언트에서는 보임)
+        const cookies = response.headers.valuesOf("Set-Cookie");
+        cookies.forEach(c => {
+            const m = c.match(/refreshToken=([^;]+)/);
+            if (m) {
+                client.global.set("refreshToken", m[1]);
+                client.log("✅ refreshToken 저장: " + m[1].substring(0, 20) + "...");
+            }
+        });
+    }
+%}
+
+### 3. 토큰 재발급 — 쿠키 자동 전송 (쿠키 jar 사용)
+### refreshToken httpOnly 쿠키가 자동으로 포함됨
 POST http://localhost:8080/api/v1/auth/reissue
 
-### 로그아웃
+> {%
+    if (response.status === 200) {
+        const newToken = response.body.data.accessToken;
+        client.global.set("accessToken", newToken);
+        client.log("🔄 accessToken 갱신 완료: " + newToken.substring(0, 30) + "...");
+
+        const cookies = response.headers.valuesOf("Set-Cookie");
+        cookies.forEach(c => {
+            const m = c.match(/refreshToken=([^;]+)/);
+            if (m) {
+                client.global.set("refreshToken", m[1]);
+                client.log("🔄 refreshToken 갱신 완료");
+            }
+        });
+    }
+%}
+
+### 3-b. 토큰 재발급 — refreshToken 직접 지정 (쿠키 jar 없을 때)
+### refreshToken을 http-client.env.json 또는 위 로그인에서 캡처된 값으로 직접 설정
+POST http://localhost:8080/api/v1/auth/reissue
+Cookie: refreshToken={{refreshToken}}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("accessToken", response.body.data.accessToken);
+        client.log("🔄 accessToken 직접 갱신 완료");
+    }
+%}
+
+### 4. 현재 accessToken으로 내 프로필 조회 (토큰 유효성 확인용)
+GET http://localhost:8080/api/v1/users/me
+Authorization: Bearer {{accessToken}}
+
+### 5. 로그아웃 (Redis 토큰 삭제 → 이후 /users/me 호출 시 401)
 POST http://localhost:8080/api/v1/auth/logout
 Authorization: Bearer {{accessToken}}
