@@ -23,7 +23,9 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,6 +50,37 @@ class UserControllerTest {
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.email").value("user@example.com"));
+    }
+
+    @Test
+    void patchMe_validName_returns200() throws Exception {
+        when(userService.updateMe(eq(1L), any(UserDto.UpdateRequest.class)))
+                .thenReturn(new UserDto.UpdateResponse(1L, "새이름"));
+
+        mockMvc.perform(patch("/api/v1/users/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"새이름\"}")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("새이름"));
+    }
+
+    @Test
+    void patchMe_blankName_returns400() throws Exception {
+        mockMvc.perform(patch("/api/v1/users/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\"}")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deleteMe_returns204() throws Exception {
+        doNothing().when(userService).deleteMe(1L);
+
+        mockMvc.perform(delete("/api/v1/users/me")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNoContent());
     }
 
     @Test

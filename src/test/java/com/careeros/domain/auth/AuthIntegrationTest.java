@@ -23,7 +23,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("""
                                 {"email":"test@example.com","password":"password123","name":"홍길동"}
                                 """))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.email").value("test@example.com"));
 
@@ -55,7 +55,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("""
                                 {"email":"dup@example.com","password":"password123","name":"중복유저"}
                                 """))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -73,7 +73,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("""
                                 {"email":"wrong@example.com","password":"password123","name":"잘못된비번"}
                                 """))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -91,7 +91,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("""
                                 {"email":"profile@example.com","password":"password123","name":"프로필유저"}
                                 """))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         // In test mode (security.enabled=false), X-User-Id header sets the authenticated user.
         // We need the actual userId created during signup. Since this is integration test,
@@ -125,7 +125,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("""
                                 {"email":"patch@example.com","password":"password123","name":"패치전"}
                                 """))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andReturn();
 
         String body = signup.getResponse().getContentAsString();
@@ -150,7 +150,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("""
                                 {"email":"delete@example.com","password":"password123","name":"삭제유저"}
                                 """))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andReturn();
 
         String body = signup.getResponse().getContentAsString();
@@ -160,12 +160,50 @@ class AuthIntegrationTest extends BaseIntegrationTest {
         // delete
         mockMvc.perform(delete("/api/v1/users/me")
                         .header("X-User-Id", userId))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
 
         // subsequent GET returns DEACTIVATED
         mockMvc.perform(get("/api/v1/users/me")
                         .header("X-User-Id", userId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("DEACTIVATED"));
+    }
+
+    @Test
+    void logout_thenReissueWithOldToken_returns401() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"logout@example.com","password":"password123","name":"로그아웃유저"}
+                                """))
+                .andExpect(status().isCreated());
+
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"logout@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String oldRefreshToken = login.getResponse().getCookie("refreshToken").getValue();
+        String body = login.getResponse().getContentAsString();
+        int idx = body.indexOf("\"userId\":");
+        long userId = Long.parseLong(body.substring(idx + 9, body.indexOf(',', idx + 9)).trim());
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                        .header("X-User-Id", userId))
+                .andExpect(status().isOk());
+
+        // 로그아웃 후 구 토큰으로 재발급 시도 → 401
+        mockMvc.perform(post("/api/v1/auth/reissue")
+                        .cookie(new jakarta.servlet.http.Cookie("refreshToken", oldRefreshToken)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void reissue_withoutCookie_returns401() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/reissue"))
+                .andExpect(status().isUnauthorized());
     }
 }
