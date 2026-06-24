@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ public class MatchServiceImpl implements MatchService {
     private final MeterRegistry meterRegistry;
 
     @Override
+    @Transactional(readOnly = true)
     public List<MatchDto.ListItem> listMatches(Long userId) {
         return matchCacheRepository.findTop(userId).orElseGet(() -> {
             List<Match> matches = matchRepository.findVisibleByUserId(userId);
@@ -53,6 +55,7 @@ public class MatchServiceImpl implements MatchService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public MatchDto.DetailResponse getMatch(String matchId, Long userId) {
         Match match = matchRepository.getByIdOrThrow(matchId);
         match.assertOwnership(userId);
@@ -61,6 +64,7 @@ public class MatchServiceImpl implements MatchService {
     }
 
     @Override
+    @Transactional
     public void calculateMatch(Long userId, String jobId) {
         CandidateGraph graph = candidateGraphRepository.findByUserId(userId)
                 .orElse(null);
@@ -106,6 +110,7 @@ public class MatchServiceImpl implements MatchService {
     }
 
     @Override
+    @Transactional
     public void hideMatch(String matchId, Long userId) {
         Match match = matchRepository.getByIdOrThrow(matchId);
         match.assertOwnership(userId);

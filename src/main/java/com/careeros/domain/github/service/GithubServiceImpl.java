@@ -22,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -43,6 +44,7 @@ public class GithubServiceImpl implements GithubService {
     private String syncQueueKey;
 
     @Override
+    @Transactional
     public GithubDto.ConnectResponse connectByOAuth(Long userId, String code) {
         String token = githubClient.exchangeCodeForToken(code);
         GithubClient.GithubUserProfile githubUser = githubClient.fetchUserProfile(token);
@@ -61,6 +63,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional
     public GithubDto.ConnectResponse connectByUsername(Long userId, String username) {
         GithubProfile profile = profileRepository.findByUserId(userId)
                 .orElseGet(() -> GithubProfile.createPublic(userId, username));
@@ -71,6 +74,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional
     public void disconnect(Long userId) {
         GithubProfile profile = profileRepository.getByUserIdOrThrow(userId);
         profile.disconnect();
@@ -79,6 +83,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public GithubDto.ProfileResponse getProfile(Long userId) {
         GithubProfile profile = profileRepository.getByUserIdOrThrow(userId);
         return new GithubDto.ProfileResponse(
@@ -91,6 +96,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional
     public GithubDto.SyncResponse startSync(Long userId, boolean force) {
         profileRepository.getByUserIdOrThrow(userId); // validate connected
 
@@ -104,6 +110,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public GithubDto.SyncStatusResponse getSyncStatus(Long userId, String syncId) {
         GithubSyncStatus syncStatus = syncStatusRepository.getByIdOrThrow(syncId);
         return new GithubDto.SyncStatusResponse(
@@ -119,6 +126,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public GithubDto.RepositoryListResponse listRepositories(Long userId) {
         List<GithubRepositoryAnalysis> analyses = analysisRepository.findAllByUserId(userId);
         List<GithubDto.RepositoryItem> items = analyses.stream()
@@ -135,6 +143,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @Transactional
     public GithubDto.RepositoryUpdateResponse updateRepository(Long userId, String repositoryId, boolean included) {
         GithubRepositoryAnalysis analysis = analysisRepository
                 .findByUserIdAndGithubRepositoryId(userId, repositoryId)

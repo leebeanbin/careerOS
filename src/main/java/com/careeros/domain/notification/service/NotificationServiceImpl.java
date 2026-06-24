@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,7 @@ public class NotificationServiceImpl implements NotificationService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
+    @Transactional
     public void createNotification(Long userId, NotificationType type, String message,
                                     Map<String, String> metadata) {
         Notification notification = Notification.of(userId, type, message, metadata);
@@ -31,6 +33,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public NotificationDto.ListResponse list(Long userId, String cursor, int size) {
         int fetchSize = Math.min(size + 1, 51);
         List<Notification> notifications = notificationRepository.findByUserIdUnreadFirst(
@@ -50,6 +53,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
     public void markRead(Long userId, String notificationId) {
         Notification notification = notificationRepository.getByIdOrThrow(notificationId);
         notification.assertOwnership(userId);
@@ -58,11 +62,13 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
     public void markAllRead(Long userId) {
         notificationRepository.markAllReadByUserId(userId);
     }
 
     @Override
+    @Transactional
     public void delete(Long userId, String notificationId) {
         Notification notification = notificationRepository.getByIdOrThrow(notificationId);
         notification.assertOwnership(userId);
