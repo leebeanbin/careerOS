@@ -1,5 +1,23 @@
 # Advisor Domain
 
+## 도메인 책임
+
+개인 커리어 컨설턴트로서 CandidateGraph + 매칭 데이터 기반 주간 리포트 생성.  
+AI(gpt-4o) 우선, 실패 시 rule-based fallback 자동 전환.
+
+---
+
+## API 표면
+
+| Method | Endpoint | 응답코드 | 설명 |
+|--------|----------|---------|------|
+| POST | `/api/v1/advisor/report` | **202** | 리포트 생성 요청 (비동기). Body optional: `{reason}` |
+| GET | `/api/v1/advisor/dashboard` | 200 | 최신 리포트 대시보드 (Redis 캐시 우선) |
+| GET | `/api/v1/advisor/reports` | 200 | 리포트 이력 목록. Query: `cursor, size(default=10, max=50)` |
+| GET | `/api/v1/advisor/reports/{reportId}` | 200 | 리포트 상세 (소유권 검증) |
+
+---
+
 ## Purpose
 
 Present CareerOS as a personal career consultant — practical, evidence-based, not generic.
@@ -184,3 +202,81 @@ Stale reports are not deleted — they remain visible until the new report is ge
 - Advisor report generation must not block the API request — generate async if slow.
 - AI calls must use structured output schema and validate before domain assembly.
 - `reportType` must always be set (`AI` or `RULE_BASED`) and persisted.
+
+---
+
+## 운영 주의사항
+
+### A. 동시성 / 분산 환경
+
+| 시나리오 | 위험도 | 현황 | 대응 |
+|----------|--------|------|------|
+| 동시 triggerReport (manual + weekly 동시) | 중간 | 두 AdvisorReport 문서 생성 → 두 번 큐잉 → 두 번 생성 | triggerReport 시 GENERATING 상태 리포트 존재 확인 후 거부 고려 |
+| WeeklyReportScheduler 중첩 실행 | 낮음 | `cron` = 고정 시각, 중첩 발생 안 함 ✅ | @Scheduled(cron) 특성상 동일 시각 2회 실행 없음 |
+| 대규모 사용자 주간 스케줄 | 중간 | `findAllReadyUserIds()` → 전체 로드 후 순차 triggerReport | 사용자 수 증가 시 OOM + 스케줄러 실행 시간 초과 가능 |
+
+### B. DB / 쿼리 성능
+
+| 쿼리 | 인덱스 | 비고 |
+|------|--------|------|
+| `findLatestByUserId` | `{userId, createdAt DESC}` index 필요 ⚠️ | 대시보드 캐시 미스 시 사용 |
+| `findByUserIdCursor` | `{userId, _id DESC}` index 권장 ⚠️ | 커서 페이지네이션 |
+| `findAllReadyUserIds` | CandidateGraph 상태 기반 — index 필요 | 주간 스케줄러 전체 스캔 |
+
+### C. 외부 의존성 장애 격리
+
+| 의존성 | 장애 시 동작 | 격리 |
+|--------|------------|------|
+| AI (gpt-4o) | 실패 → RuleBasedAdvisorFallback 자동 전환 | ✅ tryGenerate + fallback.populate |
+| Redis 캐시 | 읽기 실패 → DB 직접 조회 폴백 | ✅ |
+| Redis 큐 | enqueue 실패 → log.error, 리포트 생성 안됨 | ⚠️ DLQ 없음 |
+
+### D. 큐 / 비동기 처리
+
+- **AdvisorReportWorker**: fixedDelay 기반 소비 (주기 확인 필요)
+- **WeeklyReportScheduler**: `cron 0 0 0 * * MON` — 전체 사용자 순차 triggerReport. 사용자 1000명이면 1000번 Redis 큐 enqueue.
+- **DLQ 없음**: AI 실패 → rule-based 폴백으로 처리되므로 nack 발생 낮음. 단, DB/인프라 오류 시 nack.
+
+### E. 메모리 / 스레드
+
+- `findAllReadyUserIds()`: 전체 사용자 ID 목록 메모리 로드 ⚠️ — 사용자 수 증가 시 OOM 위험
+- 순차 처리(for loop): 사용자 수 비례 스케줄러 실행 시간 — 스레드 블록 주의
+
+### F. 보안 / 데이터 무결성
+
+| 항목 | 상태 |
+|------|------|
+| 소유권 검증 | `report.assertOwnership(userId)` — getReport ✅ |
+| AI 구조화 출력 검증 | 스키마 검증 후 도메인 조립 ✅ |
+| reportType 기록 | `AI` 또는 `RULE_BASED` 항상 저장 ✅ |
+
+---
+
+## 테스트 커버리지 매트릭스
+
+| 테스트 클래스 | 유형 | 커버 시나리오 |
+|--------------|------|--------------|
+| `AdvisorControllerTest` | WebMvcTest | triggerReport 202, triggerReport 바디 없음, getDashboard 200, getDashboard 리포트 없음 null, listReports 200, getReport 200, getReport 없음 404, getReport 타인 403 |
+| `AdvisorServiceTest` | Unit | triggerReport 큐잉, getDashboard 캐시 히트/미스, generateReport AI 성공, generateReport AI 실패→폴백, generateReport 그래프 없음 |
+| `SkillGapAnalyzerTest` | Unit | 우선순위 계산, 스킬 갭 정렬 |
+| `WeeklyReportSchedulerTest` | Unit | 스케줄 실행 → triggerReport 호출 검증 |
+
+### 커버리지 갭
+
+| 누락 시나리오 | 우선순위 |
+|--------------|---------|
+| AdvisorReportWorker (nack, 파싱 실패) | 중 |
+| RuleBasedAdvisorFallback 단위 테스트 | 중 |
+| WeeklyReportScheduler 대규모 사용자 배치 처리 | 낮음 |
+| AdvisorRepository 통합 테스트 | 낮음 |
+
+---
+
+## 알려진 제약 및 TODO
+
+| # | 제약 | 영향 | 권장 조치 |
+|---|------|------|-----------|
+| 1 | 동시 triggerReport 중복 생성 가능 | 불필요한 AI 호출 + 사용자 혼란 | GENERATING 상태 리포트 존재 시 거부 로직 |
+| 2 | WeeklyScheduler 전체 사용자 한번에 처리 | OOM + 스케줄러 실행 시간 초과 | 커서 기반 배치 처리 + async 분산 큐잉 |
+| 3 | `findLatestByUserId` 인덱스 없음 | 캐시 미스 시 컬렉션 스캔 | `{userId: 1, createdAt: -1}` MongoDB index |
+| 4 | DLQ 없음 | 인프라 오류 시 리포트 생성 유실 | 재시도 + DLQ 패턴 |
