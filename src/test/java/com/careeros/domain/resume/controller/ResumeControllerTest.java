@@ -24,9 +24,13 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,7 +55,7 @@ class ResumeControllerTest {
     RedisTokenRepository redisTokenRepository;
 
     @Test
-    void upload_validPdf_returns200() throws Exception {
+    void upload_validPdf_returns201() throws Exception {
         when(resumeService.uploadResume(eq(1L), any()))
                 .thenReturn(new ResumeDto.UploadResponse("resume-id-1", ResumeStatus.UPLOADED, true));
 
@@ -61,7 +65,7 @@ class ResumeControllerTest {
         mockMvc.perform(multipart("/api/v1/resumes")
                         .file(file)
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.resumeId").value("resume-id-1"))
                 .andExpect(jsonPath("$.data.analysisQueued").value(true));
@@ -131,5 +135,94 @@ class ResumeControllerTest {
         mockMvc.perform(get("/api/v1/resumes/no-such/layout-review")
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void list_returns200() throws Exception {
+        when(resumeService.list(1L))
+                .thenReturn(new ResumeDto.ListResponse(List.of(
+                        new ResumeDto.ListItem("r1", "resume.pdf", ResumeStatus.ANALYZED, true, null)
+                )));
+
+        mockMvc.perform(get("/api/v1/resumes")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].resumeId").value("r1"))
+                .andExpect(jsonPath("$.data.items[0].active").value(true));
+    }
+
+    @Test
+    void getDetail_returns200() throws Exception {
+        when(resumeService.getDetail(1L, "r1"))
+                .thenReturn(new ResumeDto.DetailResponse("r1", "resume.pdf", ResumeStatus.ANALYZED, true, 1024L, null));
+
+        mockMvc.perform(get("/api/v1/resumes/r1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.resumeId").value("r1"));
+    }
+
+    @Test
+    void getDetail_otherUser_returns403() throws Exception {
+        when(resumeService.getDetail(1L, "r1"))
+                .thenThrow(new DomainException(ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(get("/api/v1/resumes/r1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getAnalysis_returns200() throws Exception {
+        when(resumeService.getAnalysis(1L, "r1"))
+                .thenReturn(new ResumeDto.AnalysisResponse("r1", ResumeStatus.ANALYZED,
+                        List.of("Java", "Spring"), List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(get("/api/v1/resumes/r1/analysis")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.skills[0]").value("Java"));
+    }
+
+    @Test
+    void setActive_returns200() throws Exception {
+        when(resumeService.setActive(1L, "r1"))
+                .thenReturn(new ResumeDto.SetActiveResponse("r1", true));
+
+        mockMvc.perform(patch("/api/v1/resumes/r1/active")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+    }
+
+    @Test
+    void setActive_notAnalyzed_returns422() throws Exception {
+        when(resumeService.setActive(1L, "r1"))
+                .thenThrow(new DomainException(ErrorCode.INVALID_RESUME_STATUS));
+
+        mockMvc.perform(patch("/api/v1/resumes/r1/active")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("C003"));
+    }
+
+    @Test
+    void deleteResume_returns204() throws Exception {
+        doNothing().when(resumeService).deleteResume(1L, "r1");
+
+        mockMvc.perform(delete("/api/v1/resumes/r1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteResume_activeResume_returns400() throws Exception {
+        doThrow(new DomainException(ErrorCode.INVALID_RESUME_STATUS, "활성 이력서는 삭제할 수 없습니다."))
+                .when(resumeService).deleteResume(1L, "r1");
+
+        mockMvc.perform(delete("/api/v1/resumes/r1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("C003"));
     }
 }
