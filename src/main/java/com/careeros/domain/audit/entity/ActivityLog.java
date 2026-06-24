@@ -19,6 +19,7 @@ public class ActivityLog {
     private String action;
     private String resourceType;
     private String resourceId;
+    @Indexed(expireAfterSeconds = 7776000) // 90 days
     private LocalDateTime createdAt;
 
     public static ActivityLog of(Long userId, String action, String resourceType, String resourceId) {

@@ -6,6 +6,7 @@ import com.careeros.domain.audit.repository.ActivityLogRepository;
 import com.careeros.domain.audit.repository.AiCallHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,6 +18,7 @@ public class AuditServiceImpl implements AuditService {
     private final ActivityLogRepository activityLogRepository;
 
     @Override
+    @CacheEvict(cacheNames = "aiCallStats", allEntries = true)
     public void recordAiCall(AiCallHistory history) {
         try {
             aiCallHistoryRepository.save(history);
