@@ -5,6 +5,7 @@ import com.careeros.domain.taxonomy.entity.SkillTaxonomy;
 import com.careeros.domain.taxonomy.repository.RoleTaxonomyRepository;
 import com.careeros.domain.taxonomy.repository.SkillTaxonomyRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ public class TaxonomyServiceImpl implements TaxonomyService {
     private final RoleTaxonomyRepository roleTaxonomyRepository;
 
     @Override
+    @Cacheable("skillTaxonomyAll")
     public List<TaxonomyDto.SkillItem> listSkills() {
         return skillTaxonomyRepository.findAll().stream()
                 .map(TaxonomyDto.SkillItem::from)
@@ -27,6 +29,7 @@ public class TaxonomyServiceImpl implements TaxonomyService {
     }
 
     @Override
+    @Cacheable("roleTaxonomyAll")
     public List<TaxonomyDto.RoleCategoryItem> listRoles() {
         return roleTaxonomyRepository.findAll().stream()
                 .map(TaxonomyDto.RoleCategoryItem::from)

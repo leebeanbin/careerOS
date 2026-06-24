@@ -3,6 +3,7 @@ package com.careeros.domain.taxonomy.entity;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.List;
@@ -15,6 +16,7 @@ public class SkillTaxonomy {
     @Id
     private String skillId;
     private String name;
+    @Indexed
     private List<String> aliases;
     private String category;
     private List<String> relatedSkills;
