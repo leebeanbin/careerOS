@@ -177,14 +177,14 @@ class JobServiceTest {
     void getSavedJobs_returnsMappedItems() {
         Job job = buildJob("job-1", "Backend Engineer");
         SavedJob saved = SavedJob.of(1L, "job-1");
-        when(savedJobRepository.findByUserId(1L)).thenReturn(List.of(saved));
+        when(savedJobRepository.findByUserIdWithCursor(1L, null, 21)).thenReturn(List.of(saved));
         when(jobRepository.findByIds(List.of("job-1"))).thenReturn(List.of(job));
         when(matchRepository.findByUserIdAndJobIdIn(1L, List.of("job-1"))).thenReturn(List.of());
 
-        List<JobDto.SearchItem> result = jobService.getSavedJobs(1L);
+        var result = jobService.getSavedJobs(1L, null, 20);
 
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).title()).isEqualTo("Backend Engineer");
+        assertThat(result.items()).hasSize(1);
+        assertThat(result.items().get(0).title()).isEqualTo("Backend Engineer");
     }
 
     private void setId(Job job, String id) {

@@ -9,5 +9,6 @@ public interface SavedJobRepository {
     SavedJob save(SavedJob savedJob);
     Optional<SavedJob> findByUserIdAndJobId(Long userId, String jobId);
     List<SavedJob> findByUserId(Long userId);
+    List<SavedJob> findByUserIdWithCursor(Long userId, String lastId, int size);
     void delete(SavedJob savedJob);
 }

@@ -73,8 +73,11 @@ public class JobController {
     }
 
     @GetMapping("/saved")
-    public ApiResponse<java.util.List<JobDto.SearchItem>> getSavedJobs(@CurrentUser Long userId) {
-        return ApiResponse.success(jobService.getSavedJobs(userId), "저장 공고 목록을 조회했습니다.");
+    public ApiResponse<com.careeros.global.common.CursorResponse<JobDto.SearchItem>> getSavedJobs(
+            @CurrentUser Long userId,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success(jobService.getSavedJobs(userId, cursor, size), "저장 공고 목록을 조회했습니다.");
     }
 
     @GetMapping("/{jobId}/similar")

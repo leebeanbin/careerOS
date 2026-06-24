@@ -162,10 +162,14 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    public List<JobDto.SearchItem> getSavedJobs(Long userId) {
-        List<String> savedIds = savedJobRepository.findByUserId(userId).stream()
-                .map(SavedJob::getJobId).toList();
-        if (savedIds.isEmpty()) return List.of();
+    public CursorResponse<JobDto.SearchItem> getSavedJobs(Long userId, String cursor, int size) {
+        String lastId = decodeCursorLastId(cursor);
+        List<SavedJob> page = savedJobRepository.findByUserIdWithCursor(userId, lastId, size + 1);
+        boolean hasNext = page.size() > size;
+        List<SavedJob> saved = hasNext ? page.subList(0, size) : page;
+
+        List<String> savedIds = saved.stream().map(SavedJob::getJobId).toList();
+        if (savedIds.isEmpty()) return CursorResponse.of(List.of(), null);
 
         Map<String, Job> jobMap = jobRepository.findByIds(savedIds).stream()
                 .collect(Collectors.toMap(Job::getId, j -> j));
@@ -173,11 +177,14 @@ public class JobServiceImpl implements JobService {
                 .filter(m -> !m.isStale())
                 .collect(Collectors.toMap(Match::getJobId, m -> (int) Math.round(m.getScore()), (a, b) -> a));
 
-        return savedIds.stream()
+        List<JobDto.SearchItem> items = savedIds.stream()
                 .map(jobMap::get)
                 .filter(Objects::nonNull)
                 .map(j -> toSearchItem(j, matchScoreByJobId))
                 .toList();
+
+        String nextCursor = hasNext ? CursorEncoder.encode(saved.get(saved.size() - 1).getId()) : null;
+        return CursorResponse.of(items, nextCursor);
     }
 
     @Override
