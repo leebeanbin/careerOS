@@ -47,4 +47,58 @@ public class UserServiceImpl implements UserService {
         redisTokenRepository.deleteAll(userId);
         eventPublisher.publishEvent(new UserDeactivatedEvent(userId));
     }
+
+    @Override
+    public com.careeros.global.common.CursorResponse<UserDto.AdminUserResponse> getUsers(
+            com.careeros.domain.user.dto.UserSearchQuery query) {
+        com.careeros.global.common.CursorRequest cursorRequest = query.cursorRequest();
+        String cursor = cursorRequest.cursor();
+        Long lastId = null;
+        if (cursor != null && !cursor.isBlank()) {
+            try {
+                String decoded = com.careeros.global.common.CursorEncoder.decode(cursor).lastId();
+                if (decoded != null) {
+                    lastId = Long.parseLong(decoded);
+                }
+            } catch (Exception e) {
+                log.debug("Invalid cursor ignored: {}", cursor);
+            }
+        }
+
+        int fetchSize = cursorRequest.size() + 1;
+        java.util.List<User> users = userRepository.searchUsers(query, lastId, fetchSize);
+
+        boolean hasNext = users.size() > cursorRequest.size();
+        java.util.List<User> page = hasNext ? users.subList(0, cursorRequest.size()) : users;
+
+        java.util.List<UserDto.AdminUserResponse> items = page.stream()
+                .map(UserDto.AdminUserResponse::from)
+                .toList();
+
+        String nextCursor = hasNext ? com.careeros.global.common.CursorEncoder.encode(String.valueOf(page.get(page.size() - 1).getId())) : null;
+        return com.careeros.global.common.CursorResponse.of(items, nextCursor);
+    }
+
+    @Override
+    public UserDto.AdminUserResponse getUser(Long userId) {
+        return UserDto.AdminUserResponse.from(userRepository.getByIdOrThrow(userId));
+    }
+
+    @Override
+    @Transactional
+    public UserDto.AdminUserResponse updateUserRole(Long userId, com.careeros.domain.user.entity.UserRole role) {
+        User user = userRepository.getByIdOrThrow(userId);
+        user.changeRole(role);
+        User saved = userRepository.save(user);
+        return UserDto.AdminUserResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public UserDto.AdminUserResponse updateUserStatus(Long userId, com.careeros.domain.user.entity.UserStatus status) {
+        User user = userRepository.getByIdOrThrow(userId);
+        user.changeStatus(status);
+        User saved = userRepository.save(user);
+        return UserDto.AdminUserResponse.from(saved);
+    }
 }
