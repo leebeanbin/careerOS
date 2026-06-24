@@ -131,6 +131,16 @@ HarnessEngine.execute(intent, userId)
 - `TelegramNotificationChannel` — `TELEGRAM_ENABLED=true`일 때만 등록
 - `NotificationChannelRouter` — 활성 채널 모두 호출, 개별 채널 실패 격리
 
+### 발송 페이로드
+
+| 페이로드 | 사용처 | 필드 |
+|---------|--------|------|
+| `DinoJobDigestPayload` | DailyDigestAgent → PostToWebhookStep | digestDate, sections[]{userId, topJobs[JobCardDto]} |
+| `MatchAlertPayload` | ResumeMatchingAgent → DiscordNotifyStep | userId, jobId, title, companyName, score, matchedSkills, missingSkills, narrative, applyUrl |
+
+`MatchAlertPayload.narrative` — AI 내러티브 생성 성공 시 포함, 실패 시 `null`.  
+`JobCardDto.narrative` — AiEnrichDigestStep 성공 시 포함, 실패 시 `null`.
+
 ---
 
 ---

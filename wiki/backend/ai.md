@@ -9,22 +9,58 @@ This is the Karpathy-style rule for this project: prompts, assumptions, examples
 ```yaml
 app:
   ai:
-    provider: ${AI_PROVIDER:openai}      # openai | claude | mock
-    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
-    api-key: ${AI_API_KEY:}
+    provider: ${AI_PROVIDER:openai}      # openai (or any non-mock value) | mock
+    beanllm-url: ${BEANLLM_URL:http://localhost:8002}   # internal beanllm proxy URL
     model:
       extraction: gpt-4o-mini
       advisor: gpt-4o
       embedding: text-embedding-3-small
+      vision: gpt-4o
     timeout-seconds: 30
     max-retries: 2
 ```
 
-`provider=openai` — uses `OpenAiCompatibleAiClient` (RestClient against `base-url`). Compatible with Ollama, DeepSeek, Gemini OpenAI-compatible, or OpenAI itself.
+`provider != mock` — activates `BeanllmAiClient` and `BeanllmEmbeddingClient`.  
+Both connect to the internal **beanllm** proxy service at `app.ai.beanllm-url`.  
+- `BeanllmAiClient` → `POST /ai/complete` (text generation)
+- `BeanllmEmbeddingClient` → `POST /ai/embed` (vector embedding)
 
-`provider=mock` — uses `StubAiStructuredExtractor` (always returns hardcoded stub data). Used in all test profiles (`application-test.yml`).
+`provider=mock` — `BeanllmAiClient` and `BeanllmEmbeddingClient` are not registered.  
+`StubAiStructuredExtractor` (always returns hardcoded stub data) and `StubEmbeddingClient` (returns zero vector) take over.  
+Used in all test profiles (`application-test.yml`).
 
-`provider=claude` — uses `ClaudeAiClient` (Anthropic Messages API, `/v1/messages`). Set `AI_BASE_URL` to the Anthropic base URL and `AI_API_KEY` to an Anthropic API key. Uses `anthropic-version: 2023-06-01` header.
+### BeanllmAiClient
+
+`global/ai/BeanllmAiClient.java` — single active `AiClient` implementation.
+
+```
+POST {beanllm-url}/ai/complete
+  Request: { model, system, content, image_base64 }
+  Response: { content, tokens_used }
+
+Timeout: app.ai.timeout-seconds × 1000 ms (connect + read)
+
+Error mapping:
+  HTTP 429 → AiCallException(RATE_LIMIT)
+  HTTP 4xx → AiCallException(PROVIDER_ERROR)
+  HTTP 5xx → AiCallException(PROVIDER_ERROR)
+  ResourceAccessException → AiCallException(TIMEOUT)
+  JSON parse failure → AiCallException(INVALID_JSON)
+```
+
+### BeanllmEmbeddingClient
+
+`global/ai/BeanllmEmbeddingClient.java` — single active `EmbeddingClient` implementation.
+
+```
+POST {beanllm-url}/ai/embed
+  Request: { text }
+  Response: { embedding: List<Double>, dimensions: int }
+
+Error: any exception → AiCallException(PROVIDER_ERROR, "embedding", ...)
+```
+
+No timeout configured (uses RestClient default) ⚠️ — large text inputs may hang indefinitely.
 
 ## AiStructuredExtractorImpl — Retry Logic
 

@@ -120,6 +120,21 @@ deleteMe
 | 탈퇴 후 동일 email 재등록 | **차단됨** — `existsByEmail()`이 status 무관 조회. DEACTIVATED 계정도 email 점유. 재가입 허용 여부는 정책 결정 사항 |
 | 관리자 엔드포인트 | `@PreAuthorize("hasRole('ADMIN')")` + JWT role claim 검증 ✅ |
 
+### G. CORS 설정 (`SecurityConfig.corsConfigurationSource`)
+
+```yaml
+app.security.cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+```
+
+| 설정 | 값 |
+|------|----|
+| allowedOriginPatterns | `app.security.cors-origins` (단일 값 또는 와일드카드 패턴) |
+| allowedMethods | GET, POST, PUT, PATCH, DELETE, OPTIONS |
+| allowedHeaders | `*` (모든 헤더 허용) |
+| allowCredentials | `true` (refreshToken 쿠키 전달 필요) |
+
+**운영 주의**: `allowedOriginPatterns`에 `*` 와일드카드와 `allowCredentials=true`를 동시에 사용할 수 없음 (Spring Security 제약). 다중 origin 허용 시 콤마 구분 목록 또는 `CorsConfigurationSource`에서 동적 등록 필요.
+
 ---
 
 ## 테스트 커버리지 매트릭스
