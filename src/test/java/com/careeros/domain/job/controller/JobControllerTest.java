@@ -113,4 +113,46 @@ class JobControllerTest {
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void getJobsForAdmin_asAdmin_returns200() throws Exception {
+        when(jobService.searchJobsForAdmin(any()))
+                .thenReturn(new CursorResponse<>(List.of(
+                        new JobDto.AdminJobItem("job-1", "Backend Engineer", "Corp", "US", "GREENHOUSE", "ACTIVE", null, null)
+                ), null, false));
+
+        mockMvc.perform(get("/api/v1/jobs/admin")
+                        .with(SecurityTestSupport.withUser(1L, com.careeros.domain.user.entity.UserRole.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].jobId").value("job-1"));
+    }
+
+    @Test
+    void getJobsForAdmin_asUser_returns403() throws Exception {
+        mockMvc.perform(get("/api/v1/jobs/admin")
+                        .with(SecurityTestSupport.withUser(1L, com.careeros.domain.user.entity.UserRole.USER)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateJobStatus_asAdmin_returns200() throws Exception {
+        when(jobService.updateJobStatus(eq("job-1"), eq(com.careeros.domain.job.entity.JobStatus.ACTIVE)))
+                .thenReturn(new JobDto.AdminJobItem("job-1", "Backend Engineer", "Corp", "US", "GREENHOUSE", "ACTIVE", null, null));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/jobs/job-1/status")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}")
+                        .with(SecurityTestSupport.withUser(1L, com.careeros.domain.user.entity.UserRole.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    void updateJobStatus_asUser_returns403() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/jobs/job-1/status")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}")
+                        .with(SecurityTestSupport.withUser(1L, com.careeros.domain.user.entity.UserRole.USER)))
+                .andExpect(status().isForbidden());
+    }
 }

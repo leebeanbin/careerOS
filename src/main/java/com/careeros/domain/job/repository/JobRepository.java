@@ -19,6 +19,7 @@ public interface JobRepository {
     Optional<Job> findBySourceAndSourceJobId(String source, String sourceJobId);
     List<Job> findSimilarJobs(List<Double> embedding, String excludeJobId, int limit);
     List<Job> findActiveCreatedSince(LocalDateTime since);
+    List<Job> searchJobsForAdmin(com.careeros.domain.job.dto.JobAdminSearchQuery query, String lastId, int limit);
 
     default Job getByIdOrThrow(String id) {
         return findById(id).orElseThrow(

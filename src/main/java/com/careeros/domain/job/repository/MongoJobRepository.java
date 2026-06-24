@@ -152,4 +152,30 @@ public class MongoJobRepository implements JobRepository {
         q.with(Sort.by(Sort.Direction.DESC, "createdAt"));
         return mongoTemplate.find(q, Job.class);
     }
+
+    @Override
+    public List<Job> searchJobsForAdmin(com.careeros.domain.job.dto.JobAdminSearchQuery query, String lastId, int limit) {
+        List<Criteria> criteriaList = new ArrayList<>();
+
+        if (query.status() != null) {
+            criteriaList.add(Criteria.where("status").is(query.status()));
+        }
+        if (query.source() != null && !query.source().isBlank()) {
+            criteriaList.add(Criteria.where("source").is(query.source()));
+        }
+        if (lastId != null && !lastId.isBlank()) {
+            criteriaList.add(Criteria.where("_id").lt(lastId));
+        }
+
+        Query mongoQuery;
+        if (!criteriaList.isEmpty()) {
+            Criteria combined = new Criteria().andOperator(criteriaList.toArray(new Criteria[0]));
+            mongoQuery = Query.query(combined);
+        } else {
+            mongoQuery = new Query();
+        }
+
+        mongoQuery.with(Sort.by(Sort.Direction.DESC, "_id")).limit(limit);
+        return mongoTemplate.find(mongoQuery, Job.class);
+    }
 }
