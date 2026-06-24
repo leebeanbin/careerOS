@@ -105,13 +105,12 @@ class ResumeServiceTest {
         setId(otherActive, "r-old");
 
         when(resumeRepository.getByIdOrThrow("r-new")).thenReturn(toActivate);
-        when(resumeRepository.findAllActiveByUserIdExcept(1L, "r-new")).thenReturn(List.of(otherActive));
         doAnswer(inv -> inv.getArgument(0)).when(resumeRepository).save(any());
 
         var result = resumeService.setActive(1L, "r-new");
 
         assertThat(result.active()).isTrue();
-        assertThat(otherActive.isActive()).isFalse();
+        verify(resumeRepository).deactivateAllByUserIdExcept(1L, "r-new");
     }
 
     private void setId(Resume r, String id) {
