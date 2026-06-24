@@ -8,7 +8,7 @@ import com.careeros.domain.github.repository.GithubRepositoryAnalysisRepository;
 import com.careeros.domain.resume.entity.Resume;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.repository.ResumeRepository;
-import com.careeros.domain.taxonomy.repository.MongoSkillTaxonomyRepository;
+import com.careeros.domain.taxonomy.repository.SkillTaxonomyRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -31,7 +31,7 @@ class CandidateGraphBuilderTest {
     @Mock CandidateGraphRepository graphRepository;
     @Mock ResumeRepository resumeRepository;
     @Mock GithubRepositoryAnalysisRepository githubAnalysisRepository;
-    @Mock MongoSkillTaxonomyRepository skillTaxonomyRepository;
+    @Mock SkillTaxonomyRepository skillTaxonomyRepository;
     @Mock SkillProfileBuilder skillProfileBuilder;
     @Mock ProjectProfileBuilder projectProfileBuilder;
     @Mock RoleFitClassifier roleFitClassifier;
@@ -45,7 +45,8 @@ class CandidateGraphBuilderTest {
         setId(resume, "r1");
 
         when(resumeRepository.getByIdOrThrow("r1")).thenReturn(resume);
-        when(skillProfileBuilder.build(any())).thenReturn(List.of());
+        when(skillTaxonomyRepository.findAll()).thenReturn(List.of());
+        when(skillProfileBuilder.build(any(), any())).thenReturn(List.of());
         when(projectProfileBuilder.build(any())).thenReturn(List.of());
         when(roleFitClassifier.classify(any())).thenReturn(List.of());
         when(roleFitClassifier.primaryRole(any())).thenReturn(null);
@@ -80,7 +81,8 @@ class CandidateGraphBuilderTest {
         setId(resume, "r2");
 
         when(resumeRepository.getByIdOrThrow("r2")).thenReturn(resume);
-        when(skillProfileBuilder.build(any())).thenReturn(List.of());
+        when(skillTaxonomyRepository.findAll()).thenReturn(List.of());
+        when(skillProfileBuilder.build(any(), any())).thenReturn(List.of());
         when(projectProfileBuilder.build(any())).thenReturn(List.of());
         when(roleFitClassifier.classify(any())).thenReturn(List.of());
         when(roleFitClassifier.primaryRole(any())).thenReturn(null);

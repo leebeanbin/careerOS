@@ -2,27 +2,21 @@ package com.careeros.domain.candidate.service;
 
 import com.careeros.domain.candidate.entity.*;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
-import com.careeros.domain.taxonomy.repository.MongoSkillTaxonomyRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 @Component
-@RequiredArgsConstructor
 public class SkillProfileBuilder {
 
-    private final MongoSkillTaxonomyRepository skillTaxonomyRepository;
-
-    public List<CandidateSkill> build(ResumeAnalysisResult analysisResult) {
+    public List<CandidateSkill> build(ResumeAnalysisResult analysisResult, Map<String, String> aliasToId) {
         if (analysisResult == null || analysisResult.getExtractedSkillNames() == null) {
             return List.of();
         }
         return analysisResult.getExtractedSkillNames().stream()
                 .map(name -> {
-                    String taxonomyId = skillTaxonomyRepository.findByAliasIgnoreCase(name)
-                            .map(t -> t.getSkillId())
-                            .orElse(null);
+                    String taxonomyId = aliasToId.get(name.toLowerCase());
                     String excerpt = extractExcerpt(name, analysisResult);
                     SkillEvidence evidence = SkillEvidence.fromResume(excerpt, EvidenceStrength.MODERATE);
                     EvidenceSet evidenceSet = EvidenceSet.of(List.of(evidence));

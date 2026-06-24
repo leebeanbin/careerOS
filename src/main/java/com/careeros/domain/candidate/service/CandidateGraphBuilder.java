@@ -8,7 +8,7 @@ import com.careeros.domain.github.repository.GithubRepositoryAnalysisRepository;
 import com.careeros.domain.resume.entity.Resume;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.repository.ResumeRepository;
-import com.careeros.domain.taxonomy.repository.MongoSkillTaxonomyRepository;
+import com.careeros.domain.taxonomy.repository.SkillTaxonomyRepository;
 import com.careeros.global.ai.EmbeddingClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,7 @@ public class CandidateGraphBuilder {
     private final CandidateGraphRepository graphRepository;
     private final ResumeRepository resumeRepository;
     private final GithubRepositoryAnalysisRepository githubAnalysisRepository;
-    private final MongoSkillTaxonomyRepository skillTaxonomyRepository;
+    private final SkillTaxonomyRepository skillTaxonomyRepository;
     private final SkillProfileBuilder skillProfileBuilder;
     private final ProjectProfileBuilder projectProfileBuilder;
     private final RoleFitClassifier roleFitClassifier;
@@ -44,15 +45,19 @@ public class CandidateGraphBuilder {
             Resume resume = resumeRepository.getByIdOrThrow(resumeId);
             analysisResult = resume.getAnalysisResult();
         } else {
-            // use the active resume if no specific resumeId
             var activeResume = resumeRepository.findActiveByUserId(userId);
             if (activeResume.isPresent()) {
                 analysisResult = activeResume.get().getAnalysisResult();
             }
         }
 
-        List<CandidateSkill> resumeSkills = skillProfileBuilder.build(analysisResult);
-        List<CandidateSkill> githubSkills = buildGithubSkills(userId);
+        // ponytail: load taxonomy once per rebuild — 32 skills, no need for per-skill queries
+        Map<String, String> aliasToId = new HashMap<>();
+        skillTaxonomyRepository.findAll().forEach(t ->
+                t.getAliases().forEach(alias -> aliasToId.put(alias.toLowerCase(), t.getSkillId())));
+
+        List<CandidateSkill> resumeSkills = skillProfileBuilder.build(analysisResult, aliasToId);
+        List<CandidateSkill> githubSkills = buildGithubSkills(userId, aliasToId);
         List<CandidateSkill> skills = mergeSkills(resumeSkills, githubSkills);
 
         List<CandidateProject> projects = projectProfileBuilder.build(analysisResult);
@@ -87,7 +92,7 @@ public class CandidateGraphBuilder {
         }
     }
 
-    private List<CandidateSkill> buildGithubSkills(Long userId) {
+    private List<CandidateSkill> buildGithubSkills(Long userId, Map<String, String> aliasToId) {
         List<GithubRepositoryAnalysis> analyses = githubAnalysisRepository.findAllByUserId(userId);
         Map<String, CandidateSkill> skillMap = new LinkedHashMap<>();
         for (GithubRepositoryAnalysis analysis : analyses) {
@@ -96,9 +101,7 @@ public class CandidateGraphBuilder {
             for (String skillName : analysis.getSkills()) {
                 String key = skillName.toLowerCase();
                 if (!skillMap.containsKey(key)) {
-                    String taxonomyId = skillTaxonomyRepository.findByAliasIgnoreCase(skillName)
-                            .map(t -> t.getSkillId())
-                            .orElse(null);
+                    String taxonomyId = aliasToId.get(key);
                     SkillEvidence evidence = SkillEvidence.fromGithub(repoName, EvidenceStrength.STRONG);
                     EvidenceSet evidenceSet = EvidenceSet.of(List.of(evidence));
                     skillMap.put(key, CandidateSkill.withTaxonomy(skillName, taxonomyId, 0.6, EvidenceStrength.STRONG, evidenceSet));
