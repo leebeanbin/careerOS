@@ -42,7 +42,7 @@ public class MatchServiceImpl implements MatchService {
     @Override
     public List<MatchDto.ListItem> listMatches(Long userId) {
         return matchCacheRepository.findTop(userId).orElseGet(() -> {
-            List<Match> matches = matchRepository.findByUserId(userId);
+            List<Match> matches = matchRepository.findVisibleByUserId(userId);
             Map<String, Job> jobById = loadJobMap(matches.stream().map(Match::getJobId).toList());
             List<MatchDto.ListItem> items = matches.stream()
                     .map(m -> toListItem(m, jobById.get(m.getJobId())))
@@ -103,6 +103,15 @@ public class MatchServiceImpl implements MatchService {
             matchRepository.save(match);
             meterRegistry.counter("careeros.match.calculation.total", "status", "failure").increment();
         }
+    }
+
+    @Override
+    public void hideMatch(String matchId, Long userId) {
+        Match match = matchRepository.getByIdOrThrow(matchId);
+        match.assertOwnership(userId);
+        match.hide();
+        matchRepository.save(match);
+        matchCacheRepository.invalidate(userId);
     }
 
     private Map<String, Job> loadJobMap(List<String> jobIds) {

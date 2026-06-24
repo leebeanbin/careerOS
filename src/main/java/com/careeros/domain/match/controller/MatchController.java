@@ -27,4 +27,11 @@ public class MatchController {
             @PathVariable String matchId, @CurrentUser Long userId) {
         return ResponseEntity.ok(ApiResponse.success(matchService.getMatch(matchId, userId), "매칭 상세 조회 성공"));
     }
+
+    @PatchMapping("/{matchId}/hide")
+    public ResponseEntity<ApiResponse<Void>> hideMatch(
+            @PathVariable String matchId, @CurrentUser Long userId) {
+        matchService.hideMatch(matchId, userId);
+        return ResponseEntity.ok(ApiResponse.success(null, "매칭이 숨김 처리되었습니다."));
+    }
 }

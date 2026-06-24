@@ -28,6 +28,7 @@ public class Match {
     private int candidateGraphVersion;
     private MatchStatus status;
     private double score;
+    private boolean hidden;
     private ScoreBreakdown scoreBreakdown;
     private MatchExplanation explanation;
     private LocalDateTime calculatedAt;
@@ -74,6 +75,11 @@ public class Match {
 
     public boolean isStale() {
         return this.status == MatchStatus.STALE;
+    }
+
+    public void hide() {
+        this.hidden = true;
+        this.updatedAt = LocalDateTime.now();
     }
 
     public void assertOwnership(Long requestUserId) {

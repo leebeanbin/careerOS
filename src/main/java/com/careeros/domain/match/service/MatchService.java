@@ -8,4 +8,5 @@ public interface MatchService {
     List<MatchDto.ListItem> listMatches(Long userId);
     MatchDto.DetailResponse getMatch(String matchId, Long userId);
     void calculateMatch(Long userId, String jobId);
+    void hideMatch(String matchId, Long userId);
 }

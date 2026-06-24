@@ -12,6 +12,7 @@ public interface MatchRepository {
     Optional<Match> findById(String id);
     Optional<Match> findByUserIdAndJobId(Long userId, String jobId);
     List<Match> findByUserId(Long userId);
+    List<Match> findVisibleByUserId(Long userId);
     List<Match> findByUserIdAndJobIdIn(Long userId, List<String> jobIds);
     List<Match> findByJobId(String jobId);
     void markStaleByUserId(Long userId);

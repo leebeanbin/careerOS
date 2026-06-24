@@ -46,6 +46,14 @@ public class MongoMatchRepository implements MatchRepository {
     }
 
     @Override
+    public List<Match> findVisibleByUserId(Long userId) {
+        return mongoTemplate.find(
+                Query.query(Criteria.where("userId").is(userId).and("hidden").ne(true))
+                        .with(Sort.by(Sort.Direction.DESC, "score")),
+                Match.class);
+    }
+
+    @Override
     public List<Match> findByUserIdAndJobIdIn(Long userId, List<String> jobIds) {
         return mongoTemplate.find(
                 Query.query(Criteria.where("userId").is(userId).and("jobId").in(jobIds)),
