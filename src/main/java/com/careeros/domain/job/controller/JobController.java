@@ -2,6 +2,7 @@ package com.careeros.domain.job.controller;
 
 import com.careeros.domain.job.dto.JobDto;
 import com.careeros.domain.job.dto.JobSearchQuery;
+import com.careeros.domain.job.dto.JobAdminSearchQuery;
 import com.careeros.domain.job.entity.EmploymentType;
 import com.careeros.domain.job.entity.ExperienceLevel;
 import com.careeros.domain.job.entity.RemoteType;
@@ -10,6 +11,7 @@ import com.careeros.domain.job.service.JobService;
 import com.careeros.global.common.ApiResponse;
 import com.careeros.global.common.CursorResponse;
 import com.careeros.global.security.CurrentUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -79,5 +81,32 @@ public class JobController {
             @PathVariable String jobId,
             @RequestParam(defaultValue = "10") int size) {
         return ApiResponse.success(jobService.findSimilarJobs(jobId, userId, size), "유사 공고 목록을 조회했습니다.");
+    }
+
+    @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<JobDto.AdminJobItem> createJob(
+            @Valid @RequestBody JobDto.CreateJobRequest request) {
+        return ApiResponse.success(jobService.createJob(request), "공고가 등록되었습니다.");
+    }
+
+    @GetMapping("/admin")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<CursorResponse<JobDto.AdminJobItem>> getJobsForAdmin(
+            @RequestParam(required = false) com.careeros.domain.job.entity.JobStatus status,
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") int size) {
+        JobAdminSearchQuery query = JobAdminSearchQuery.of(status, source, cursor, size);
+        return ApiResponse.success(jobService.searchJobsForAdmin(query), "공고 목록 조회가 완료되었습니다.");
+    }
+
+    @PatchMapping("/{jobId}/status")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<JobDto.AdminJobItem> updateJobStatus(
+            @PathVariable String jobId,
+            @Valid @RequestBody JobDto.UpdateJobStatusRequest request) {
+        com.careeros.domain.job.entity.JobStatus status = com.careeros.domain.job.entity.JobStatus.valueOf(request.status());
+        return ApiResponse.success(jobService.updateJobStatus(jobId, status), "공고 상태가 변경되었습니다.");
     }
 }

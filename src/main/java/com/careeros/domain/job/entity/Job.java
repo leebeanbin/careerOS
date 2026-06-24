@@ -73,10 +73,28 @@ public class Job {
         return j;
     }
 
+    public static Job createManual(String title, String companyName, String description,
+                                    String applyUrl, RoleCategory roleCategory, String country,
+                                    RemoteType remoteType, EmploymentType employmentType,
+                                    ExperienceLevel experienceLevel,
+                                    List<JobSkill> requiredSkills, List<JobSkill> preferredSkills) {
+        String sourceJobId = java.util.UUID.randomUUID().toString();
+        return create(null, JobSource.MANUAL, sourceJobId, null, applyUrl,
+                title, companyName, description, roleCategory, country,
+                remoteType, employmentType, experienceLevel, requiredSkills, preferredSkills);
+    }
+
     public void expire() {
         if (this.status == JobStatus.EXPIRED) return;
         this.status = JobStatus.EXPIRED;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void changeStatus(JobStatus status) {
+        if (status != null) {
+            this.status = status;
+            this.updatedAt = LocalDateTime.now();
+        }
     }
 
     public void markSeen(String runId) {

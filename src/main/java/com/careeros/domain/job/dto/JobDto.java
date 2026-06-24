@@ -39,4 +39,31 @@ public class JobDto {
     public record SkillItem(String skillName, double weight) {}
 
     public record ApplyClickResponse(String jobId, String applyUrl) {}
+
+    public record AdminJobItem(
+            String jobId,
+            String title,
+            String companyName,
+            String country,
+            String source,
+            String status,
+            LocalDateTime postedAt,
+            LocalDateTime createdAt
+    ) {}
+
+    public record UpdateJobStatusRequest(
+            String status
+    ) {}
+
+    public record CreateJobRequest(
+            @jakarta.validation.constraints.NotBlank String title,
+            @jakarta.validation.constraints.NotBlank String companyName,
+            String description,
+            String applyUrl,
+            String country,
+            String roleCategory,
+            String remoteType,
+            String employmentType,
+            String experienceLevel
+    ) {}
 }

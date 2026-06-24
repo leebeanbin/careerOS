@@ -12,4 +12,7 @@ public interface JobService {
     void unsaveJob(String jobId, Long userId);
     java.util.List<JobDto.SearchItem> getSavedJobs(Long userId);
     java.util.List<JobDto.SearchItem> findSimilarJobs(String jobId, Long userId, int limit);
+    CursorResponse<JobDto.AdminJobItem> searchJobsForAdmin(com.careeros.domain.job.dto.JobAdminSearchQuery query);
+    JobDto.AdminJobItem updateJobStatus(String jobId, com.careeros.domain.job.entity.JobStatus status);
+    JobDto.AdminJobItem createJob(JobDto.CreateJobRequest request);
 }
