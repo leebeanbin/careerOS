@@ -11,6 +11,7 @@ public interface UserRepository {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
     User save(User user);
+    java.util.List<User> searchUsers(com.careeros.domain.user.dto.UserSearchQuery query, Long lastId, int limit);
 
     default User getByIdOrThrow(Long id) {
         return findById(id).orElseThrow(() -> new DomainException(ErrorCode.RESOURCE_NOT_FOUND));

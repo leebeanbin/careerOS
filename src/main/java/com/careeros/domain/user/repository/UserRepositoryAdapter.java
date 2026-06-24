@@ -31,4 +31,12 @@ public class UserRepositoryAdapter implements UserRepository {
     public User save(User user) {
         return jpaUserRepository.save(user);
     }
+
+    @Override
+    public java.util.List<User> searchUsers(com.careeros.domain.user.dto.UserSearchQuery query, Long lastId, int limit) {
+        String keyword = query.keyword();
+        String keywordParam = (keyword != null && !keyword.isBlank()) ? "%" + keyword.trim() + "%" : null;
+        org.springframework.data.domain.PageRequest pageRequest = org.springframework.data.domain.PageRequest.of(0, limit);
+        return jpaUserRepository.searchUsers(keywordParam, query.status(), lastId, pageRequest);
+    }
 }

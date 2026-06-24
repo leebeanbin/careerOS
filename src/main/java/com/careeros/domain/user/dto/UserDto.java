@@ -38,4 +38,34 @@ public class UserDto {
             return new UpdateResponse(user.getId(), user.getName());
         }
     }
+
+    public record AdminUserResponse(
+            Long id,
+            String email,
+            String name,
+            String status,
+            String role,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
+    ) {
+        public static AdminUserResponse from(User user) {
+            return new AdminUserResponse(
+                    user.getId(),
+                    user.getEmail(),
+                    user.getName(),
+                    user.getStatus().name(),
+                    user.getRole().name(),
+                    user.getCreatedAt(),
+                    user.getUpdatedAt()
+            );
+        }
+    }
+
+    public record UpdateRoleRequest(
+            @NotBlank String role
+    ) {}
+
+    public record UpdateStatusRequest(
+            @NotBlank String status
+    ) {}
 }

@@ -30,6 +30,10 @@ public class User {
     @Column(nullable = false, length = 30)
     private UserStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private UserRole role;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -42,6 +46,19 @@ public class User {
         user.passwordHash = passwordHash;
         user.name = name;
         user.status = UserStatus.ACTIVE;
+        user.role = UserRole.USER;
+        user.createdAt = LocalDateTime.now();
+        user.updatedAt = LocalDateTime.now();
+        return user;
+    }
+
+    public static User createAdmin(String email, String passwordHash, String name) {
+        User user = new User();
+        user.email = email;
+        user.passwordHash = passwordHash;
+        user.name = name;
+        user.status = UserStatus.ACTIVE;
+        user.role = UserRole.ADMIN;
         user.createdAt = LocalDateTime.now();
         user.updatedAt = LocalDateTime.now();
         return user;
@@ -57,6 +74,20 @@ public class User {
     public void deactivate() {
         this.status = UserStatus.DEACTIVATED;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void changeRole(UserRole role) {
+        if (role != null) {
+            this.role = role;
+            this.updatedAt = LocalDateTime.now();
+        }
+    }
+
+    public void changeStatus(UserStatus status) {
+        if (status != null) {
+            this.status = status;
+            this.updatedAt = LocalDateTime.now();
+        }
     }
 
     public boolean isActive() {

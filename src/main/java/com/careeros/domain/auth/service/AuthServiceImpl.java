@@ -54,7 +54,7 @@ public class AuthServiceImpl implements AuthService {
             throw new DomainException(ErrorCode.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
         }
 
-        String accessToken  = tokenProvider.generateToken(user.getId());
+        String accessToken  = tokenProvider.generateToken(user.getId(), user.getRole());
         String refreshToken = UUID.randomUUID().toString();
 
         redisTokenRepository.saveAccessToken(user.getId(), accessToken);
@@ -76,7 +76,8 @@ public class AuthServiceImpl implements AuthService {
             throw new DomainException(ErrorCode.UNAUTHORIZED, "유효하지 않은 Refresh token입니다.");
         }
 
-        String newAccessToken  = tokenProvider.generateToken(userId);
+        User user = userRepository.getByIdOrThrow(userId);
+        String newAccessToken  = tokenProvider.generateToken(userId, user.getRole());
         String newRefreshToken = UUID.randomUUID().toString();
 
         redisTokenRepository.saveAccessToken(userId, newAccessToken);
