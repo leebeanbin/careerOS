@@ -60,8 +60,9 @@ HarnessEngine.execute(intent, userId)
 1. `FetchNewJobsStep` — 최근 24h 신규 공고 조회
 2. `ScoreJobsForAllUsersStep` — 전체 READY 사용자 × 공고 점수 계산 (유저당 top 5)
 3. `DeduplicateDigestStep` — `job_digest_records`로 중복 제거
-4. `FormatDigestStep` — `DinoJobDigestPayload` 조립
-5. `PostToWebhookStep` — `NotificationChannelRouter` 경유 Discord/Telegram 전송
+4. `FormatDigestStep` — `DinoJobDigestPayload` 조립 (matchedSkills/missingSkills 분류)
+5. `AiEnrichDigestStep` — 카드별 AI 내러티브 생성 (`GenerateNarrativeTool`, 실패 시 원본 반환)
+6. `PostToWebhookStep` — `NotificationChannelRouter` 경유 Discord/Telegram 전송
 
 ### ResumeMatchingAgent
 
@@ -72,6 +73,7 @@ HarnessEngine.execute(intent, userId)
 2. `FindSimilarJobsStep` — 스킬 텍스트 임베딩 → 벡터 유사 공고
 3. `BatchScoreJobsStep` — top 10 결정론적 점수화
 4. `GenerateMatchNarrativeStep` — AI 내러티브 생성 (실패 시 폴백 텍스트)
+5. `DiscordNotifyStep` — score ≥ 70 강매칭 시 `NotificationChannelRouter.sendMatchAlert()` 호출
 
 ### OnboardingAgent
 
@@ -128,6 +130,78 @@ HarnessEngine.execute(intent, userId)
 - `DiscordWebhookChannel` — dinobot POST `/careeros/jobs/daily`
 - `TelegramNotificationChannel` — `TELEGRAM_ENABLED=true`일 때만 등록
 - `NotificationChannelRouter` — 활성 채널 모두 호출, 개별 채널 실패 격리
+
+---
+
+---
+
+## 운영 주의사항
+
+### A. AgentContext 메모리 성장
+
+`AgentContext`는 `with(key, value)` 호출마다 새 인스턴스를 생성하는 불변 컨테이너.  
+`ScoreJobsForAllUsersStep`에서 `Map<Long, List<ScoredJob>>`을 ctx에 저장 → 후보자/공고 수 비례 메모리 점유.
+
+- `ContextPruner.prune(ctx, "rawResumeText")` — 대용량 원본 키 제거 가능
+- DAILY_DIGEST 후보자 1,000명 × top 5 공고 → `scoresByUser` 맵이 수 MB 점유 가능
+
+### B. TokenBudgetManager 적용 범위
+
+현재 적용:
+- `resume-extraction`: 8,000 chars (이력서 본문)
+- `github-readme`: 2,000 chars (README)
+
+미적용:
+- `AiEnrichDigestStep`의 `jobDescription` — 대형 JD 전체 전달 가능 ⚠️ (토큰 비용 + 타임아웃 위험)
+- 대응: `harnessProperties.budget("digest-job-description")` 추가 권장
+
+### C. 스텝 실패 격리
+
+`SequentialAgentWorkflowEngine`의 예외 처리 정책에 따라:
+- 스텝 예외 → 하네스 전체 중단 or 다음 스텝 계속 진행 (설정에 따라 다름)
+- `AiEnrichDigestStep`: 카드별 AI 실패 → try-catch 후 원본 카드 반환 ✅
+- `DiscordNotifyStep`: `sendMatchAlert` 실패 시 예외 전파 가능 ⚠️ — 웹훅 장애가 ResumeMatching 워크플로 중단
+
+### D. ResumeMatchingAgent Discord 알림 조건
+
+`DiscordNotifyStep.STRONG_MATCH_THRESHOLD = 70.0`
+
+- `scoredJobs.get(0).score() < 70` → 알림 없음
+- `score >= 70` → `sendMatchAlert` → dinobot에 전송
+- 후보자 관련 없는 알림 오발송 방지: ctx.userId()로 사용자 격리 ✅
+
+### E. OnboardingAgent 상태 관리
+
+`OnboardingSession` 엔티티에 현재 단계 저장.  
+단계 실패 시 `OnboardingState.FAILED` → 다음 `/onboard` 커맨드로 재시작.
+
+- `AnalyzePinnedReposStep` 실패 → 온보딩 중단 but CandidateGraph은 부분 구성 가능
+- `BuildInitialGraphStep`에서 `GraphStatus.READY` 확인 — 실패 시 온보딩 FAILED
+
+---
+
+## 테스트 커버리지 매트릭스
+
+| 테스트 클래스 | 유형 | 커버 시나리오 |
+|--------------|------|--------------|
+| `HarnessEngineImplTest` | Unit | execute 흐름, 스텝 순서 |
+| `FallbackPolicyAgentRetryManagerTest` | Unit | 재시도 정책, 폴백 전환 |
+| `BatchScoreJobsStepTest` | Unit | 점수 정렬, top-10, 선호도 없음 |
+| `GenerateMatchNarrativeStepTest` | Unit | AI 내러티브 생성, 실패 폴백 |
+| `DiscordNotifyStepTest` | Unit | 강매칭 알림, 임계값 미달 스킵, 빈 목록 스킵, 그래프 없음, 내러티브 포함 |
+| `AiEnrichDigestStepTest` | Unit | narrative 생성, AI 실패 폴백, 그래프 없음, 빈 payload |
+| `DeduplicateDigestStepTest` | Unit | 중복 제거, 전부 중복 시 사용자 제외 |
+| `ProcessResumeUploadStepTest` | Unit | 이력서 업로드 처리 |
+
+### 커버리지 갭
+
+| 누락 시나리오 | 우선순위 |
+|--------------|---------|
+| `AnalyzePinnedReposStep` 단위 테스트 | 중 |
+| `BuildInitialGraphStep` (GraphStatus.READY 검증 실패) | 중 |
+| `ValidateCareerGoalStep` (빈 커리어 목표) | 중 |
+| `DiscordNotifyStep` webhook 실패 전파 | 중 |
+| `AgentContext` 메모리 성장 (대규모 유저 시나리오) | 낮음 |
 
 ---
 
