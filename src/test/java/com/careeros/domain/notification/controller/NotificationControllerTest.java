@@ -87,13 +87,12 @@ class NotificationControllerTest {
     }
 
     @Test
-    void markRead_success_returns200() throws Exception {
+    void markRead_success_returns204() throws Exception {
         doNothing().when(notificationService).markRead(1L, "notif-1");
 
         mockMvc.perform(patch("/api/v1/notifications/notif-1/read")
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("SUCCESS"));
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -105,5 +104,33 @@ class NotificationControllerTest {
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("N001"));
+    }
+
+    @Test
+    void markAllRead_returns204() throws Exception {
+        doNothing().when(notificationService).markAllRead(1L);
+
+        mockMvc.perform(patch("/api/v1/notifications/read-all")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void delete_returns204() throws Exception {
+        doNothing().when(notificationService).delete(1L, "notif-1");
+
+        mockMvc.perform(delete("/api/v1/notifications/notif-1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void delete_notFound_returns404() throws Exception {
+        doThrow(new DomainException(ErrorCode.NOTIFICATION_NOT_FOUND))
+                .when(notificationService).delete(1L, "missing");
+
+        mockMvc.perform(delete("/api/v1/notifications/missing")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isNotFound());
     }
 }
