@@ -33,9 +33,9 @@ public class UserController {
     }
 
     @DeleteMapping("/me")
-    public ResponseEntity<ApiResponse<Void>> deleteMe(@CurrentUser Long userId) {
+    public ResponseEntity<Void> deleteMe(@CurrentUser Long userId) {
         userService.deleteMe(userId);
-        return ResponseEntity.ok(success(null, "계정이 탈퇴 처리되었습니다."));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping
@@ -60,7 +60,8 @@ public class UserController {
     public ResponseEntity<ApiResponse<AdminUserResponse>> updateUserRole(
             @PathVariable Long userId,
             @Valid @RequestBody UpdateRoleRequest request) {
-        com.careeros.domain.user.entity.UserRole role = com.careeros.domain.user.entity.UserRole.valueOf(request.role());
+        com.careeros.domain.user.entity.UserRole role = com.careeros.domain.user.entity.UserRole
+                .valueOf(request.role());
         return ResponseEntity.ok(success(userService.updateUserRole(userId, role), "사용자 역할이 변경되었습니다."));
     }
 
@@ -69,7 +70,8 @@ public class UserController {
     public ResponseEntity<ApiResponse<AdminUserResponse>> updateUserStatus(
             @PathVariable Long userId,
             @Valid @RequestBody UpdateStatusRequest request) {
-        com.careeros.domain.user.entity.UserStatus status = com.careeros.domain.user.entity.UserStatus.valueOf(request.status());
+        com.careeros.domain.user.entity.UserStatus status = com.careeros.domain.user.entity.UserStatus
+                .valueOf(request.status());
         return ResponseEntity.ok(success(userService.updateUserStatus(userId, status), "사용자 상태가 변경되었습니다."));
     }
 }

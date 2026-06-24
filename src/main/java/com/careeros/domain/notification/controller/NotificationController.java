@@ -27,22 +27,22 @@ public class NotificationController {
     }
 
     @PatchMapping("/{notificationId}/read")
-    public ResponseEntity<ApiResponse<Void>> markRead(
+    public ResponseEntity<Void> markRead(
             @PathVariable String notificationId, @CurrentUser Long userId) {
         notificationService.markRead(userId, notificationId);
-        return ResponseEntity.ok(ApiResponse.success(null, "알림을 읽음 처리했습니다."));
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/read-all")
-    public ResponseEntity<ApiResponse<Void>> markAllRead(@CurrentUser Long userId) {
+    public ResponseEntity<Void> markAllRead(@CurrentUser Long userId) {
         notificationService.markAllRead(userId);
-        return ResponseEntity.ok(ApiResponse.success(null, "모든 알림을 읽음 처리했습니다."));
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{notificationId}")
-    public ResponseEntity<ApiResponse<Void>> delete(
+    public ResponseEntity<Void> delete(
             @PathVariable String notificationId, @CurrentUser Long userId) {
         notificationService.delete(userId, notificationId);
-        return ResponseEntity.ok(ApiResponse.success(null, "알림이 삭제되었습니다."));
+        return ResponseEntity.noContent().build();
     }
 }

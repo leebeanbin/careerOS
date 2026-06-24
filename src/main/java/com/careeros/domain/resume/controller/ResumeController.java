@@ -8,6 +8,7 @@ import com.careeros.global.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,10 +25,11 @@ public class ResumeController {
     private final ResumeLayoutReviewService resumeLayoutReviewService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<ResumeDto.UploadResponse> upload(
+    public ResponseEntity<ApiResponse<ResumeDto.UploadResponse>> upload(
             @CurrentUser Long userId,
             @RequestPart("file") MultipartFile file) {
-        return ApiResponse.success(resumeService.uploadResume(userId, file), "이력서가 업로드되었습니다.");
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(resumeService.uploadResume(userId, file), "이력서가 업로드되었습니다."));
     }
 
     @GetMapping
@@ -57,11 +59,11 @@ public class ResumeController {
     }
 
     @DeleteMapping("/{resumeId}")
-    public ApiResponse<Void> delete(
+    public ResponseEntity<Void> delete(
             @CurrentUser Long userId,
             @PathVariable String resumeId) {
         resumeService.deleteResume(userId, resumeId);
-        return ApiResponse.success(null, "이력서가 삭제되었습니다.");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{resumeId}/download")

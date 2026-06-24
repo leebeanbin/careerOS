@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,7 +25,7 @@ public class AuthController {
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<AuthDto.SignupResponse>> signup(
             @Valid @RequestBody AuthDto.SignupRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.signup(request), "회원가입이 완료되었습니다."));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(authService.signup(request), "회원가입이 완료되었습니다."));
     }
 
     @PostMapping("/login")

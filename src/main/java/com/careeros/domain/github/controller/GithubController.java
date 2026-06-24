@@ -8,6 +8,8 @@ import com.careeros.global.exception.ErrorCode;
 import com.careeros.global.security.CurrentUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,7 +20,7 @@ public class GithubController {
     private final GithubService githubService;
 
     @PostMapping("/connect")
-    public ApiResponse<GithubDto.ConnectResponse> connect(
+    public ResponseEntity<ApiResponse<GithubDto.ConnectResponse>> connect(
             @CurrentUser Long userId,
             @Valid @RequestBody GithubDto.ConnectRequest request) {
 
@@ -38,7 +40,7 @@ public class GithubController {
             default -> throw new DomainException(ErrorCode.INVALID_REQUEST, "mode는 oauth 또는 public이어야 합니다.");
         };
 
-        return ApiResponse.success(response, "GitHub가 연결되었습니다.");
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response, "GitHub가 연결되었습니다."));
     }
 
     @GetMapping("/profile")
@@ -47,17 +49,17 @@ public class GithubController {
     }
 
     @DeleteMapping("/connect")
-    public ApiResponse<Void> disconnect(@CurrentUser Long userId) {
+    public ResponseEntity<Void> disconnect(@CurrentUser Long userId) {
         githubService.disconnect(userId);
-        return ApiResponse.success(null, "GitHub 연결이 해제되었습니다.");
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/sync")
-    public ApiResponse<GithubDto.SyncResponse> startSync(
+    public ResponseEntity<ApiResponse<GithubDto.SyncResponse>> startSync(
             @CurrentUser Long userId,
             @RequestBody(required = false) GithubDto.SyncRequest request) {
         boolean force = request != null && request.force();
-        return ApiResponse.success(githubService.startSync(userId, force), "GitHub 동기화가 시작되었습니다.");
+        return ResponseEntity.accepted().body(ApiResponse.success(githubService.startSync(userId, force), "GitHub 동기화가 시작되었습니다."));
     }
 
     @GetMapping("/sync/{syncId}")

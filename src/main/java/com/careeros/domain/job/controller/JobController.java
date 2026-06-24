@@ -13,6 +13,8 @@ import com.careeros.global.common.CursorResponse;
 import com.careeros.global.security.CurrentUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -59,15 +61,15 @@ public class JobController {
     }
 
     @PostMapping("/{jobId}/save")
-    public ApiResponse<Void> saveJob(@CurrentUser Long userId, @PathVariable String jobId) {
+    public ResponseEntity<Void> saveJob(@CurrentUser Long userId, @PathVariable String jobId) {
         jobService.saveJob(jobId, userId);
-        return ApiResponse.success(null, "공고를 저장했습니다.");
+        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     @DeleteMapping("/{jobId}/save")
-    public ApiResponse<Void> unsaveJob(@CurrentUser Long userId, @PathVariable String jobId) {
+    public ResponseEntity<Void> unsaveJob(@CurrentUser Long userId, @PathVariable String jobId) {
         jobService.unsaveJob(jobId, userId);
-        return ApiResponse.success(null, "저장 공고를 삭제했습니다.");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/saved")
@@ -85,9 +87,9 @@ public class JobController {
 
     @PostMapping
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<JobDto.AdminJobItem> createJob(
+    public ResponseEntity<ApiResponse<JobDto.AdminJobItem>> createJob(
             @Valid @RequestBody JobDto.CreateJobRequest request) {
-        return ApiResponse.success(jobService.createJob(request), "공고가 등록되었습니다.");
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(jobService.createJob(request), "공고가 등록되었습니다."));
     }
 
     @GetMapping("/admin")
