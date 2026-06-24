@@ -14,6 +14,7 @@ import com.careeros.domain.match.event.MatchCalculatedEvent;
 import com.careeros.domain.match.event.StrongMatchFoundEvent;
 import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.domain.match.repository.RedisMatchCacheRepository;
+import com.careeros.global.lock.DistributedLock;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,6 +66,7 @@ public class MatchServiceImpl implements MatchService {
 
     @Override
     @Transactional
+    @DistributedLock(key = "'lock:match:' + #userId + ':' + #jobId", leaseTime = 10000)
     public void calculateMatch(Long userId, String jobId) {
         CandidateGraph graph = candidateGraphRepository.findByUserId(userId)
                 .orElse(null);

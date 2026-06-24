@@ -10,6 +10,7 @@ import com.careeros.domain.collector.repository.JobSourceConfigRepository;
 import com.careeros.domain.job.entity.JobSource;
 import com.careeros.domain.job.entity.RawJob;
 import com.careeros.domain.job.repository.RawJobRepository;
+import com.careeros.global.lock.LockManager;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -40,6 +41,7 @@ class JobCollectionServiceTest {
     @Mock RawJobRepository rawJobRepository;
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock MeterRegistry meterRegistry;
+    @Mock LockManager lockManager;
     @Mock JobCollector greenhouse;
     @Mock JobCollector lever;
 
@@ -56,8 +58,10 @@ class JobCollectionServiceTest {
                 collectionRunRepository,
                 rawJobRepository,
                 eventPublisher,
-                meterRegistry
+                meterRegistry,
+                lockManager
         );
+        lenient().when(lockManager.acquire(anyString(), anyString(), anyLong(), anyLong())).thenReturn(true);
         ReflectionTestUtils.setField(service, "maxRetries", 3);
         ReflectionTestUtils.setField(service, "retryDelayMs", 0L);  // no sleep in tests
 

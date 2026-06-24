@@ -14,6 +14,7 @@ import com.careeros.domain.job.event.JobCollectionFailedEvent;
 import com.careeros.domain.job.event.JobCollectionStartedEvent;
 import com.careeros.domain.job.event.RawJobCollectedEvent;
 import com.careeros.domain.job.repository.RawJobRepository;
+import com.careeros.global.lock.LockManager;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -41,6 +43,7 @@ public class JobCollectionServiceImpl implements JobCollectionService {
     private final RawJobRepository rawJobRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final MeterRegistry meterRegistry;
+    private final LockManager lockManager;
 
     @Value("${app.collector.max-retries:3}")
     private int maxRetries;
@@ -64,6 +67,21 @@ public class JobCollectionServiceImpl implements JobCollectionService {
     }
 
     private CollectorDto.RunResponse runForConfig(JobSourceConfig config, boolean force) {
+        String lockKey = "lock:collector:" + config.getSource().name();
+        String lockValue = UUID.randomUUID().toString();
+        if (!lockManager.acquire(lockKey, lockValue, 3000L, 300000L)) {
+            log.warn("Collector already running for source={}, skipping", config.getSource());
+            return new CollectorDto.RunResponse(null, config.getSource(), null, 0, 0, 0,
+                    List.of("Skipped: already running"), null, null);
+        }
+        try {
+        return runForConfigLocked(config, force);
+        } finally {
+            lockManager.release(lockKey, lockValue);
+        }
+    }
+
+    private CollectorDto.RunResponse runForConfigLocked(JobSourceConfig config, boolean force) {
         CollectionRun run = collectionRunRepository.save(CollectionRun.start(config.getSource()));
         eventPublisher.publishEvent(new JobCollectionStartedEvent(run.runId(), config.getSource().name()));
         String source = config.getSource().name();
