@@ -7,10 +7,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class HarnessLogger {
+
+    private static final Set<String> AI_STEP_KEYWORDS =
+            Set.of("generate", "analyze", "extract", "narrative", "enrich", "score");
 
     private final AuditService auditService;
 
@@ -22,7 +27,10 @@ public class HarnessLogger {
 
     public void logStepSuccess(String runId, String stepName, long durationMs) {
         log.info("[harness] step={} completed durationMs={}", stepName, durationMs);
-        auditService.recordAiCall(AiCallHistory.success(stepName, "harness", 0, durationMs));
+        boolean isAiStep = AI_STEP_KEYWORDS.stream().anyMatch(stepName.toLowerCase()::contains);
+        if (isAiStep) {
+            auditService.recordAiCall(AiCallHistory.success(stepName, "harness", 0, durationMs));
+        }
         MDC.remove("step");
     }
 
