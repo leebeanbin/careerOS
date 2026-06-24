@@ -12,8 +12,7 @@ import org.springframework.stereotype.Component;
 public class AiProviderProperties {
 
     private String provider = "openai";
-    private String apiKey = "";
-    private String baseUrl = "https://api.openai.com/v1";
+    private String beanllmUrl = "http://localhost:8002";
     private int timeoutSeconds = 30;
     private int maxRetries = 2;
     private ModelConfig model = new ModelConfig();

@@ -40,13 +40,12 @@ app:
     refresh-token-expiry: 604800
   ai:
     provider: ${AI_PROVIDER:openai}
-    api-key: ${AI_API_KEY:}
-    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    beanllm-url: ${BEANLLM_URL:http://localhost:8002}
     model:
       extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}
       advisor: ${AI_MODEL_ADVISOR:gpt-4o}
       embedding: text-embedding-3-small
-    embedding-dimensions: 1536
+      vision: gpt-4o
     timeout-seconds: 30
     max-retries: 2
   queue:
