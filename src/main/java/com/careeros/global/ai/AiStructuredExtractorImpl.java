@@ -9,13 +9,13 @@ import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
-@ConditionalOnProperty(name = "app.ai.provider", havingValue = "openai")
+@ConditionalOnExpression("'${app.ai.provider:openai}' != 'mock'")
 @RequiredArgsConstructor
 @Slf4j
 public class AiStructuredExtractorImpl implements AiStructuredExtractor {
