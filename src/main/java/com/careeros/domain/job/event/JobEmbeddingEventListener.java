@@ -17,7 +17,7 @@ public class JobEmbeddingEventListener {
     private final JobEmbeddingService jobEmbeddingService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async
+    @Async("eventExecutor")
     public void onJobNormalized(JobNormalizedEvent event) {
         try {
             jobEmbeddingService.generateAndStore(event.jobId());
