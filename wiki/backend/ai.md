@@ -46,6 +46,7 @@ Strips markdown code fences (```json … ```) before parsing. Uses a permissive 
 - Job normalization.
 - Match explanation.
 - Advisor summary.
+- Digest narrative generation (per job card).
 
 ## Rules
 
@@ -64,6 +65,7 @@ Strips markdown code fences (```json … ```) before parsing. Uses a permissive 
 | Job normalization | small/medium | high volume, batch |
 | Match explanation | small/medium | deterministic template preferred |
 | Advisor summary | medium/large | context-rich, user-visible |
+| Digest narrative | small/medium | `app.harness.model-map.generate-narrative` — per job card, high volume |
 | Candidate embedding | text-embedding-3-small | 1536 dims |
 | Job embedding | text-embedding-3-small | 1536 dims, stored in Job.embedding |
 | Vision (README screenshots) | deferred Phase 2 | — |
@@ -150,6 +152,7 @@ After max retries exhausted: throw `AiCallException` → service catches → use
 | Job normalization | mark job `NEEDS_REVIEW` |
 | Match explanation | deterministic template |
 | Advisor report | rule-based summary (`RuleBasedAdvisorFallback`) |
+| Digest narrative | return original card with `narrative=null` (no exception propagation) |
 
 ## Prompt Style
 
@@ -159,6 +162,24 @@ All prompts must request JSON only and include:
 - Unknown/null rule.
 - Evidence requirement.
 - No unsupported assumptions rule.
+
+## GenerateNarrativeTool
+
+`global/ai/harness/tool/GenerateNarrativeTool.java` — digest 파이프라인의 `AiEnrichDigestStep`에서 사용.
+
+```text
+Input:  candidateSummary (role + top 10 skills), jobDescription (원문 전체)
+Output: 2-3 문장 plain text narrative (no markdown)
+Model:  harnessProperties.modelFor("generate-narrative")
+         → 설정 키: app.harness.model-map.generate-narrative
+
+실패 처리:
+  - AiCallException → FALLBACK = "This role matches your technical skills and experience profile." 반환
+  - GenerateNarrativeTool 자체가 AiCallException을 삼킴
+  - AiEnrichDigestStep.enrichCard()가 추가로 Exception을 catch → card 원본 반환 (narrative=null)
+```
+
+⚠️ **비용 주의**: 이 Tool은 digest 실행당 `후보자 수 × TOP_N` 회 호출된다. 1,000명 × 5 = 5,000 AI calls/일.
 
 ## Wiki Update Rule
 
