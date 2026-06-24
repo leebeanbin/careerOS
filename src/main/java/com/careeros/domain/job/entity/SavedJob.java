@@ -5,12 +5,16 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 
 @Document(collection = "saved_jobs")
-@CompoundIndex(name = "userId_jobId", def = "{'userId': 1, 'jobId': 1}", unique = true)
+@CompoundIndexes({
+    @CompoundIndex(name = "userId_jobId", def = "{'userId': 1, 'jobId': 1}", unique = true),
+    @CompoundIndex(name = "userId_savedAt", def = "{'userId': 1, 'savedAt': -1}")
+})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SavedJob {
