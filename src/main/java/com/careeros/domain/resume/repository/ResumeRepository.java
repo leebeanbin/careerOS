@@ -12,5 +12,6 @@ public interface ResumeRepository {
     List<Resume> findAllByUserId(Long userId);
     Optional<Resume> findActiveByUserId(Long userId);
     List<Resume> findAllActiveByUserIdExcept(Long userId, String excludeResumeId);
+    void deactivateAllByUserIdExcept(Long userId, String excludeResumeId);
     void delete(Resume resume);
 }

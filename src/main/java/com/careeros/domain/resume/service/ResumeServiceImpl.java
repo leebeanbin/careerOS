@@ -81,12 +81,7 @@ public class ResumeServiceImpl implements ResumeService {
         resume.assertOwnership(userId);
         resume.activate();
 
-        // deactivate all other resumes for this user
-        resumeRepository.findAllActiveByUserIdExcept(userId, resumeId)
-                .forEach(other -> {
-                    other.deactivate();
-                    resumeRepository.save(other);
-                });
+        resumeRepository.deactivateAllByUserIdExcept(userId, resumeId);
 
         Resume saved = resumeRepository.save(resume);
         eventPublisher.publishEvent(new ResumeActivatedEvent(userId, resumeId));

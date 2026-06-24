@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -52,6 +53,16 @@ public class MongoResumeRepository implements ResumeRepository {
                         .and("active").is(true)
                         .and("_id").ne(excludeResumeId));
         return mongoTemplate.find(q, Resume.class);
+    }
+
+    @Override
+    public void deactivateAllByUserIdExcept(Long userId, String excludeResumeId) {
+        mongoTemplate.updateMulti(
+                Query.query(Criteria.where("userId").is(userId)
+                        .and("active").is(true)
+                        .and("_id").ne(excludeResumeId)),
+                new Update().set("active", false),
+                Resume.class);
     }
 
     @Override
