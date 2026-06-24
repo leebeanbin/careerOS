@@ -43,7 +43,7 @@ class GithubControllerTest {
     @MockBean RedisTokenRepository redisTokenRepository;
 
     @Test
-    void connect_oauthMode_returns200() throws Exception {
+    void connect_oauthMode_returns201() throws Exception {
         when(githubService.connectByOAuth(eq(1L), eq("code-abc")))
                 .thenReturn(new GithubDto.ConnectResponse("profile-1", "testuser", true));
 
@@ -54,13 +54,13 @@ class GithubControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body)
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.username").value("testuser"))
                 .andExpect(jsonPath("$.data.connectedByOAuth").value(true));
     }
 
     @Test
-    void connect_publicMode_returns200() throws Exception {
+    void connect_publicMode_returns201() throws Exception {
         when(githubService.connectByUsername(eq(1L), eq("octocat")))
                 .thenReturn(new GithubDto.ConnectResponse("profile-2", "octocat", false));
 
@@ -71,7 +71,7 @@ class GithubControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body)
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.connectedByOAuth").value(false));
     }
 
@@ -88,10 +88,10 @@ class GithubControllerTest {
     }
 
     @Test
-    void disconnect_returns200() throws Exception {
+    void disconnect_returns204() throws Exception {
         mockMvc.perform(delete("/api/v1/github/connect")
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -106,13 +106,13 @@ class GithubControllerTest {
     }
 
     @Test
-    void startSync_returns200() throws Exception {
+    void startSync_returns202() throws Exception {
         when(githubService.startSync(eq(1L), anyBoolean()))
                 .thenReturn(new GithubDto.SyncResponse("sync-1", SyncStatus.QUEUED));
 
         mockMvc.perform(post("/api/v1/github/sync")
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isOk())
+                .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.data.syncId").value("sync-1"))
                 .andExpect(jsonPath("$.data.status").value("QUEUED"));
     }
