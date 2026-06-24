@@ -85,4 +85,6 @@ public class ResumeDto {
             boolean atsCompatible,
             String aiModel
     ) {}
+
+    public record DownloadData(String fileName, byte[] content) {}
 }

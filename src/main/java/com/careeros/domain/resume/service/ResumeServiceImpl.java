@@ -94,6 +94,15 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ResumeDto.DownloadData downloadResume(Long userId, String resumeId) {
+        Resume resume = resumeRepository.getByIdOrThrow(resumeId);
+        resume.assertOwnership(userId);
+        byte[] content = fileStorage.retrieve(resume.getStoragePath());
+        return new ResumeDto.DownloadData(resume.getFileName(), content);
+    }
+
+    @Override
     public void deleteResume(Long userId, String resumeId) {
         Resume resume = resumeRepository.getByIdOrThrow(resumeId);
         resume.assertOwnership(userId);

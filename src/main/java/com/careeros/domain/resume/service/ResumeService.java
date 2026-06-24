@@ -10,4 +10,5 @@ public interface ResumeService {
     ResumeDto.AnalysisResponse getAnalysis(Long userId, String resumeId);
     ResumeDto.SetActiveResponse setActive(Long userId, String resumeId);
     void deleteResume(Long userId, String resumeId);
+    ResumeDto.DownloadData downloadResume(Long userId, String resumeId);
 }

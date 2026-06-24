@@ -6,9 +6,14 @@ import com.careeros.domain.resume.service.ResumeService;
 import com.careeros.global.common.ApiResponse;
 import com.careeros.global.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/v1/resumes")
@@ -57,6 +62,19 @@ public class ResumeController {
             @PathVariable String resumeId) {
         resumeService.deleteResume(userId, resumeId);
         return ApiResponse.success(null, "이력서가 삭제되었습니다.");
+    }
+
+    @GetMapping("/{resumeId}/download")
+    public ResponseEntity<byte[]> download(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId) {
+        ResumeDto.DownloadData data = resumeService.downloadResume(userId, resumeId);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename(data.fileName(), StandardCharsets.UTF_8)
+                .build());
+        return ResponseEntity.ok().headers(headers).body(data.content());
     }
 
     @GetMapping("/{resumeId}/layout-review")
