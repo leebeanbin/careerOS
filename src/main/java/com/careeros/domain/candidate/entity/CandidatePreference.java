@@ -1,5 +1,7 @@
 package com.careeros.domain.candidate.entity;
 
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -36,6 +38,10 @@ public class CandidatePreference {
         p.roleCategories = List.of();
         p.updatedAt = LocalDateTime.now();
         return p;
+    }
+
+    public void assertOwnership(Long userId) {
+        if (!this.userId.equals(userId)) throw new DomainException(ErrorCode.FORBIDDEN);
     }
 
     public void update(List<String> countries, List<String> employmentTypes,

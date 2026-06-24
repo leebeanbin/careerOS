@@ -1,5 +1,7 @@
 package com.careeros.domain.github.entity;
 
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -39,6 +41,10 @@ public class GithubProfile {
         p.connectedByOAuth = false;
         p.connectedAt = LocalDateTime.now();
         return p;
+    }
+
+    public void assertOwnership(Long userId) {
+        if (!this.userId.equals(userId)) throw new DomainException(ErrorCode.FORBIDDEN);
     }
 
     public void reconnectOAuth(String username, String encryptedToken) {
