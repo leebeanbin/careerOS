@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "job_source_configs")
@@ -18,6 +19,7 @@ public class JobSourceConfig {
     private JobSource source;
     private String companyName;
     private String boardToken;
+    @Indexed
     private boolean enabled;
     private String countryHint;
 
