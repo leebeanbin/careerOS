@@ -2,6 +2,7 @@ package com.careeros.global.outbound.discord;
 
 import com.careeros.global.outbound.NotificationChannel;
 import com.careeros.global.outbound.dto.DinoJobDigestPayload;
+import com.careeros.global.outbound.dto.MatchAlertPayload;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -31,5 +32,16 @@ public class DiscordWebhookChannel implements NotificationChannel {
                 .retrieve()
                 .toBodilessEntity();
         log.info("[discord] digest sent for date={}", payload.digestDate());
+    }
+
+    @Override
+    public void sendMatchAlert(MatchAlertPayload payload) {
+        restClient.post()
+                .uri("/careeros/match-alert")
+                .header("X-Webhook-Secret", webhookSecret)
+                .body(payload)
+                .retrieve()
+                .toBodilessEntity();
+        log.info("[discord] match-alert sent for userId={} jobId={} score={}", payload.userId(), payload.jobId(), payload.score());
     }
 }
