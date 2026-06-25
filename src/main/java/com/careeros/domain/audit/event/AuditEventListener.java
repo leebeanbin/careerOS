@@ -1,6 +1,9 @@
 package com.careeros.domain.audit.event;
 
 import com.careeros.domain.audit.service.AuditService;
+import com.careeros.domain.github.event.GithubSyncedEvent;
+import com.careeros.domain.job.event.JobNormalizedEvent;
+import com.careeros.domain.match.event.MatchCalculatedEvent;
 import com.careeros.domain.resume.event.ResumeAnalysisFailedEvent;
 import com.careeros.domain.resume.event.ResumeAnalyzedEvent;
 import com.careeros.domain.resume.event.ResumeUploadedEvent;
@@ -33,5 +36,23 @@ public class AuditEventListener {
     @Async("eventExecutor")
     public void onResumeAnalysisFailed(ResumeAnalysisFailedEvent event) {
         auditService.recordActivity(event.userId(), "RESUME_ANALYSIS_FAILED", "RESUME", event.resumeId());
+    }
+
+    @EventListener
+    @Async("eventExecutor")
+    public void onGithubSynced(GithubSyncedEvent event) {
+        auditService.recordActivity(event.userId(), "GITHUB_SYNCED", "GITHUB_SYNC", event.syncId());
+    }
+
+    @EventListener
+    @Async("eventExecutor")
+    public void onJobNormalized(JobNormalizedEvent event) {
+        auditService.recordActivity(null, "JOB_NORMALIZED", "JOB", event.jobId());
+    }
+
+    @EventListener
+    @Async("eventExecutor")
+    public void onMatchCalculated(MatchCalculatedEvent event) {
+        auditService.recordActivity(event.userId(), "MATCH_CALCULATED", "MATCH", event.matchId());
     }
 }
