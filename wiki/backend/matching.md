@@ -150,7 +150,6 @@ TTL:   30분
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
 | MatchRecalculationWorker (nack, jobId=null) | 중 |
-| MatchEventListener (stale 마킹 + 큐잉) | 중 |
 | MatchCleanupScheduler | 낮음 |
 | Redis 캐시 히트/미스 통합 테스트 | 중 |
 
