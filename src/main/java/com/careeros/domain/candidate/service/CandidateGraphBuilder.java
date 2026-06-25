@@ -10,6 +10,7 @@ import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.domain.taxonomy.repository.SkillTaxonomyRepository;
 import com.careeros.global.ai.EmbeddingClient;
+import com.careeros.global.lock.DistributedLock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -37,6 +38,7 @@ public class CandidateGraphBuilder {
     private final ApplicationEventPublisher eventPublisher;
     private final EmbeddingClient embeddingClient;
 
+    @DistributedLock(key = "'lock:rebuild:' + #userId", leaseTime = 60000)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void rebuild(Long userId, String resumeId) {
         ResumeAnalysisResult analysisResult = null;
