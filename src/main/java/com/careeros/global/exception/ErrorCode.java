@@ -24,6 +24,7 @@ public enum ErrorCode {
     GITHUB_NOT_CONNECTED("G001", "GitHub 연결이 되어 있지 않습니다.", HttpStatus.NOT_FOUND),
     GITHUB_SYNC_NOT_FOUND("G002", "GitHub 동기화 정보를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     GITHUB_SYNC_FAILED("G003", "GitHub 동기화에 실패했습니다.", HttpStatus.UNPROCESSABLE_ENTITY),
+    GITHUB_SYNC_ALREADY_RUNNING("G004", "이미 진행 중인 GitHub 동기화가 있습니다.", HttpStatus.CONFLICT),
     // Job
     JOB_NOT_FOUND("J001", "공고를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     JOB_SOURCE_NOT_SUPPORTED("J002", "지원하지 않는 공고 소스입니다.", HttpStatus.BAD_REQUEST),
@@ -36,6 +37,7 @@ public enum ErrorCode {
     // Advisor
     ADVISOR_REPORT_NOT_FOUND("A001", "어드바이저 리포트를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     ADVISOR_REPORT_GENERATION_FAILED("A002", "어드바이저 리포트 생성에 실패했습니다.", HttpStatus.UNPROCESSABLE_ENTITY),
+    ADVISOR_REPORT_ALREADY_GENERATING("A003", "이미 리포트 생성이 진행 중입니다.", HttpStatus.CONFLICT),
     // Notification
     NOTIFICATION_NOT_FOUND("N001", "알림을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     // SavedJob

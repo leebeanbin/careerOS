@@ -9,6 +9,7 @@ import java.util.Optional;
 public interface GithubSyncStatusRepository {
     GithubSyncStatus save(GithubSyncStatus status);
     Optional<GithubSyncStatus> findById(String syncId);
+    boolean existsActiveByUserId(Long userId);
 
     default GithubSyncStatus getByIdOrThrow(String syncId) {
         return findById(syncId).orElseThrow(

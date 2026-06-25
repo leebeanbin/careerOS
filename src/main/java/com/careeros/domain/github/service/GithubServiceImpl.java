@@ -100,6 +100,10 @@ public class GithubServiceImpl implements GithubService {
     public GithubDto.SyncResponse startSync(Long userId, boolean force) {
         profileRepository.getByUserIdOrThrow(userId); // validate connected
 
+        if (!force && syncStatusRepository.existsActiveByUserId(userId)) {
+            throw new DomainException(ErrorCode.GITHUB_SYNC_ALREADY_RUNNING);
+        }
+
         GithubSyncStatus syncStatus = GithubSyncStatus.queued(userId);
         GithubSyncStatus saved = syncStatusRepository.save(syncStatus);
 
