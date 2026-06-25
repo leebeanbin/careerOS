@@ -265,8 +265,6 @@ Stale reports are not deleted — they remain visible until the new report is ge
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| AdvisorReportWorker (nack, 파싱 실패) | 중 |
-| RuleBasedAdvisorFallback 단위 테스트 | 중 |
 | WeeklyReportScheduler 대규모 사용자 배치 처리 | 낮음 |
 | AdvisorRepository 통합 테스트 | 낮음 |
 
