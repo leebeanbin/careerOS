@@ -201,7 +201,13 @@ HarnessEngine.execute(intent, userId)
 | `DiscordNotifyStepTest` | Unit | 강매칭 알림, 임계값 미달 스킵, 빈 목록 스킵, 그래프 없음, 내러티브 포함 |
 | `AiEnrichDigestStepTest` | Unit | narrative 생성, AI 실패 폴백, 그래프 없음, 빈 payload |
 | `DeduplicateDigestStepTest` | Unit | 중복 제거, 전부 중복 시 사용자 제외 |
+| `ScoreJobsForAllUsersStepTest` | Unit | 공고 없음 빈 맵 반환, 사용자 없음 빈 맵 반환, TOP_N 제한(5개), 점수 내림차순 정렬 |
+| `FormatDigestStepTest` | Unit | 빈 dedupedScores 빈 payload 반환, 그래프 없음 전체 스킬 missingSkills, 그래프 있음 matchedSkills/missingSkills 분류 |
+| `PostToWebhookStepTest` | Unit | 빈 payload skip, null payload skip, 성공 시 웹훅 전송+record 저장, 웹훅 실패 시 record 미저장 |
 | `ProcessResumeUploadStepTest` | Unit | 이력서 업로드 처리 |
+| `ValidateCareerGoalStepTest` | Unit | 유효 목표 context 저장, null 목표 DomainException, 공백 목표 DomainException |
+| `BuildInitialGraphStepTest` | Unit | resumeId 있음 rebuild 트리거, resumeId 없음 rebuild 스킵 |
+| `DailyDigestSchedulerTest` | Unit | runDailyDigest agent 위임, agent 예외 시 전파 안 함 |
 
 ### 커버리지 갭
 

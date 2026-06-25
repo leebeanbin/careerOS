@@ -260,6 +260,8 @@ Stale reports are not deleted — they remain visible until the new report is ge
 | `AdvisorServiceTest` | Unit | triggerReport 큐잉, getDashboard 캐시 히트/미스, generateReport AI 성공, generateReport AI 실패→폴백, generateReport 그래프 없음 |
 | `SkillGapAnalyzerTest` | Unit | 우선순위 계산, 스킬 갭 정렬 |
 | `WeeklyReportSchedulerTest` | Unit | 스케줄 실행 → triggerReport 호출 검증 |
+| `RuleBasedAdvisorFallbackTest` | Unit | 매칭 없음 시 빈 추천, primaryRole 헤드라인 반영, 스킬 갭 → NextAction 생성 |
+| `AdvisorReportWorkerTest` | Unit | null 메시지 skip, 유효 메시지 생성+ack, 잘못된 JSON nack, 서비스 예외 nack |
 
 ### 커버리지 갭
 

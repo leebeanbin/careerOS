@@ -137,6 +137,7 @@ DELETE /{resumeId}
 | `ResumeLayoutReviewServiceTest` | Unit | review 성공, review 소유권 실패 |
 | `OcrTextExtractorTest` | Unit | extract 정상, extract 빈결과 |
 | `PdfTextExtractorTest` | Unit | extract 정상, extract 빈결과 |
+| `ResumeEventListenerTest` | Unit | onResumeUploaded Redis 큐잉 성공, onResumeUploaded 직렬화 실패 시 예외 미전파 |
 
 ### 커버리지 갭
 

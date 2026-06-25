@@ -149,13 +149,13 @@ DELETE /connect
 | `HeuristicRepoStrategyTest` | Unit | 최근 커밋 필터, stargazer 가중치 |
 | `HybridRepoSelectionStrategyTest` | Unit | pinned + heuristic 혼합 |
 | `PinnedRepoStrategyTest` | Unit | pinned repo 우선 선택 |
+| `GithubSyncWorkerTest` | Unit | null 메시지 skip, 유효 메시지 실행+ack, 잘못된 JSON nack, 서비스 예외 nack |
 
 ### 커버리지 갭
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
 | connectByOAuth 통합 (외부 API mock) | 중 |
-| getSyncStatus 타 사용자 syncId 접근 (소유권 없음) | ✅ 수정 완료 |
 | GithubProfile Repository 단위 테스트 | 낮음 |
 
 ---

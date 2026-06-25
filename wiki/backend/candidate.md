@@ -146,6 +146,8 @@ PATCH /preferences
 | `CandidateGraphTest` | Unit | empty 생성, applyAnalysis version++, updateEmbedding, hasEmbedding |
 | `CandidateGraphBuilderTest` | Unit | rebuild 이력서 스킬, rebuild GitHub 스킬, 병합 우선순위, 임베딩 실패 폴백 |
 | `SkillProfileBuilderTest` | Unit | extractedSkills → CandidateSkill 변환, 신뢰도 계산 |
+| `CandidateServiceTest` | Unit | getGraph 조회, getGraph 없음 시 empty 반환, getPreferences 조회, getPreferences 없음 시 기본값, updatePreferences 기존 업데이트, updatePreferences 신규 생성 |
+| `CandidateEventListenerTest` | Unit | onResumeAnalyzed rebuild 트리거, onResumeActivated rebuild 트리거, onGithubSynced resumeId=null rebuild 트리거 |
 
 ### 커버리지 갭
 

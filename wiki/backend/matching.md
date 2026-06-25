@@ -144,14 +144,16 @@ TTL:   30분
 |--------------|------|--------------|
 | `MatchControllerTest` | WebMvcTest | listMatches 200, listMatches 빈결과, getMatch 200, getMatch 없음 404, hideMatch 204, hideMatch 타인 403 |
 | `MatchCalculatorTest` | Unit | 스킬 매칭 점수, 증거 보너스, 역할 적합, 선호도 미스매치 패널티, 신선도 감소 |
+| `MatchServiceTest` | Unit | calculateMatch 그래프 없음 skip, job 없음 skip, job 만료 skip, 성공+이벤트 발행, strongMatch 이벤트, 계산 실패 마킹, listMatches 캐시 히트/미스 |
+| `MatchEventListenerTest` | Unit | onCandidateGraphUpdated stale 마킹+캐시 무효화+큐잉, onJobNormalized stale 마킹, onMatchCalculated 캐시 무효화 |
+| `MatchCleanupSchedulerTest` | Unit | 만료 공고 match 삭제, 부분 실패 継続, 만료 공고 없음 skip |
+| `MatchRecalculationWorkerTest` | Unit | null 메시지 skip, 유효 메시지 계산+ack, jobId=null ack without 계산, 잘못된 JSON nack, 서비스 예외 nack |
 
 ### 커버리지 갭
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| MatchRecalculationWorker (nack, jobId=null) | 중 |
-| MatchCleanupScheduler | 낮음 |
-| Redis 캐시 히트/미스 통합 테스트 | 중 |
+| Redis 캐시 히트/미스 통합 테스트 (Testcontainers) | 중 |
 
 ---
 

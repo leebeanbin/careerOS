@@ -130,8 +130,12 @@ AiEnrichDigestStep.enrichCard(card, scoredJob, candidateSummary):
 
 | 테스트 클래스 | 유형 | 커버 시나리오 |
 |--------------|------|--------------|
+| `DailyDigestSchedulerTest` | Unit | runDailyDigest agent 위임, agent 예외 미전파 |
+| `ScoreJobsForAllUsersStepTest` | Unit | 공고 없음 빈 맵, 사용자 없음 빈 맵, TOP_N 5개 제한, 점수 내림차순 정렬 |
 | `DeduplicateDigestStepTest` | Unit | 이미 발송된 공고 필터링, 전부 중복 시 사용자 제외 |
+| `FormatDigestStepTest` | Unit | 빈 dedupedScores 빈 payload, 그래프 없음 전체 missingSkills, 그래프 있음 matched/missing 분류 |
 | `AiEnrichDigestStepTest` | Unit | 정상 enrichment, narrative 생성 실패 폴백, 그래프 없음 fallback summary, 빈 payload, null payload |
+| `PostToWebhookStepTest` | Unit | 빈/null payload skip, 성공 시 record 저장, 웹훅 실패 시 record 미저장 |
 | `DailyDigestWebhookIntegrationTest` | Integration (WireMock) | NotificationChannelRouter → dinobot 웹훅 전송, 빈 payload도 POST |
 
 ### 커버리지 갭

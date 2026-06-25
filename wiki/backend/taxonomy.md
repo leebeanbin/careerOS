@@ -91,15 +91,10 @@ TaxonomyService.findSkillByAlias(rawName)
 
 ### C. 캐시 전략
 
-현재 캐시 없음. 택소노미는 정적 데이터이므로 `@Cacheable` 적용 적합:
+`@Cacheable` 적용 완료 ✅ — `listSkills()` → `"taxonomy:skills"`, `listRoles()` → `"taxonomy:roles"`.
 
-```java
-@Cacheable("taxonomy:skills")
-public List<TaxonomyDto.SkillItem> listSkills() { ... }
-```
-
-- 택소노미 변경 시 캐시 evict 필요 (`@CacheEvict`)
-- 현재 규모에서는 캐시 없어도 수십ms 이내 응답 — 확장 후 적용 고려
+- 택소노미 변경 시 `@CacheEvict` 필요 (현재 DataInitializer 기반 시드 데이터 → 운영 중 변경 빈도 낮음)
+- 현재 규모(32+10)에서 캐시 없이도 빠르나, 모든 rebuild 경로에서 참조하므로 캐시 유지 권장
 
 ### D. 외부 의존성 장애 격리
 
@@ -133,7 +128,7 @@ public List<TaxonomyDto.SkillItem> listSkills() { ... }
 |--------------|---------|
 | `findByAliasIgnoreCase` 케이스 무관 매칭 (Spring Boot vs springboot) | 중 |
 | `findAllByAliasIn` 배치 조회 (N+1 해결 후) | 중 |
-| 택소노미 캐시 히트/미스 (캐시 추가 시) | 낮음 |
+| 택소노미 캐시 히트/미스 (`@Cacheable("taxonomy:skills/roles")` 적용됨 — 단위 테스트 부재) | 낮음 |
 
 ---
 
