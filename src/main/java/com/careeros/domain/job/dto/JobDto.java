@@ -1,5 +1,8 @@
 package com.careeros.domain.job.dto;
 
+import com.careeros.domain.job.entity.JobStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -52,7 +55,7 @@ public class JobDto {
     ) {}
 
     public record UpdateJobStatusRequest(
-            @jakarta.validation.constraints.NotBlank String status
+            @NotNull JobStatus status
     ) {}
 
     public record CreateJobRequest(

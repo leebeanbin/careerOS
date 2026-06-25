@@ -1,11 +1,12 @@
 package com.careeros.domain.job.service;
 
+import com.careeros.domain.job.dto.JobAdminSearchQuery;
 import com.careeros.domain.job.dto.JobDto;
 import com.careeros.domain.job.dto.JobSearchQuery;
-import com.careeros.domain.job.entity.ApplyClick;
-import com.careeros.domain.job.entity.Job;
-import com.careeros.domain.job.entity.SavedJob;
+import com.careeros.domain.job.entity.*;
 import com.careeros.domain.job.event.ApplyClickedEvent;
+import com.careeros.domain.job.event.JobExpiredEvent;
+import com.careeros.domain.job.event.JobNormalizedEvent;
 import com.careeros.domain.job.repository.ApplyClickRepository;
 import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.job.repository.SavedJobRepository;
@@ -13,6 +14,7 @@ import com.careeros.domain.match.entity.Match;
 import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.global.ai.EmbeddingClient;
 import com.careeros.global.common.CursorEncoder;
+import com.careeros.global.common.CursorRequest;
 import com.careeros.global.common.CursorResponse;
 import com.careeros.global.common.EnumUtils;
 import com.careeros.global.exception.DomainException;
@@ -21,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -192,8 +195,9 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    public CursorResponse<JobDto.AdminJobItem> searchJobsForAdmin(com.careeros.domain.job.dto.JobAdminSearchQuery query) {
-        com.careeros.global.common.CursorRequest cursorRequest = query.cursorRequest();
+    @Transactional
+    public CursorResponse<JobDto.AdminJobItem> searchJobsForAdmin(JobAdminSearchQuery query) {
+        CursorRequest cursorRequest = query.cursorRequest();
         String lastId = CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
         List<Job> jobs = jobRepository.searchJobsForAdmin(query, lastId, cursorRequest.size() + 1);
         return CursorResponse.paginate(jobs, cursorRequest.size(),
@@ -206,17 +210,17 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    @org.springframework.transaction.annotation.Transactional
-    public JobDto.AdminJobItem updateJobStatus(String jobId, com.careeros.domain.job.entity.JobStatus status) {
+    @Transactional
+    public JobDto.AdminJobItem updateJobStatus(String jobId, JobStatus status) {
         Job job = jobRepository.getByIdOrThrow(jobId);
-        com.careeros.domain.job.entity.JobStatus oldStatus = job.getStatus();
+        JobStatus oldStatus = job.getStatus();
         job.changeStatus(status);
         Job saved = jobRepository.save(job);
 
-        if (status == com.careeros.domain.job.entity.JobStatus.EXPIRED && oldStatus != com.careeros.domain.job.entity.JobStatus.EXPIRED) {
-            eventPublisher.publishEvent(new com.careeros.domain.job.event.JobExpiredEvent(saved.getId(), saved.getSource() != null ? saved.getSource().name() : null));
-        } else if (status == com.careeros.domain.job.entity.JobStatus.ACTIVE && oldStatus != com.careeros.domain.job.entity.JobStatus.ACTIVE) {
-            eventPublisher.publishEvent(new com.careeros.domain.job.event.JobNormalizedEvent(saved.getId(), saved.getRawJobId(), saved.getSource() != null ? saved.getSource().name() : null));
+        if (status == JobStatus.EXPIRED && oldStatus != JobStatus.EXPIRED) {
+            eventPublisher.publishEvent(new JobExpiredEvent(saved.getId(), saved.getSource() != null ? saved.getSource().name() : null));
+        } else if (status == JobStatus.ACTIVE && oldStatus != JobStatus.ACTIVE) {
+            eventPublisher.publishEvent(new JobNormalizedEvent(saved.getId(), saved.getRawJobId(), saved.getSource() != null ? saved.getSource().name() : null));
         }
 
         return new JobDto.AdminJobItem(
@@ -228,33 +232,23 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    @org.springframework.transaction.annotation.Transactional
+    @Transactional
     public JobDto.AdminJobItem createJob(JobDto.CreateJobRequest req) {
-        com.careeros.domain.job.entity.RoleCategory roleCategory = EnumUtils.parse(
-                com.careeros.domain.job.entity.RoleCategory.class, req.roleCategory(),
-                com.careeros.domain.job.entity.RoleCategory.UNKNOWN);
-        com.careeros.domain.job.entity.RemoteType remoteType = EnumUtils.parse(
-                com.careeros.domain.job.entity.RemoteType.class, req.remoteType(),
-                com.careeros.domain.job.entity.RemoteType.UNKNOWN);
-        com.careeros.domain.job.entity.EmploymentType employmentType = EnumUtils.parse(
-                com.careeros.domain.job.entity.EmploymentType.class, req.employmentType(),
-                com.careeros.domain.job.entity.EmploymentType.UNKNOWN);
-        com.careeros.domain.job.entity.ExperienceLevel experienceLevel = EnumUtils.parse(
-                com.careeros.domain.job.entity.ExperienceLevel.class, req.experienceLevel(),
-                com.careeros.domain.job.entity.ExperienceLevel.UNKNOWN);
+        RoleCategory roleCategory = EnumUtils.parse(RoleCategory.class, req.roleCategory(), RoleCategory.UNKNOWN);
+        RemoteType remoteType = EnumUtils.parse(RemoteType.class, req.remoteType(), RemoteType.UNKNOWN);
+        EmploymentType employmentType = EnumUtils.parse(EmploymentType.class, req.employmentType(), EmploymentType.UNKNOWN);
+        ExperienceLevel experienceLevel = EnumUtils.parse(ExperienceLevel.class, req.experienceLevel(), ExperienceLevel.UNKNOWN);
 
         Job job = Job.createManual(req.title(), req.companyName(), req.description(),
                 req.applyUrl(), roleCategory, req.country(),
                 remoteType, employmentType, experienceLevel,
                 List.of(), List.of());
         Job saved = jobRepository.save(job);
-        eventPublisher.publishEvent(new com.careeros.domain.job.event.JobNormalizedEvent(
-                saved.getId(), null, com.careeros.domain.job.entity.JobSource.MANUAL.name()));
+        eventPublisher.publishEvent(new JobNormalizedEvent(saved.getId(), null, JobSource.MANUAL.name()));
         return new JobDto.AdminJobItem(
                 saved.getId(), saved.getTitle(), saved.getCompanyName(), saved.getCountry(),
-                com.careeros.domain.job.entity.JobSource.MANUAL.name(),
+                JobSource.MANUAL.name(),
                 saved.getStatus().name(), null, saved.getCreatedAt()
         );
     }
-
 }

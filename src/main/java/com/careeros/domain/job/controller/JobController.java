@@ -6,6 +6,7 @@ import com.careeros.domain.job.dto.JobAdminSearchQuery;
 import com.careeros.domain.job.entity.EmploymentType;
 import com.careeros.domain.job.entity.ExperienceLevel;
 import com.careeros.domain.job.entity.RemoteType;
+import com.careeros.domain.job.entity.JobStatus;
 import com.careeros.domain.job.entity.RoleCategory;
 import com.careeros.domain.job.service.JobService;
 import com.careeros.global.common.ApiResponse;
@@ -15,7 +16,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/jobs")
@@ -73,7 +77,7 @@ public class JobController {
     }
 
     @GetMapping("/saved")
-    public ApiResponse<com.careeros.global.common.CursorResponse<JobDto.SearchItem>> getSavedJobs(
+    public ApiResponse<CursorResponse<JobDto.SearchItem>> getSavedJobs(
             @CurrentUser Long userId,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size) {
@@ -81,7 +85,7 @@ public class JobController {
     }
 
     @GetMapping("/{jobId}/similar")
-    public ApiResponse<java.util.List<JobDto.SearchItem>> findSimilarJobs(
+    public ApiResponse<List<JobDto.SearchItem>> findSimilarJobs(
             @CurrentUser Long userId,
             @PathVariable String jobId,
             @RequestParam(defaultValue = "10") int size) {
@@ -89,16 +93,16 @@ public class JobController {
     }
 
     @PostMapping
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<JobDto.AdminJobItem>> createJob(
             @Valid @RequestBody JobDto.CreateJobRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(jobService.createJob(request), "공고가 등록되었습니다."));
     }
 
     @GetMapping("/admin")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<CursorResponse<JobDto.AdminJobItem>> getJobsForAdmin(
-            @RequestParam(required = false) com.careeros.domain.job.entity.JobStatus status,
+            @RequestParam(required = false) JobStatus status,
             @RequestParam(required = false) String source,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size) {
@@ -107,11 +111,10 @@ public class JobController {
     }
 
     @PatchMapping("/{jobId}/status")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<JobDto.AdminJobItem> updateJobStatus(
             @PathVariable String jobId,
             @Valid @RequestBody JobDto.UpdateJobStatusRequest request) {
-        com.careeros.domain.job.entity.JobStatus status = com.careeros.domain.job.entity.JobStatus.valueOf(request.status());
-        return ApiResponse.success(jobService.updateJobStatus(jobId, status), "공고 상태가 변경되었습니다.");
+        return ApiResponse.success(jobService.updateJobStatus(jobId, request.status()), "공고 상태가 변경되었습니다.");
     }
 }
