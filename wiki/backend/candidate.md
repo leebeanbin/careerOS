@@ -151,8 +151,6 @@ PATCH /preferences
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| CandidateService 단위 테스트 (getGraph, updatePreferences) | 중 |
-| CandidateEventListener (ResumeAnalyzedEvent, GithubSyncedEvent → rebuild) | 중 |
 | SkillTaxonomy N+1 배치 조회 검증 | 중 |
 | EmbeddingClient 호출 실패 시 그래프 저장 검증 | 중 |
 | MongoDB Repository 통합 테스트 | 낮음 |
