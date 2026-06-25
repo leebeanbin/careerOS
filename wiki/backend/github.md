@@ -154,7 +154,6 @@ DELETE /connect
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| GithubSyncWorker (nack, 파싱 실패) | 중 |
 | connectByOAuth 통합 (외부 API mock) | 중 |
 | getSyncStatus 타 사용자 syncId 접근 (소유권 없음) | ✅ 수정 완료 |
 | GithubProfile Repository 단위 테스트 | 낮음 |
