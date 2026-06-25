@@ -89,7 +89,7 @@ GET /api/v1/admin/ai-calls/stats
 | 쿼리 | 인덱스 | 비고 |
 |------|--------|------|
 | `findWithFilters(useCase, success, lastId)` | `{useCase, success}` compound ✅ | 커서 기반 (lastId → `_id < lastId`) |
-| `getStats()` | 전체 컬렉션 집계 ⚠️ | `@Cacheable("aiCallStats")` — TTL/evict 미설정 시 stale 위험 |
+| `getStats()` | 전체 컬렉션 집계 — `@Cacheable("aiCallStats")` ✅ + `@CacheEvict` on recordAiCall | 통계 항상 최신 유지 |
 | `findByUserId` (ActivityLog) | `userId @Indexed` ✅ | 현재 쿼리 미존재; 향후 사용자별 조회 시 사용 |
 
 **고볼륨 쓰기**: AI 호출마다 + 사용자 활동마다 MongoDB 개별 삽입 → 트래픽 증가 시 쓰기 병목.
@@ -99,12 +99,11 @@ GET /api/v1/admin/ai-calls/stats
 
 ```
 캐시 키:   aiCallStats (파라미터 없음 → 단일 엔트리)
-TTL:       설정 없음 ⚠️ — 기본 Spring Cache = TTL 미설정 (Caffeine 등 설정에 따라 다름)
-무효화:    없음 ⚠️ — AI 호출 증가해도 캐시 갱신 안 됨
+TTL:       Redis CacheManager 기본 TTL (설정 값에 따름)
+무효화:    @CacheEvict(cacheNames="aiCallStats", allEntries=true) on recordAiCall ✅
 ```
 
-- Redis / Caffeine 설정이 없으면 애플리케이션 재시작 전까지 stale 통계 반환 가능
-- 대응: TTL 설정 (e.g., 5분) 또는 recordAiCall 후 `@CacheEvict("aiCallStats")`
+- AI 호출 발생 시마다 캐시 즉시 무효화 → 통계 항상 최신 유지
 
 ### D. 외부 의존성 장애 격리
 
@@ -118,7 +117,7 @@ TTL:       설정 없음 ⚠️ — 기본 Spring Cache = TTL 미설정 (Caffein
 ### E. 메모리 / 스레드
 
 - `getStats()` 집계 쿼리: 전체 `ai_call_history` 컬렉션 집계 → 레코드 수 증가 시 느려짐. `@Cacheable` 필수.
-- `ActivityLog` 보존 정책 없음 — 로그 누적 시 컬렉션 무한 증가. TTL index 고려.
+- `ActivityLog.createdAt`: `@Indexed(expireAfterSeconds=7776000)` (90일 TTL) ✅ — 자동 만료.
 
 ### F. 보안 / 데이터 무결성
 
@@ -153,7 +152,4 @@ TTL:       설정 없음 ⚠️ — 기본 Spring Cache = TTL 미설정 (Caffein
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | `aiCallStats` 캐시 TTL/evict 없음 | 통계 stale | `CacheConfig`에 TTL 5분 설정 또는 `@CacheEvict` on recordAiCall |
-| 2 | 고볼륨 AI 호출 시 MongoDB 개별 삽입 | 쓰기 병목 | 배치 삽입 또는 비동기 버퍼링 |
-| 3 | ActivityLog TTL 정책 없음 | 로그 무한 누적 | MongoDB TTL index (`createdAt`, expireAfterSeconds) |
-| 4 | AuditEventListener resume 도메인만 수신 | GitHub/Job 이벤트 감사 누락 | 감사 대상 도메인 확장 (GithubSyncedEvent 등) |
+| 1 | 고볼륨 AI 호출 시 MongoDB 개별 삽입 | 쓰기 병목 | 배치 삽입 또는 비동기 버퍼링 |

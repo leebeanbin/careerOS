@@ -95,15 +95,15 @@ DELETE /connect
 | 시나리오 | 위험도 | 현황 | 대응 |
 |----------|--------|------|------|
 | 동시 connect 요청 | 낮음 | upsert 패턴 (findByUserId + save) — MongoDB atomic upsert 아님 | 중복 프로필 생성 가능성 낮음 (userId 기준), unique index 권장 |
-| 동시 sync 시작 | 중간 | 동시에 두 sync 메시지 큐잉 가능 → 두 syncStatus 문서 생성 후 병렬 실행 | 진행중 sync 존재 시 새 sync 거부 로직 없음 — `QUEUED/IN_PROGRESS` sync 존재 확인 필요 |
+| 동시 sync 시작 | 낮음 | `existsActiveByUserId(QUEUED/IN_PROGRESS)` 체크 후 거부 ✅ | |
 | 병렬 레포 분석 (CompletableFuture commonPool) | 중간 | commonPool 스레드 경합 — GitHub API rate limit 충돌 위험 | bounded executor 또는 레포당 delay 고려; public 모드 60req/hr 제한 주의 |
 
 ### B. DB / 쿼리 성능
 
 | 쿼리 | 인덱스 | 비고 |
 |------|--------|------|
-| `findByUserId` (GithubProfile) | MongoDB 기본 `_id` — userId 별도 index 없음 ⚠️ | `{userId: 1}` unique index 추가 권장 |
-| `findAllByUserId` (GithubRepositoryAnalysis) | userId @Indexed 여부 확인 필요 | 레포 수 증가 시 슬로우 쿼리 가능 |
+| `findByUserId` (GithubProfile) | `userId @Indexed(unique=true)` ✅ | 빠름 |
+| `findAllByUserId` (GithubRepositoryAnalysis) | `userId @Indexed` ✅ | 빠름 |
 | bulk load (existingByRepoId) | 단건 N+1 → Map 선로드로 해결 ✅ | 레포 수 > 100개 시 메모리 고려 |
 
 ### C. 외부 의존성 장애 격리
@@ -132,7 +132,7 @@ DELETE /connect
 |------|------|
 | OAuth 토큰 암호화 | AES-256-GCM (AesTokenEncryptor). `encryptedToken` 필드 — 로그 노출 없음 ✅ |
 | Public 모드 rate limit | 미인증 GitHub API 60req/hr. 레포 수 > 60이면 sync 실패 가능 ⚠️ |
-| syncId 소유권 검증 | `getSyncStatus` — syncStatusRepository만 조회, userId 소유권 미검증 ⚠️ |
+| syncId 소유권 검증 | `syncStatus.assertOwnership(userId)` 호출 ✅ |
 | 레포지토리 파일 접근 | 비공개 레포 = OAuth 토큰 필요. 토큰 없으면 fetchRepositoryFiles 실패 |
 
 ---
@@ -156,7 +156,7 @@ DELETE /connect
 |--------------|---------|
 | GithubSyncWorker (nack, 파싱 실패) | 중 |
 | connectByOAuth 통합 (외부 API mock) | 중 |
-| getSyncStatus 타 사용자 syncId 접근 (소유권 없음) | 높음 ⚠️ |
+| getSyncStatus 타 사용자 syncId 접근 (소유권 없음) | ✅ 수정 완료 |
 | GithubProfile Repository 단위 테스트 | 낮음 |
 
 ---
@@ -166,9 +166,6 @@ DELETE /connect
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
 | 1 | Public 모드 미인증 API 60req/hr | 레포 수 > 60 → sync rate limit 실패 | GithubRestClient에 rate limit 감지 + 지연 처리 |
-| 2 | 동시 sync 진행 중 새 sync 허용 | 중복 작업, API 과부하 | startSync 시 `QUEUED/IN_PROGRESS` sync 존재 확인 → 거부 |
-| 3 | getSyncStatus 소유권 미검증 | 타 사용자 syncId로 상태 조회 가능 | `syncStatus.assertOwnership(userId)` 추가 |
-| 4 | GitHub API 타임아웃/Circuit Breaker 없음 | 느린 GitHub API → 동기화 스레드 블록 | RestClient timeout + Resilience4j Circuit Breaker |
-| 5 | GithubProfile userId 인덱스 없음 | findByUserId 컬렉션 스캔 | `@Indexed` on userId 또는 unique compound index |
-| 6 | nack 무한 재시도 | 영구 실패 메시지 큐 누적 | 재시도 카운터 헤더 + DLQ |
-| 7 | disconnect 후 CandidateGraph 미갱신 | 탈퇴한 GitHub 스킬이 매칭에 계속 영향 | GithubDisconnectedEvent → CandidateGraph 재계산 고려 |
+| 2 | GitHub API 타임아웃/Circuit Breaker 없음 | 느린 GitHub API → 동기화 스레드 블록 | RestClient timeout + Resilience4j Circuit Breaker |
+| 3 | nack 무한 재시도 | 영구 실패 메시지 큐 누적 | 재시도 카운터 헤더 + DLQ |
+| 4 | disconnect 후 CandidateGraph 미갱신 | 탈퇴한 GitHub 스킬이 매칭에 계속 영향 | GithubDisconnectedEvent → CandidateGraph 재계산 고려 |

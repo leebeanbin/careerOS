@@ -95,7 +95,7 @@ TTL:   30분
 
 | 시나리오 | 위험도 | 현황 | 대응 |
 |----------|--------|------|------|
-| 동일 (userId, jobId) 동시 재계산 | 중간 | 분산 락 없음. 두 워커가 동시에 calculateMatch 실행 가능 | `@DistributedLock(key='match:{userId}:{jobId}')` 추가 권장 |
+| 동일 (userId, jobId) 동시 재계산 | 낮음 | `@DistributedLock(key='lock:match:{userId}:{jobId}', leaseTime=10s)` ✅ 적용 완료 | |
 | CandidateGraph 업데이트 → 활성 Job 수십개 동시 큐잉 | 중간 | 대규모 공고 풀이면 큐 폭증 | 배치 단위 큐잉 또는 rate-limited enqueue |
 | 캐시 Stampede | 낮음 | 캐시 만료 시 동시 listMatches → DB 중복 조회 | 짧은 TTL + `@DistributedLock` 또는 캐시 warm-up |
 
@@ -161,8 +161,7 @@ TTL:   30분
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | 동시 재계산 분산 락 없음 | 중복 계산, 스코어 덮어쓰기 경쟁 | `@DistributedLock(key='match:{userId}:{jobId}')` |
-| 2 | `{userId, jobId}` 복합 인덱스 없음 | 재계산마다 전체 스캔 | MongoDB index: `{userId:1, jobId:1}` unique |
-| 3 | MatchCleanupScheduler EXPIRED Job 전체 로드 | Job 수 증가 시 OOM | 커서 기반 배치 처리 |
-| 4 | DLQ 없음 | 영구 실패 재계산 메시지 큐 누적 | 재시도 카운터 + DLQ |
-| 5 | 캐시 Stampede 방어 없음 | TTL 만료 동시 요청 → DB 과부하 | 분산 락 또는 SWR(Stale-While-Revalidate) 패턴 |
+| 1 | `{userId, jobId}` 복합 인덱스 없음 | 재계산마다 전체 스캔 | MongoDB index: `{userId:1, jobId:1}` unique |
+| 2 | MatchCleanupScheduler EXPIRED Job 전체 로드 | Job 수 증가 시 OOM | 커서 기반 배치 처리 |
+| 3 | DLQ 없음 | 영구 실패 재계산 메시지 큐 누적 | 재시도 카운터 + DLQ |
+| 4 | 캐시 Stampede 방어 없음 | TTL 만료 동시 요청 → DB 과부하 | 분산 락 또는 SWR(Stale-While-Revalidate) 패턴 |

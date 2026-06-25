@@ -98,7 +98,7 @@ PATCH /preferences
 
 | 시나리오 | 위험도 | 현황 | 대응 |
 |----------|--------|------|------|
-| 이력서 분석 + GitHub sync 동시 완료 → 두 rebuild 동시 실행 | 중간 | `@Transactional(REQUIRES_NEW)` + MongoDB unique index(userId) → 두 번째 저장 시 이전 결과 덮어씀 | 분산 락 or 이벤트 debounce(일정 시간 내 중복 이벤트 드랍) 고려 |
+| 이력서 분석 + GitHub sync 동시 완료 → 두 rebuild 동시 실행 | 낮음 | `@DistributedLock(key='lock:rebuild:{userId}', leaseTime=60s)` ✅ 적용 완료 | |
 | preferences update 동기 rebuild + 이벤트 비동기 rebuild 중첩 | 낮음 | 같은 userId로 중첩 가능 — 버전 번호 증가로 추적 가능 | 동시성 낮음 수용 가능 |
 
 ### B. DB / 쿼리 성능
@@ -107,9 +107,7 @@ PATCH /preferences
 |------|--------|------|
 | `findByUserId` (CandidateGraph) | `userId @Indexed(unique=true)` ✅ | 빠름 |
 | `findAllByUserId` (GithubRepositoryAnalysis) | userId 인덱스 ✅ | rebuild 시 전체 GitHub 분석 로드 |
-| `findByAliasIgnoreCase` (SkillTaxonomy) | alias 기반 조회 — per-skill N+1 ⚠️ | GitHub 스킬 100개 시 100번 MongoDB 쿼리 |
-
-**개선 필요**: `SkillTaxonomy.findByAliasIgnoreCase` N+1 → `findAllByAliasIn(List<String>)` 배치 조회로 전환.
+| `findAll()` → aliasToId Map (SkillTaxonomy) | 전체 로드 후 메모리 필터 ✅ | rebuild() 최초 1회 로드 후 Map 조회 — N+1 제거 완료 |
 
 ### C. 외부 의존성 장애 격리
 
@@ -165,8 +163,6 @@ PATCH /preferences
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | SkillTaxonomy 조회 N+1 (GitHub 스킬당 1쿼리) | rebuild 성능 저하 | `findAllByAliasIn(List<String>)` 배치 조회 |
-| 2 | 동시 rebuild 경쟁 조건 | 두 rebuild 중 최후 저장이 이김 — 버전 단조 증가는 보장 | 분산 락 or 버전 기반 낙관적 충돌 감지 |
-| 3 | updatePreferences 동기 rebuild | 응답 지연 (embedding API 호출 포함) | 비동기 큐잉으로 전환 고려 |
-| 4 | Taxonomy 버전 변경 시 전체 rebuild | 배치 운영 절차 없음 | 배치 작업 + 진행률 추적 구현 |
-| 5 | 임베딩 30개 스킬 제한 | 스킬 > 30개인 후보자 임베딩 품질 저하 | 우선순위 높은 스킬 상위 선택 로직 개선 |
+| 1 | updatePreferences 동기 rebuild | 응답 지연 (embedding API 호출 포함) | 비동기 큐잉으로 전환 고려 |
+| 2 | Taxonomy 버전 변경 시 전체 rebuild | 배치 운영 절차 없음 | 배치 작업 + 진행률 추적 구현 |
+| 3 | 임베딩 30개 스킬 제한 | 스킬 > 30개인 후보자 임베딩 품질 저하 | 우선순위 높은 스킬 상위 선택 로직 개선 |

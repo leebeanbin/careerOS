@@ -211,7 +211,7 @@ Stale reports are not deleted — they remain visible until the new report is ge
 
 | 시나리오 | 위험도 | 현황 | 대응 |
 |----------|--------|------|------|
-| 동시 triggerReport (manual + weekly 동시) | 중간 | 두 AdvisorReport 문서 생성 → 두 번 큐잉 → 두 번 생성 | triggerReport 시 GENERATING 상태 리포트 존재 확인 후 거부 고려 |
+| 동시 triggerReport (manual + weekly 동시) | 낮음 | GENERATING 상태 리포트 존재 확인 후 409 CONFLICT 거부 ✅ | |
 | WeeklyReportScheduler 중첩 실행 | 낮음 | `cron` = 고정 시각, 중첩 발생 안 함 ✅ | @Scheduled(cron) 특성상 동일 시각 2회 실행 없음 |
 | 대규모 사용자 주간 스케줄 | 중간 | `findAllReadyUserIds()` → 전체 로드 후 순차 triggerReport | 사용자 수 증가 시 OOM + 스케줄러 실행 시간 초과 가능 |
 
@@ -219,8 +219,8 @@ Stale reports are not deleted — they remain visible until the new report is ge
 
 | 쿼리 | 인덱스 | 비고 |
 |------|--------|------|
-| `findLatestByUserId` | `{userId, createdAt DESC}` index 필요 ⚠️ | 대시보드 캐시 미스 시 사용 |
-| `findByUserIdCursor` | `{userId, _id DESC}` index 권장 ⚠️ | 커서 페이지네이션 |
+| `findLatestByUserId` | `{userId, createdAt: -1}` CompoundIndex ✅ | 빠름 |
+| `findByUserIdCursor` | `{userId, createdAt: -1}` 동일 인덱스 활용 ✅ | 빠름 |
 | `findAllReadyUserIds` | CandidateGraph 상태 기반 — index 필요 | 주간 스케줄러 전체 스캔 |
 
 ### C. 외부 의존성 장애 격리
@@ -276,7 +276,5 @@ Stale reports are not deleted — they remain visible until the new report is ge
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | 동시 triggerReport 중복 생성 가능 | 불필요한 AI 호출 + 사용자 혼란 | GENERATING 상태 리포트 존재 시 거부 로직 |
-| 2 | WeeklyScheduler 전체 사용자 한번에 처리 | OOM + 스케줄러 실행 시간 초과 | 커서 기반 배치 처리 + async 분산 큐잉 |
-| 3 | `findLatestByUserId` 인덱스 없음 | 캐시 미스 시 컬렉션 스캔 | `{userId: 1, createdAt: -1}` MongoDB index |
-| 4 | DLQ 없음 | 인프라 오류 시 리포트 생성 유실 | 재시도 + DLQ 패턴 |
+| 1 | WeeklyScheduler 전체 사용자 한번에 처리 | OOM + 스케줄러 실행 시간 초과 | 커서 기반 배치 처리 + async 분산 큐잉 |
+| 2 | DLQ 없음 | 인프라 오류 시 리포트 생성 유실 | 재시도 + DLQ 패턴 |

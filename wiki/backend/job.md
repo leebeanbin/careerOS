@@ -181,7 +181,7 @@ Atlas Search is used first for keyword relevance; vector search supplements it f
 | 시맨틱 검색 | Atlas Vector Search (임베딩 코사인 유사도) | `semantic=true` 파라미터 |
 | `findByStatus(EXPIRED)` | `{status}` 인덱스 ⚠️ | MatchCleanupScheduler 사용 |
 | `findByIds(jobIds)` | `_id` list IN ✅ | 매칭 목록 bulk 조회 |
-| `findAllByUserId` (SavedJob) | `{userId}` 인덱스 필요 ⚠️ | 저장 공고 목록 |
+| `findByUserIdWithCursor` (SavedJob) | `{userId, savedAt: -1}` CompoundIndex ✅ | 커서 페이지네이션 |
 
 ### C. 외부 의존성 장애 격리
 
@@ -200,7 +200,7 @@ Atlas Search is used first for keyword relevance; vector search supplements it f
 ### E. 메모리 / 스레드
 
 - `consecutiveMissingRuns` 추적: 수집 run마다 전체 활성 Job 순회 → 공고 수 증가 시 부하.
-- `getSavedJobs`: 페이지네이션 없이 전체 저장 공고 반환 ⚠️ — 사용자 수 많은 공고 저장 시 OOM.
+- `getSavedJobs`: `cursor` + `size` 기반 커서 페이지네이션 ✅ — OOM 위험 제거 완료.
 
 ### F. 보안 / 데이터 무결성
 
@@ -230,7 +230,7 @@ Atlas Search is used first for keyword relevance; vector search supplements it f
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
 | findSimilarJobs 엔드포인트 컨트롤러 테스트 | 낮음 |
-| getSavedJobs 페이지네이션 없음 (OOM 위험) | 중 |
+| getSavedJobs cursor pagination 커버리지 추가 | 낮음 |
 | JobNormalizationWorker (nack, NEEDS_REVIEW 처리) | 중 |
 
 ---
@@ -239,7 +239,5 @@ Atlas Search is used first for keyword relevance; vector search supplements it f
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | `getSavedJobs` 페이지네이션 없음 | 다수 저장 시 OOM | 커서 페이지네이션 도입 |
-| 2 | DLQ 없음 (JobNormalizationWorker) | 영구 실패 메시지 큐 누적 | 재시도 카운터 + DLQ |
-| 3 | consecutiveMissingRuns 전체 활성 Job 순회 | 공고 수 증가 시 부하 | 인덱스 최적화 + 배치 청크 처리 |
-| 4 | `{userId}` SavedJob 인덱스 없음 | getSavedJobs 컬렉션 스캔 | `{userId:1, savedAt:-1}` index |
+| 1 | DLQ 없음 (JobNormalizationWorker) | 영구 실패 메시지 큐 누적 | 재시도 카운터 + DLQ |
+| 2 | consecutiveMissingRuns 전체 활성 Job 순회 | 공고 수 증가 시 부하 | 인덱스 최적화 + 배치 청크 처리 |

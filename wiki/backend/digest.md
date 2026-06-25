@@ -35,7 +35,7 @@ DAILY_DIGEST 워크플로 스텝 순서:
 |------|----------------|----------------|------|
 | FetchNewJobsStep | — | `newJobs` | FindJobsSince24hTool 위임 |
 | ScoreJobsForAllUsersStep | `newJobs` | `scoresByUser` | TOP_N=5 per user |
-| DeduplicateDigestStep | `scoresByUser` | `dedupedScores` | `existsByJobIdAndDigestDate` per card ⚠️ N+1 |
+| DeduplicateDigestStep | `scoresByUser` | `dedupedScores` | `findSentJobIds(allJobIds, today)` 단일 배치 쿼리 ✅ |
 | FormatDigestStep | `dedupedScores` | `digestPayload` | `findByUserId(userId)` per user ⚠️ N+1 |
 | AiEnrichDigestStep | `dedupedScores`, `digestPayload` | `digestPayload` | AI call per card, 실패 시 card 원본 반환 |
 | PostToWebhookStep | `digestPayload` | — | send 후 JobDigestRecord 일괄 저장 |
@@ -150,8 +150,7 @@ AiEnrichDigestStep.enrichCard(card, scoredJob, candidateSummary):
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
 | 1 | ScoreJobsForAllUsersStep + FormatDigestStep 이중 N+1 (CandidateGraph) | 사용자 수 비례 DB 쿼리 | ctx에 `graphMap(userId → CandidateGraph)` 공유 |
-| 2 | DeduplicateDigestStep — 카드당 `existsByJobIdAndDigestDate` N+1 | 카드 수 비례 DB 쿼리 | `findAllByJobIdInAndDigestDate(jobIds, today)` 배치 조회 |
-| 3 | AI call per card → 대규모 사용자 시 비용 폭발 | GPT 비용 + rate limit | 기능 플래그 + 배치/비동기 AI 호출 |
+| 2 | AI call per card → 대규모 사용자 시 비용 폭발 | GPT 비용 + rate limit | 기능 플래그 + 배치/비동기 AI 호출 |
 | 4 | 웹훅 실패 시 JobDigestRecord 미저장 → 다음 날 중복 발송 가능 | 사용자 중복 수신 | send 전 record 저장 + 실패 시 보상 처리 |
 | 5 | `findAllReadyUserIds()` 전체 로드 | 후보자 증가 시 OOM | 커서 기반 배치 처리 |
 | 6 | 다중 Pod 환경에서 스케줄러 중복 실행 | 중복 digest 발송 | Redis 분산 락 또는 단일 인스턴스 제한 |

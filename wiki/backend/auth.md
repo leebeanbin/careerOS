@@ -92,7 +92,7 @@ deleteMe
 |------|--------|------|
 | `findByEmail` | `users.email` UNIQUE index ✅ | 빠름 |
 | `getByIdOrThrow` | PK ✅ | 빠름 |
-| `searchUsers` (keyword/status 필터) | 인덱스 없음 ⚠️ | 사용자 수 증가 시 `(status, id DESC)` 복합 인덱스 추가 필요 |
+| `searchUsers` (keyword/status 필터) | `idx_users_status_id (status, id DESC)` ✅ | Flyway V3 migration 완료 |
 
 ### C. 외부 의존성 장애 격리
 
@@ -117,7 +117,7 @@ deleteMe
 | 비밀번호 해시 | BCrypt(strength=10) ✅ |
 | refreshToken 로그 노출 | 없음 ✅ (UUID 값 로깅 코드 없음) |
 | X-User-Id 소유권 검증 | UserService: `getByIdOrThrow(userId)` 경유 — JWT가 만든 userId 사용, 타 사용자 접근 불가 ✅ |
-| 탈퇴 후 동일 email 재등록 | **차단됨** — `existsByEmail()`이 status 무관 조회. DEACTIVATED 계정도 email 점유. 재가입 허용 여부는 정책 결정 사항 |
+| 탈퇴 후 동일 email 재등록 | **허용됨** ✅ — `existsByEmailAndStatusNot(email, DEACTIVATED)` 으로 변경 완료. DEACTIVATED 계정은 email 점유하지 않음 |
 | 관리자 엔드포인트 | `@PreAuthorize("hasRole('ADMIN')")` + JWT role claim 검증 ✅ |
 
 ### G. CORS 설정 (`SecurityConfig.corsConfigurationSource`)
@@ -158,8 +158,6 @@ app.security.cors-origins: ${CORS_ORIGINS:http://localhost:5173}
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | 탈퇴 후 동일 이메일 재등록 불가 | 사용자 UX | `existsByEmail()` → `existsByEmailAndStatusNot(DEACTIVATED)` 또는 email unique partial index |
-| 2 | reissue 비원자적 Redis 명령 | 동시 재발급 시 두 토큰 유효 가능 | Lua script 또는 Redis SET NX 패턴으로 원자화 |
-| 3 | Redis HA 없음 | Redis 다운 시 인증 전체 불가 | Redis Sentinel / Cluster 구성 |
-| 4 | searchUsers 인덱스 누락 | 사용자 수 증가 시 슬로우 쿼리 | Flyway migration: `CREATE INDEX idx_users_status_id ON users(status, id DESC)` |
-| 5 | logout 응답 204 아닌 200 | REST 표준 미준수 (body 없는 logout → 204 권장) | 하위 호환성 고려 후 변경 |
+| 1 | reissue 비원자적 Redis 명령 | 동시 재발급 시 두 토큰 유효 가능 | Lua script 또는 Redis SET NX 패턴으로 원자화 |
+| 2 | Redis HA 없음 | Redis 다운 시 인증 전체 불가 | Redis Sentinel / Cluster 구성 |
+| 3 | logout 응답 204 아닌 200 | REST 표준 미준수 (body 없는 logout → 204 권장) | 하위 호환성 고려 후 변경 |

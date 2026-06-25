@@ -85,14 +85,14 @@ DELETE /{resumeId}
 | 시나리오 | 위험도 | 현황 | 대응 |
 |----------|--------|------|------|
 | 동일 resumeId 동시 분석 | 낮음 | `@DistributedLock(leaseTime=30s)` 보호 ✅ | 30초 초과 분석 시 락 만료 후 중복 실행 가능 — 긴 분석 시 leaseTime 연장 고려 |
-| 동시 setActive 요청 | 중간 | `deactivateAllByUserIdExcept` 비원자적 → 두 이력서가 동시에 active 될 가능성 | 분산 락 추가 또는 MongoDB 트랜잭션 적용 고려 |
+| 동시 setActive 요청 | 낮음 | `@DistributedLock(key='lock:resume-active:{userId}')` ✅ 적용 완료 | |
 
 ### B. DB / 쿼리 성능
 
 | 쿼리 | 인덱스 | 비고 |
 |------|--------|------|
 | `findAllByUserId` | `resume.userId @Indexed` ✅ | 빠름 |
-| `findActiveByUserId` | `userId` index 있으나 `active` 필드 조건 추가 미인덱스 ⚠️ | 이력서 수 증가 시 `{userId, active}` 복합 인덱스 추가 권장 |
+| `findActiveByUserId` | `{userId, active}` 복합 인덱스 ✅ | CompoundIndex 완료 |
 | `deactivateAllByUserIdExcept` | `userId` 기반 업데이트 — 건수는 적음 | 현재 문제 없음 |
 
 ### C. 외부 의존성 장애 격리
@@ -113,7 +113,7 @@ DELETE /{resumeId}
 ### E. 메모리 / 스레드
 
 - `fileStorage.retrieve()`: 전체 파일 바이트 메모리 로드. 10MB 제한 + 단건 처리이므로 현재 허용 범위.
-- `findAllByUserId`: userId별 전체 로드 — 이력서 수 제한 없음 ⚠️. 사용자당 최대 이력서 수 제한 정책 필요.
+- `findAllByUserId`: userId별 전체 로드 — 사용자당 최대 10개 제한 ✅. 업로드 시 count 체크 후 DomainException 반환.
 
 ### F. 보안 / 데이터 무결성
 
@@ -154,8 +154,5 @@ DELETE /{resumeId}
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
 | 1 | DLQ 없음 — nack 시 무한 재시도 가능 | 영구 실패 메시지 큐 누적 | 재시도 카운터 헤더 + Dead Letter Queue 도입 |
-| 2 | 사용자당 이력서 수 무제한 | `findAllByUserId` OOM 위험 | 최대 이력서 수 제한 (예: 10개) + 업로드 시 체크 |
-| 3 | setActive 비원자적 | 동시 요청 시 복수 active 가능 | `@DistributedLock(key='lock:resume-active:{userId}')` 추가 |
-| 4 | `{userId, active}` 복합 인덱스 미존재 | active 이력서 조회 슬로우 | MongoDB index: `{userId: 1, active: 1}` |
-| 5 | 분석 락 leaseTime=30s | 30초 초과 분석 시 중복 실행 | leaseTime을 AI 타임아웃(30s) + 여유(10s) 기준으로 설정 |
-| 6 | OCR 텍스트 추출 실패 무처리 | 이미지 PDF 분석 불가 | OcrTextExtractor 실패 시 명시적 DomainException 발행 |
+| 2 | 분석 락 leaseTime=30s | 30초 초과 분석 시 중복 실행 | leaseTime을 AI 타임아웃(30s) + 여유(10s) 기준으로 설정 |
+| 3 | OCR 텍스트 추출 실패 무처리 | 이미지 PDF 분석 불가 | OcrTextExtractor 실패 시 명시적 DomainException 발행 |
