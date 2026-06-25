@@ -4,6 +4,24 @@ AI Career Advisor for developers. CareerOS analyzes your resume and GitHub, moni
 
 ---
 
+## Portfolio Ecosystem
+
+CareerOS is the backend hub of a three-project portfolio built end-to-end by the same author:
+
+| Project | Role | Stack | Tests |
+|---------|------|-------|-------|
+| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI 인프라 — 8개 LLM 프로바이더 통합 라이브러리 (PyPI 배포) | Python · Clean Architecture | 6,340 · 80% coverage |
+| **careerOS** ← (this repo) | 커리어 AI 플랫폼 백엔드 | Spring Boot 3.3 · 14 domains | 415 · 0 failures |
+| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord 커리어 봇 — 온보딩 · 일일 공고 알림 | Python · FastAPI · Discord.py | — |
+
+```
+beanllm  ←──  POST /ai/complete, /ai/embed  ──  careerOS  ──  POST /careeros/jobs/daily  ──→  dinobot → Discord
+```
+
+→ [에코시스템 전체 아키텍처 다이어그램](docs/architecture/ecosystem.md)
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -12,7 +30,7 @@ AI Career Advisor for developers. CareerOS analyzes your resume and GitHub, moni
 | Primary DB | PostgreSQL 15 (user/auth via JPA + Flyway) |
 | Document DB | MongoDB 7.0 (jobs, matches, graphs, notifications) |
 | Cache / Queue | Redis 7.2 (JWT rotation, match cache, async queues) |
-| AI | OpenAI-compatible API (GPT-4o / GPT-4o-mini) or Anthropic Claude |
+| AI | **[beanllm](https://github.com/leebeanbin/beanllm)** (자체 제작 LLM 프록시) — GPT-4o / GPT-4o-mini 또는 Claude 라우팅 |
 | File storage | Local (dev) / AWS S3 (production) |
 | Observability | Micrometer + Prometheus, MDC trace IDs, structured JSON logging |
 
