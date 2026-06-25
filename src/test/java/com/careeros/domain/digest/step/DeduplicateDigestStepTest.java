@@ -13,10 +13,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,10 +32,8 @@ class DeduplicateDigestStepTest {
         ScoreJobsForAllUsersStep.ScoredJob scored1 = new ScoreJobsForAllUsersStep.ScoredJob(job1, 90.0);
         ScoreJobsForAllUsersStep.ScoredJob scored2 = new ScoreJobsForAllUsersStep.ScoredJob(job2, 85.0);
 
-        when(jobDigestRecordRepository.existsByJobIdAndDigestDate(eq("job-1"), any(LocalDate.class)))
-                .thenReturn(true);
-        when(jobDigestRecordRepository.existsByJobIdAndDigestDate(eq("job-2"), any(LocalDate.class)))
-                .thenReturn(false);
+        when(jobDigestRecordRepository.findSentJobIds(any(), any(LocalDate.class)))
+                .thenReturn(Set.of("job-1"));
 
         AgentContext ctx = AgentContext.of(AgentIntent.DAILY_DIGEST, null)
                 .with("scoresByUser", Map.of(1L, List.of(scored1, scored2)));
@@ -52,8 +50,8 @@ class DeduplicateDigestStepTest {
     void execute_allJobsAlreadySent_userExcluded() {
         Job job = mockJob("job-1");
         ScoreJobsForAllUsersStep.ScoredJob scored = new ScoreJobsForAllUsersStep.ScoredJob(job, 90.0);
-        when(jobDigestRecordRepository.existsByJobIdAndDigestDate(eq("job-1"), any(LocalDate.class)))
-                .thenReturn(true);
+        when(jobDigestRecordRepository.findSentJobIds(any(), any(LocalDate.class)))
+                .thenReturn(Set.of("job-1"));
 
         AgentContext ctx = AgentContext.of(AgentIntent.DAILY_DIGEST, null)
                 .with("scoresByUser", Map.of(1L, List.of(scored)));

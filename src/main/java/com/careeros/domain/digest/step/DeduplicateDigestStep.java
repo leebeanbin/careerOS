@@ -32,12 +32,15 @@ public class DeduplicateDigestStep implements AgentStep {
         }
 
         LocalDate today = LocalDate.now();
-        Map<Long, List<ScoreJobsForAllUsersStep.ScoredJob>> deduped = new LinkedHashMap<>();
+        Set<String> allJobIds = scoresByUser.values().stream()
+                .flatMap(List::stream).map(sj -> sj.job().getId())
+                .collect(Collectors.toSet());
+        Set<String> alreadySent = jobDigestRecordRepository.findSentJobIds(allJobIds, today);
 
+        Map<Long, List<ScoreJobsForAllUsersStep.ScoredJob>> deduped = new LinkedHashMap<>();
         for (Map.Entry<Long, List<ScoreJobsForAllUsersStep.ScoredJob>> entry : scoresByUser.entrySet()) {
             List<ScoreJobsForAllUsersStep.ScoredJob> filtered = entry.getValue().stream()
-                    .filter(sj -> !jobDigestRecordRepository
-                            .existsByJobIdAndDigestDate(sj.job().getId(), today))
+                    .filter(sj -> !alreadySent.contains(sj.job().getId()))
                     .collect(Collectors.toList());
             if (!filtered.isEmpty()) {
                 deduped.put(entry.getKey(), filtered);
