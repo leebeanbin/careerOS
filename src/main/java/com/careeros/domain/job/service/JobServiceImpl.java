@@ -135,6 +135,9 @@ public class JobServiceImpl implements JobService {
         return new JobDto.ApplyClickResponse(job.getId(), job.getApplyUrl());
     }
 
+    // TODO [P3]: check-then-act — concurrent requests can both pass the findByUserIdAndJobId check.
+    //  The DataIntegrityViolationException handler returns 409 if a DB unique constraint fires.
+    //  Verify that a unique index on (userId, jobId) exists in the SavedJob collection/table.
     @Override
     public void saveJob(String jobId, Long userId) {
         jobRepository.getByIdOrThrow(jobId);

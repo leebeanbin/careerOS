@@ -44,6 +44,9 @@ public class GithubServiceImpl implements GithubService {
     @Value("${app.queue.github-sync}")
     private String syncQueueKey;
 
+    // TODO [P2]: GitHub API calls (exchangeCodeForToken, fetchUserProfile) run inside @Transactional.
+    //  If the API is slow, the DB connection is held for the full duration. Extract API calls before
+    //  opening the transaction: call GitHub first, then open a short tx for DB writes only.
     @Override
     @Transactional
     public GithubDto.ConnectResponse connectByOAuth(Long userId, String code) {

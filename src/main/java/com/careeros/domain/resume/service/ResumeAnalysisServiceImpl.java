@@ -28,6 +28,9 @@ public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
     private final ApplicationEventPublisher eventPublisher;
     private final FileStorage fileStorage;
 
+    // TODO [P2]: @Transactional + AI API call (30s+) holds a DB connection for the full duration.
+    //  Extract aiExtractor.analyzeResume() outside the transaction: retrieve+analyze first, then open
+    //  a short transaction to save results. Also verify @DistributedLock is the outer AOP interceptor.
     @Override
     @Transactional
     @DistributedLock(key = "'lock:resume-analysis:' + #userId + ':' + #resumeId", leaseTime = 30000)

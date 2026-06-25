@@ -44,6 +44,8 @@ public class MatchServiceImpl implements MatchService {
     @Override
     @Transactional(readOnly = true)
     public List<MatchDto.ListItem> listMatches(Long userId) {
+        // TODO [P3]: cache stampede — concurrent misses all hit MongoDB simultaneously.
+        //  Fix: short-circuit with Redis SETNX lock per userId before the orElseGet.
         return matchCacheRepository.findTop(userId).orElseGet(() -> {
             List<Match> matches = matchRepository.findVisibleByUserId(userId);
             Map<String, Job> jobById = loadJobMap(matches.stream().map(Match::getJobId).toList());
@@ -64,6 +66,9 @@ public class MatchServiceImpl implements MatchService {
         return toDetailResponse(match, job);
     }
 
+    // TODO [P2]: leaseTime=10000ms may be too short if AI scoring takes over 10s — lock expires while
+    //  @Transactional is still open, allowing a concurrent calculation on the same (userId, jobId).
+    //  Also verify @DistributedLock is the outer AOP interceptor (lower @Order than @Transactional).
     @Override
     @Transactional
     @DistributedLock(key = "'lock:match:' + #userId + ':' + #jobId", leaseTime = 10000)
