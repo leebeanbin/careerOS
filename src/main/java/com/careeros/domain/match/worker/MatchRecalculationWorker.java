@@ -25,6 +25,8 @@ public class MatchRecalculationWorker {
     @Value("${app.queue.match-recalculation}")
     private String queueKey;
 
+    // TODO [P3]: processes one message per 2 s tick — post graph-rebuild bursts take O(n*2s) to drain.
+    //  Fix: loop until raw==null (drain full queue per tick) or reduce fixedDelay.
     @Scheduled(fixedDelay = 2000)
     public void process() {
         String raw = redisQueueConsumer.poll(queueKey);

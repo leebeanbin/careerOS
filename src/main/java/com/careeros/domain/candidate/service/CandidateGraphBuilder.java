@@ -38,6 +38,9 @@ public class CandidateGraphBuilder {
     private final ApplicationEventPublisher eventPublisher;
     private final EmbeddingClient embeddingClient;
 
+    // TODO [P2]: AOP ordering — if @Transactional proxy is outer, the lock is released before commit,
+    //  letting another thread read uncommitted state. Ensure @DistributedLock @Order < @Transactional @Order
+    //  (lower value = higher priority = outer interceptor) so the lock spans the full transaction.
     @DistributedLock(key = "'lock:rebuild:' + #userId", leaseTime = 60000)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void rebuild(Long userId, String resumeId) {
