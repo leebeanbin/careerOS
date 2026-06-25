@@ -52,31 +52,12 @@ public class UserServiceImpl implements UserService {
     public com.careeros.global.common.CursorResponse<UserDto.AdminUserResponse> getUsers(
             com.careeros.domain.user.dto.UserSearchQuery query) {
         com.careeros.global.common.CursorRequest cursorRequest = query.cursorRequest();
-        String cursor = cursorRequest.cursor();
-        Long lastId = null;
-        if (cursor != null && !cursor.isBlank()) {
-            try {
-                String decoded = com.careeros.global.common.CursorEncoder.decode(cursor).lastId();
-                if (decoded != null) {
-                    lastId = Long.parseLong(decoded);
-                }
-            } catch (Exception e) {
-                log.debug("Invalid cursor ignored: {}", cursor);
-            }
-        }
-
-        int fetchSize = cursorRequest.size() + 1;
-        java.util.List<User> users = userRepository.searchUsers(query, lastId, fetchSize);
-
-        boolean hasNext = users.size() > cursorRequest.size();
-        java.util.List<User> page = hasNext ? users.subList(0, cursorRequest.size()) : users;
-
-        java.util.List<UserDto.AdminUserResponse> items = page.stream()
-                .map(UserDto.AdminUserResponse::from)
-                .toList();
-
-        String nextCursor = hasNext ? com.careeros.global.common.CursorEncoder.encode(String.valueOf(page.get(page.size() - 1).getId())) : null;
-        return com.careeros.global.common.CursorResponse.of(items, nextCursor);
+        String decoded = com.careeros.global.common.CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
+        Long lastId = decoded != null ? Long.parseLong(decoded) : null;
+        java.util.List<User> users = userRepository.searchUsers(query, lastId, cursorRequest.size() + 1);
+        return com.careeros.global.common.CursorResponse.paginate(users, cursorRequest.size(),
+                u -> com.careeros.global.common.CursorEncoder.encode(String.valueOf(u.getId())),
+                UserDto.AdminUserResponse::from);
     }
 
     @Override

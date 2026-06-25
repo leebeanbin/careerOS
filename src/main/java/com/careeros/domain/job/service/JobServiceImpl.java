@@ -45,26 +45,17 @@ public class JobServiceImpl implements JobService {
             return searchJobsSemantic(query, cursor);
         }
 
-        String lastId = decodeCursorLastId(cursor);
-
-        int fetchSize = query.size() + 1;
-        List<Job> jobs = jobRepository.searchJobs(query, lastId, fetchSize);
-
+        String lastId = CursorEncoder.safeDecodeLastId(cursor);
+        List<Job> jobs = jobRepository.searchJobs(query, lastId, query.size() + 1);
         boolean hasNext = jobs.size() > query.size();
         List<Job> page = hasNext ? jobs.subList(0, query.size()) : jobs;
-
         Map<String, Integer> matchScoreByJobId = buildMatchScoreMap(query.userId(), page);
-
-        List<JobDto.SearchItem> items = page.stream()
-                .map(j -> toSearchItem(j, matchScoreByJobId))
-                .toList();
-
         String nextCursor = hasNext ? CursorEncoder.encode(page.get(page.size() - 1).getId()) : null;
-        return CursorResponse.of(items, nextCursor);
+        return CursorResponse.of(page.stream().map(j -> toSearchItem(j, matchScoreByJobId)).toList(), nextCursor);
     }
 
     private CursorResponse<JobDto.SearchItem> searchJobsSemantic(JobSearchQuery query, String cursor) {
-        String lastId = decodeCursorLastId(cursor);
+        String lastId = CursorEncoder.safeDecodeLastId(cursor);
 
         List<Job> jobs;
         try {
@@ -83,13 +74,8 @@ public class JobServiceImpl implements JobService {
         boolean hasNext = jobs.size() > query.size();
         List<Job> page = hasNext ? jobs.subList(0, query.size()) : jobs;
         Map<String, Integer> matchScoreByJobId = buildMatchScoreMap(query.userId(), page);
-
-        List<JobDto.SearchItem> items = page.stream()
-                .map(j -> toSearchItem(j, matchScoreByJobId))
-                .toList();
-
         String nextCursor = hasNext ? CursorEncoder.encode(page.get(page.size() - 1).getId()) : null;
-        return CursorResponse.of(items, nextCursor);
+        return CursorResponse.of(page.stream().map(j -> toSearchItem(j, matchScoreByJobId)).toList(), nextCursor);
     }
 
     private JobDto.SearchItem toSearchItem(Job j, Map<String, Integer> matchScoreByJobId) {
@@ -163,7 +149,7 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public CursorResponse<JobDto.SearchItem> getSavedJobs(Long userId, String cursor, int size) {
-        String lastId = decodeCursorLastId(cursor);
+        String lastId = CursorEncoder.safeDecodeLastId(cursor);
         List<SavedJob> page = savedJobRepository.findByUserIdWithCursor(userId, lastId, size + 1);
         boolean hasNext = page.size() > size;
         List<SavedJob> saved = hasNext ? page.subList(0, size) : page;
@@ -196,16 +182,6 @@ public class JobServiceImpl implements JobService {
                 .toList();
     }
 
-    private String decodeCursorLastId(String cursor) {
-        if (cursor == null || cursor.isBlank()) return null;
-        try {
-            return CursorEncoder.decode(cursor).lastId();
-        } catch (Exception e) {
-            log.debug("Invalid cursor ignored: {}", cursor);
-            return null;
-        }
-    }
-
     private Map<String, Integer> buildMatchScoreMap(Long userId, List<Job> jobs) {
         if (userId == null || jobs.isEmpty()) return Map.of();
         List<String> jobIds = jobs.stream().map(Job::getId).toList();
@@ -217,24 +193,15 @@ public class JobServiceImpl implements JobService {
     @Override
     public CursorResponse<JobDto.AdminJobItem> searchJobsForAdmin(com.careeros.domain.job.dto.JobAdminSearchQuery query) {
         com.careeros.global.common.CursorRequest cursorRequest = query.cursorRequest();
-        String lastId = decodeCursorLastId(cursorRequest.cursor());
-
-        int fetchSize = cursorRequest.size() + 1;
-        List<Job> jobs = jobRepository.searchJobsForAdmin(query, lastId, fetchSize);
-
-        boolean hasNext = jobs.size() > cursorRequest.size();
-        List<Job> page = hasNext ? jobs.subList(0, cursorRequest.size()) : jobs;
-
-        List<JobDto.AdminJobItem> items = page.stream()
-                .map(j -> new JobDto.AdminJobItem(
+        String lastId = CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
+        List<Job> jobs = jobRepository.searchJobsForAdmin(query, lastId, cursorRequest.size() + 1);
+        return CursorResponse.paginate(jobs, cursorRequest.size(),
+                j -> CursorEncoder.encode(j.getId()),
+                j -> new JobDto.AdminJobItem(
                         j.getId(), j.getTitle(), j.getCompanyName(), j.getCountry(),
                         j.getSource() != null ? j.getSource().name() : null,
                         j.getStatus() != null ? j.getStatus().name() : null,
-                        j.getPostedAt(), j.getCreatedAt()))
-                .toList();
-
-        String nextCursor = hasNext ? CursorEncoder.encode(page.get(page.size() - 1).getId()) : null;
-        return CursorResponse.of(items, nextCursor);
+                        j.getPostedAt(), j.getCreatedAt()));
     }
 
     @Override

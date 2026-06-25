@@ -26,5 +26,10 @@ public class CursorEncoder {
         return objectMapper.readValue(bytes, CursorPayload.class);
     }
 
+    public static String safeDecodeLastId(String cursor) {
+        if (cursor == null || cursor.isBlank()) return null;
+        try { return decode(cursor).lastId(); } catch (Exception e) { return null; }
+    }
+
     public record CursorPayload(String lastId, Double lastScore, String direction) {}
 }
