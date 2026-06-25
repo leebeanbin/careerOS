@@ -115,7 +115,7 @@ status 전이:
 
 | 시나리오 | 위험도 | 현황 | 대응 |
 |----------|--------|------|------|
-| 같은 소스 동시 수집 (다중 Pod) | 중간 | `@DistributedLock` 코드에 없음 ⚠️ | `JobCollectionServiceImpl.runForConfig`에 `@DistributedLock(key='lock:collector:{source}')` 추가 필요 |
+| 같은 소스 동시 수집 (다중 Pod) | 낮음 | `LockManager.acquire("lock:collector:{source}", ...)` 적용 ✅ — 이미 실행 중이면 skip 반환 | |
 | 스케줄러 단일 스레드 블로킹 | 중간 | Spring 기본 스케줄러 풀 = 1 스레드. `collectGreenhouse` 30분 초과 시 `collectLever` 등 지연 | `TaskScheduler` 스레드 풀 증가 또는 `@Async` 병렬 분리 |
 | 수집 중복 실행 (cron 겹침 없음) | 낮음 | cron은 동일 시각 중복 없음 ✅ | |
 
@@ -123,7 +123,7 @@ status 전이:
 
 | 쿼리 | 인덱스 | 비고 |
 |------|--------|------|
-| `findBySourceAndSourceJobId` | `{source, sourceJobId}` unique index 필요 ⚠️ | 매 payload 중복 체크 — 인덱스 없으면 컬렉션 스캔 |
+| `findBySourceAndSourceJobId` | `{source:1, sourceJobId:1}` unique CompoundIndex ✅ | `RawJob` 엔티티에 `@CompoundIndex` 선언 완료 |
 | `findAllEnabled` (JobSourceConfig) | `{enabled: 1}` index 필요 ⚠️ | runCollection null source 시 사용 |
 | `findBySourceAndEnabled` | `{source, enabled}` 복합 index 필요 ⚠️ | 특정 source 수집 시 |
 | `save(CollectionRun)` | `{source, startedAt}` compound index ✅ | 이력 조회용 |
@@ -177,8 +177,6 @@ status 전이:
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| `JobCollectionSchedulerTest` (스케줄러 → service 호출 검증) | 낮음 |
-| 동시 수집 분산 락 부재 (다중 Pod 중복 수집) | 중 |
 | 대량 payload 메모리 압박 | 낮음 |
 
 ---
@@ -187,8 +185,6 @@ status 전이:
 
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
-| 1 | `@DistributedLock` 없음 | 다중 Pod 동일 소스 중복 수집 | `runForConfig`에 `@DistributedLock(key="lock:collector:{source}")` 추가 |
 | 2 | 스케줄러 단일 스레드 풀 | 한 소스 수집 지연 시 전체 수집 지연 | `@Async` 병렬 분리 또는 TaskScheduler 풀 확장 |
 | 3 | `Thread.sleep` 블로킹 재시도 | 스레드 점유 중 다른 수집 차단 | 비동기 재시도 or retry-backoff 큐 |
-| 4 | `findBySourceAndSourceJobId` 인덱스 없음 | payload 수 × 컬렉션 스캔 | `{source:1, sourceJobId:1}` unique index |
 | 5 | DLQ 없음 (정규화 큐) | 정규화 실패 메시지 누적 | wiki/backend/job.md 참조 |

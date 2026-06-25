@@ -33,7 +33,7 @@ public class MatchEventListener {
     public void onCandidateGraphUpdated(CandidateGraphUpdatedEvent event) {
         Long userId = event.userId();
         matchRepository.markStaleByUserId(userId);
-        matchCacheRepository.invalidate(userId);  // evict top-match Redis cache
+        matchCacheRepository.invalidate(userId); // evict top-match Redis cache
         enqueueRecalculation(userId, null, "GRAPH_UPDATED");
         log.debug("Matches marked stale and recalculation queued for userId={}", userId);
     }
@@ -60,7 +60,8 @@ public class MatchEventListener {
 
     private void enqueueRecalculation(Long userId, String jobId, String reason) {
         try {
-            record RecalculationMessage(Long userId, String jobId, String reason) {}
+            record RecalculationMessage(Long userId, String jobId, String reason) {
+            }
             String payload = objectMapper.writeValueAsString(new RecalculationMessage(userId, jobId, reason));
             redisQueueConsumer.enqueue(matchQueueKey, payload);
         } catch (JsonProcessingException e) {
@@ -68,4 +69,3 @@ public class MatchEventListener {
         }
     }
 }
-

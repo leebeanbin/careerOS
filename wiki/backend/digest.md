@@ -87,7 +87,7 @@ AiEnrichDigestStep.enrichCard(card, scoredJob, candidateSummary):
 
 | 쿼리 | 인덱스 | 비고 |
 |------|--------|------|
-| `existsByJobIdAndDigestDate` | `{jobId, digestDate}` unique index ✅ | DeduplicateDigestStep — 카드당 1 쿼리 ⚠️ N+1 |
+| `findSentJobIds(allJobIds, today)` | `{jobId, digestDate}` unique index ✅ | DeduplicateDigestStep — 단일 배치 쿼리 ✅ (N+1 해소) |
 | `findByUserId` (CandidateGraph) | `userId unique index` ✅ | ScoreJobsForAllUsersStep + FormatDigestStep 각각 1 쿼리 per user ⚠️ 이중 N+1 |
 | `findByUserId` (CandidatePreference) | userId index ✅ | ScoreJobsForAllUsersStep — per user |
 | `findAllReadyUserIds` | status index 필요 ⚠️ | 전체 활성 후보자 ID 로드 |

@@ -62,9 +62,10 @@ AuditEventListener (@Async "eventExecutor")
   → onResumeUploaded  (AFTER_COMMIT): recordActivity(userId, "RESUME_UPLOADED", ...)
   → onResumeAnalyzed  (AFTER_COMMIT): recordActivity(userId, "RESUME_ANALYZED", ...)
   → onResumeAnalysisFailed: recordActivity(userId, "RESUME_ANALYSIS_FAILED", ...)
+  → onGithubSynced: recordActivity(userId, "GITHUB_SYNCED", "GITHUB_SYNC", syncId)
+  → onJobNormalized: recordActivity(null, "JOB_NORMALIZED", "JOB", jobId)
+  → onMatchCalculated: recordActivity(userId, "MATCH_CALCULATED", "MATCH", matchId)
 ```
-
-이벤트: 현재 resume 도메인 이벤트만 수신. GitHub/Job/Match 이벤트는 미수신.
 
 ### AI 호출 통계 (getStats)
 
@@ -136,13 +137,13 @@ TTL:       Redis CacheManager 기본 TTL (설정 값에 따름)
 |--------------|------|--------------|
 | `AuditControllerTest` | WebMvcTest | getAiCallHistory admin 200, non-admin 403, getAiCallStats admin 200, non-admin 403 |
 | `AuditServiceTest` | Unit | recordAiCall save, recordAiCall 예외 삼킴, recordActivity save, recordActivity 예외 삼킴 |
+| `AuditEventListenerTest` | Unit | onResumeUploaded, onResumeAnalyzed, onResumeAnalysisFailed, onGithubSynced, onJobNormalized (userId=null), onMatchCalculated |
 
 ### 커버리지 갭
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| getAiCallHistory 커서 페이지네이션 (cursor decode, hasNext) | 중 |
-| getStats 캐시 스탈 (TTL 미설정 시) | 중 |
+| getAiCallHistory 커서 페이지네이션 (cursor decode, hasNext) | 낮음 |
 | ActivityLog 미조회 API (향후 조회 기능 추가 시) | 낮음 |
 
 ---
