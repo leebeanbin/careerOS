@@ -2,6 +2,10 @@
 
 CareerOS follows the `openFinance` modular monolith style.
 
+![System Architecture](../docs/backend/architecture/system-architecture.png)
+
+![ERD](../docs/backend/database/erd-visual.png)
+
 ## Backend Layout
 
 ```text
