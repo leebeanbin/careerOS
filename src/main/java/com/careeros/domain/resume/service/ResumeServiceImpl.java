@@ -38,7 +38,7 @@ public class ResumeServiceImpl implements ResumeService {
     public ResumeDto.UploadResponse uploadResume(Long userId, MultipartFile file) {
         validateFile(file);
 
-        if (resumeRepository.findAllByUserId(userId).size() >= MAX_RESUME_COUNT) {
+        if (resumeRepository.countByUserId(userId) >= MAX_RESUME_COUNT) {
             throw new DomainException(ErrorCode.INVALID_REQUEST, "이력서는 최대 " + MAX_RESUME_COUNT + "개까지 등록할 수 있습니다.");
         }
 

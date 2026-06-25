@@ -66,6 +66,11 @@ public class MongoResumeRepository implements ResumeRepository {
     }
 
     @Override
+    public int countByUserId(Long userId) {
+        return (int) mongoTemplate.count(Query.query(Criteria.where("userId").is(userId)), Resume.class);
+    }
+
+    @Override
     public void delete(Resume resume) {
         mongoTemplate.remove(resume);
     }
