@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Document(collection = "jobs")
 @CompoundIndex(name = "source_sourceJobId", def = "{'source': 1, 'sourceJobId': 1}", unique = true)
@@ -78,7 +79,7 @@ public class Job {
                                     RemoteType remoteType, EmploymentType employmentType,
                                     ExperienceLevel experienceLevel,
                                     List<JobSkill> requiredSkills, List<JobSkill> preferredSkills) {
-        String sourceJobId = java.util.UUID.randomUUID().toString();
+        String sourceJobId = UUID.randomUUID().toString();
         return create(null, JobSource.MANUAL, sourceJobId, null, applyUrl,
                 title, companyName, description, roleCategory, country,
                 remoteType, employmentType, experienceLevel, requiredSkills, preferredSkills);

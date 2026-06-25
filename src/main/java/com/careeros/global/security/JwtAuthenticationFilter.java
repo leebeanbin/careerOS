@@ -14,6 +14,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.careeros.domain.user.entity.UserRole;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -57,12 +59,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     MDC.put("userId", String.valueOf(userId));
                 }
 
-                com.careeros.domain.user.entity.UserRole role = 
-                        (com.careeros.domain.user.entity.UserRole) request.getAttribute("test-user-role");
+                UserRole role = (UserRole) request.getAttribute("test-user-role");
                 if (role == null) {
                     String roleHeader = request.getHeader("X-User-Role");
-                    role = (roleHeader != null) ? com.careeros.domain.user.entity.UserRole.valueOf(roleHeader) 
-                                                : com.careeros.domain.user.entity.UserRole.USER;
+                    role = (roleHeader != null) ? UserRole.valueOf(roleHeader) : UserRole.USER;
                 }
 
                 // Always authenticate so Spring Security lets the request through;
@@ -89,7 +89,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             Long userId = tokenProvider.parseUserId(token);
-            com.careeros.domain.user.entity.UserRole role = tokenProvider.parseUserRole(token);
+            UserRole role = tokenProvider.parseUserRole(token);
             if (!redisTokenRepository.isAccessTokenValid(userId, token)) {
                 sendUnauthorized(response);
                 return;
@@ -120,9 +120,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return null;
     }
 
-    private void setAuthentication(Long userId, com.careeros.domain.user.entity.UserRole role) {
-        org.springframework.security.core.authority.SimpleGrantedAuthority authority =
-                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role.name());
+    private void setAuthentication(Long userId, UserRole role) {
+        SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + role.name());
         UsernamePasswordAuthenticationToken auth =
                 new UsernamePasswordAuthenticationToken(userId, null, List.of(authority));
         SecurityContextHolder.getContext().setAuthentication(auth);

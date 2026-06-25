@@ -1,5 +1,6 @@
 package com.careeros.global.security;
 
+import com.careeros.domain.user.entity.UserRole;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -35,7 +36,7 @@ public class JwtTokenProvider implements TokenProvider {
     }
 
     @Override
-    public String generateToken(Long userId, com.careeros.domain.user.entity.UserRole role) {
+    public String generateToken(Long userId, UserRole role) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessTokenValidityMs);
         return Jwts.builder()
@@ -59,14 +60,14 @@ public class JwtTokenProvider implements TokenProvider {
     }
 
     @Override
-    public com.careeros.domain.user.entity.UserRole parseUserRole(String token) {
+    public UserRole parseUserRole(String token) {
         String role = Jwts.parser()
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload()
                 .get("role", String.class);
-        return com.careeros.domain.user.entity.UserRole.valueOf(role);
+        return UserRole.valueOf(role);
     }
 
     @Override

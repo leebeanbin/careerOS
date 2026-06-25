@@ -1,5 +1,6 @@
 package com.careeros.domain.job.repository;
 
+import com.careeros.domain.job.dto.JobAdminSearchQuery;
 import com.careeros.domain.job.dto.JobSearchQuery;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.entity.JobStatus;
@@ -154,7 +155,7 @@ public class MongoJobRepository implements JobRepository {
     }
 
     @Override
-    public List<Job> searchJobsForAdmin(com.careeros.domain.job.dto.JobAdminSearchQuery query, String lastId, int limit) {
+    public List<Job> searchJobsForAdmin(JobAdminSearchQuery query, String lastId, int limit) {
         List<Criteria> criteriaList = new ArrayList<>();
 
         if (query.status() != null) {

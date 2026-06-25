@@ -5,6 +5,8 @@ package com.careeros.domain.resume.service;
  * Used by ResumeAnalysisValidator to verify the raw AI response
  * contains required top-level keys before field-level validation.
  */
+import java.util.List;
+
 public final class ResumeExtractionSchema {
 
     private ResumeExtractionSchema() {}
@@ -66,6 +68,6 @@ public final class ResumeExtractionSchema {
             """;
 
     /** Required top-level JSON keys that must be present in AI output. */
-    public static final java.util.List<String> REQUIRED_KEYS =
-            java.util.List.of("extractedSkillNames", "workExperiences");
+    public static final List<String> REQUIRED_KEYS =
+            List.of("extractedSkillNames", "workExperiences");
 }
