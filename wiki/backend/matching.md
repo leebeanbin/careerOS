@@ -149,7 +149,6 @@ TTL:   30분
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| MatchService 단위 테스트 (calculateMatch 분기) | 높음 |
 | MatchRecalculationWorker (nack, jobId=null) | 중 |
 | MatchEventListener (stale 마킹 + 큐잉) | 중 |
 | MatchCleanupScheduler | 낮음 |
