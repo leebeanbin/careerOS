@@ -81,6 +81,9 @@ public class AuthServiceImpl implements AuthService {
         String newAccessToken  = tokenProvider.generateToken(userId, user.getRole());
         String newRefreshToken = UUID.randomUUID().toString();
 
+        // TODO [P1]: token rotation race — two concurrent requests with the same refreshToken both
+        //  pass isRefreshTokenValid, the second delete/save invalidates the first new token → silent logout.
+        //  Fix: atomic Lua script for check-and-rotate (SET NX old-token → delete → save new).
         redisTokenRepository.saveAccessToken(userId, newAccessToken);
         redisTokenRepository.deleteRefreshToken(userId);
         redisTokenRepository.saveRefreshToken(userId, newRefreshToken);

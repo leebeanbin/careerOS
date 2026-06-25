@@ -4,6 +4,7 @@ import com.careeros.global.ai.AiCallException;
 import com.careeros.global.common.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -84,6 +85,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(ApiResponse.error(ErrorCode.AI_CALL_FAILED.getCode(),
                         ErrorCode.AI_CALL_FAILED.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation - traceId={}", traceId(), e);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(ErrorCode.INVALID_REQUEST.getCode(), "이미 존재하는 데이터입니다."));
     }
 
     @ExceptionHandler(Exception.class)
