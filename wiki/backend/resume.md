@@ -143,8 +143,6 @@ DELETE /{resumeId}
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
 | ResumeAnalysisWorker (nack 경로, 메시지 파싱 실패) | 중 |
-| ResumeEventListener (enqueue 실패 시 로깅 검증) | 낮음 |
-| download 엔드포인트 (Content-Disposition 헤더 검증) | 낮음 |
 | Repository (MongoResumeRepository) 통합 테스트 | 중 |
 
 ---

@@ -229,8 +229,6 @@ Atlas Search is used first for keyword relevance; vector search supplements it f
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| findSimilarJobs 엔드포인트 컨트롤러 테스트 | 낮음 |
-| getSavedJobs cursor pagination 커버리지 추가 | 낮음 |
 | JobNormalizationWorker (nack, NEEDS_REVIEW 처리) | 중 |
 
 ---

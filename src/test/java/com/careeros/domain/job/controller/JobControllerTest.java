@@ -155,4 +155,35 @@ class JobControllerTest {
                         .with(SecurityTestSupport.withUser(1L, com.careeros.domain.user.entity.UserRole.USER)))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void findSimilarJobs_returns200WithList() throws Exception {
+        when(jobService.findSimilarJobs(eq("job-1"), any(), anyInt()))
+                .thenReturn(List.of(
+                        new JobDto.SearchItem("job-2", "Frontend Engineer", "Corp",
+                                "US", "REMOTE", "FULL_TIME", "GREENHOUSE",
+                                null, true, null)));
+
+        mockMvc.perform(get("/api/v1/jobs/job-1/similar")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].jobId").value("job-2"));
+    }
+
+    @Test
+    void getSavedJobs_returns200WithCursor() throws Exception {
+        when(jobService.getSavedJobs(any(), any(), anyInt()))
+                .thenReturn(new CursorResponse<>(
+                        List.of(new JobDto.SearchItem("job-1", "Backend Engineer", "Corp",
+                                "KR", "HYBRID", "FULL_TIME", "GREENHOUSE",
+                                null, true, null)),
+                        "cursor-token", true));
+
+        mockMvc.perform(get("/api/v1/jobs/saved")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].jobId").value("job-1"))
+                .andExpect(jsonPath("$.data.hasNext").value(true))
+                .andExpect(jsonPath("$.data.nextCursor").value("cursor-token"));
+    }
 }

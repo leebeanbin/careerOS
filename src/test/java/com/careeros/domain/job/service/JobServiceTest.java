@@ -187,6 +187,25 @@ class JobServiceTest {
         assertThat(result.items().get(0).title()).isEqualTo("Backend Engineer");
     }
 
+    @Test
+    void getSavedJobs_hasNextPage_returnsCursorAndHasNext() {
+        // Request size=2, return 3 items → hasNext=true
+        Job j1 = buildJob("j1", "E1");
+        Job j2 = buildJob("j2", "E2");
+        Job j3 = buildJob("j3", "E3");
+        SavedJob s1 = SavedJob.of(1L, "j1");
+        SavedJob s2 = SavedJob.of(1L, "j2");
+        SavedJob s3 = SavedJob.of(1L, "j3");
+        when(savedJobRepository.findByUserIdWithCursor(1L, null, 3)).thenReturn(List.of(s1, s2, s3));
+        when(jobRepository.findByIds(any())).thenReturn(List.of(j1, j2));
+        when(matchRepository.findByUserIdAndJobIdIn(any(), any())).thenReturn(List.of());
+
+        var result = jobService.getSavedJobs(1L, null, 2);
+
+        assertThat(result.hasNext()).isTrue();
+        assertThat(result.items()).hasSize(2);
+    }
+
     private void setId(Job job, String id) {
         try {
             Field f = Job.class.getDeclaredField("id");

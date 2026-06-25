@@ -31,6 +31,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -224,5 +226,18 @@ class ResumeControllerTest {
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("C003"));
+    }
+
+    @Test
+    void download_returnsOkWithContentDispositionHeader() throws Exception {
+        byte[] pdfBytes = "fake-pdf".getBytes();
+        when(resumeService.downloadResume(1L, "r1"))
+                .thenReturn(new ResumeDto.DownloadData("my-resume.pdf", pdfBytes));
+
+        mockMvc.perform(get("/api/v1/resumes/r1/download")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition", containsString("my-resume.pdf")));
     }
 }

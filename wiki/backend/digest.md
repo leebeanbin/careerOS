@@ -138,7 +138,7 @@ AiEnrichDigestStep.enrichCard(card, scoredJob, candidateSummary):
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| DailyDigestScheduler (스케줄러 비활성 시 미실행) | 낮음 |
+
 
 ---
 
