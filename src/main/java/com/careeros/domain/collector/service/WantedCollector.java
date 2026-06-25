@@ -1,5 +1,6 @@
 package com.careeros.domain.collector.service;
 
+import com.careeros.global.common.ContentHash;
 import com.careeros.domain.collector.dto.CollectionResult;
 import com.careeros.domain.collector.dto.JobCollectionRequest;
 import com.careeros.domain.collector.dto.RawJobPayload;
@@ -15,11 +16,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 
 /**
@@ -110,7 +108,7 @@ public class WantedCollector implements JobCollector {
         String jobUrl = "https://www.wanted.co.kr/wd/" + sourceJobId;
         String description = job.path("position").asText("") + " " + job.path("job_category").path("name").asText("");
         String rawJson = objectMapper.writeValueAsString(job);
-        String contentHash = sha256(rawJson);
+        String contentHash = ContentHash.sha256(rawJson);
 
         return new RawJobPayload(
                 source(),
@@ -125,11 +123,5 @@ public class WantedCollector implements JobCollector {
                 rawJson,
                 LocalDateTime.now()
         );
-    }
-
-    private String sha256(String input) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(input.getBytes(StandardCharsets.UTF_8));
-        return Base64.getEncoder().encodeToString(digest);
     }
 }

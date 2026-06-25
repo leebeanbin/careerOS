@@ -1,5 +1,6 @@
 package com.careeros.domain.collector.service;
 
+import com.careeros.global.common.ContentHash;
 import com.careeros.domain.collector.dto.CollectionResult;
 import com.careeros.domain.collector.dto.JobCollectionRequest;
 import com.careeros.domain.collector.dto.RawJobPayload;
@@ -13,11 +14,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 
 @Slf4j
@@ -71,7 +69,7 @@ public class GreenhouseCollector implements JobCollector {
         String content = job.path("content").asText("");
         String appUrl = job.path("absolute_url").asText();
         String rawJson = objectMapper.writeValueAsString(job);
-        String contentHash = sha256(content);
+        String contentHash = ContentHash.sha256(content);
 
         return new RawJobPayload(
                 source(),
@@ -86,11 +84,5 @@ public class GreenhouseCollector implements JobCollector {
                 rawJson,
                 LocalDateTime.now()
         );
-    }
-
-    private String sha256(String input) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(input.getBytes(StandardCharsets.UTF_8));
-        return Base64.getEncoder().encodeToString(digest);
     }
 }
