@@ -141,7 +141,6 @@ TTL:       Redis CacheManager 기본 TTL (설정 값에 따름)
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| AuditEventListener (이벤트 수신 → recordActivity 호출 검증) | 중 |
 | getAiCallHistory 커서 페이지네이션 (cursor decode, hasNext) | 중 |
 | getStats 캐시 스탈 (TTL 미설정 시) | 중 |
 | ActivityLog 미조회 API (향후 조회 기능 추가 시) | 낮음 |
