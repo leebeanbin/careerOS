@@ -12,6 +12,7 @@ import com.careeros.global.common.CursorRequest;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
+import com.careeros.global.lock.DistributedLock;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -40,6 +42,8 @@ public class AdvisorServiceImpl implements AdvisorService {
     private String advisorQueueKey;
 
     @Override
+    @DistributedLock(key = "'lock:advisor-report:' + #userId", leaseTime = 5000)
+    @Transactional
     public AdvisorDto.TriggerResponse triggerReport(Long userId, String reason) {
         if (reportRepository.existsByUserIdAndStatus(userId, ReportStatus.GENERATING)) {
             throw new DomainException(ErrorCode.ADVISOR_REPORT_ALREADY_GENERATING);

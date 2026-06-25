@@ -14,6 +14,7 @@ import com.careeros.domain.github.repository.GithubSyncStatusRepository;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
+import com.careeros.global.lock.DistributedLock;
 import com.careeros.global.security.AesTokenEncryptor;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -96,6 +97,7 @@ public class GithubServiceImpl implements GithubService {
     }
 
     @Override
+    @DistributedLock(key = "'lock:github-sync:' + #userId", leaseTime = 30000)
     @Transactional
     public GithubDto.SyncResponse startSync(Long userId, boolean force) {
         profileRepository.getByUserIdOrThrow(userId); // validate connected
