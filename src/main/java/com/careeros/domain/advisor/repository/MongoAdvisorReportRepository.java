@@ -1,6 +1,7 @@
 package com.careeros.domain.advisor.repository;
 
 import com.careeros.domain.advisor.entity.AdvisorReport;
+import com.careeros.domain.advisor.entity.ReportStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -25,6 +26,13 @@ public class MongoAdvisorReportRepository implements AdvisorReportRepository {
     @Override
     public Optional<AdvisorReport> findById(String id) {
         return Optional.ofNullable(mongoTemplate.findById(id, AdvisorReport.class));
+    }
+
+    @Override
+    public boolean existsByUserIdAndStatus(Long userId, ReportStatus status) {
+        return mongoTemplate.exists(
+                Query.query(Criteria.where("userId").is(userId).and("status").is(status)),
+                AdvisorReport.class);
     }
 
     @Override

@@ -10,6 +10,8 @@ import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
 import com.careeros.global.common.CursorRequest;
 import com.careeros.global.common.RedisQueueConsumer;
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,9 @@ public class AdvisorServiceImpl implements AdvisorService {
 
     @Override
     public AdvisorDto.TriggerResponse triggerReport(Long userId, String reason) {
+        if (reportRepository.existsByUserIdAndStatus(userId, ReportStatus.GENERATING)) {
+            throw new DomainException(ErrorCode.ADVISOR_REPORT_ALREADY_GENERATING);
+        }
         AdvisorReport report = reportRepository.save(
                 AdvisorReport.generating(userId, reason != null ? reason : "MANUAL"));
         enqueueReport(report.getId(), userId, reason);
