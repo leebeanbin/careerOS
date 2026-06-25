@@ -1,16 +1,26 @@
 package com.careeros.domain.user.service;
 
 import com.careeros.domain.user.dto.UserDto;
+import com.careeros.domain.user.dto.UserSearchQuery;
 import com.careeros.domain.user.entity.User;
 import com.careeros.domain.user.event.UserDeactivatedEvent;
 import com.careeros.domain.user.event.UserUpdatedEvent;
 import com.careeros.domain.user.repository.UserRepository;
+import com.careeros.global.common.CursorEncoder;
+import com.careeros.domain.user.entity.UserRole;
+import com.careeros.domain.user.entity.UserStatus;
+import com.careeros.global.common.CursorRequest;
+import com.careeros.global.common.CursorResponse;
 import com.careeros.global.security.RedisTokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static com.careeros.domain.user.dto.UserDto.*;
 
 @Service
 @RequiredArgsConstructor
@@ -23,19 +33,19 @@ public class UserServiceImpl implements UserService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
-    public UserDto.ProfileResponse getMe(Long userId) {
+    public ProfileResponse getMe(Long userId) {
         User user = userRepository.getByIdOrThrow(userId);
-        return UserDto.ProfileResponse.from(user);
+        return ProfileResponse.from(user);
     }
 
     @Override
     @Transactional
-    public UserDto.UpdateResponse updateMe(Long userId, UserDto.UpdateRequest request) {
+    public UpdateResponse updateMe(Long userId, UpdateRequest request) {
         User user = userRepository.getByIdOrThrow(userId);
-        user.applyPatch(request.name(), null);
+        user.applyPatch(request.name(), request.profileImageUrl());
         User saved = userRepository.save(user);
         eventPublisher.publishEvent(new UserUpdatedEvent(saved.getId()));
-        return UserDto.UpdateResponse.from(saved);
+        return UpdateResponse.from(saved);
     }
 
     @Override
@@ -49,37 +59,37 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public com.careeros.global.common.CursorResponse<UserDto.AdminUserResponse> getUsers(
-            com.careeros.domain.user.dto.UserSearchQuery query) {
-        com.careeros.global.common.CursorRequest cursorRequest = query.cursorRequest();
-        String decoded = com.careeros.global.common.CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
+    public CursorResponse<AdminUserResponse> getUsers(
+            UserSearchQuery query) {
+        CursorRequest cursorRequest = query.cursorRequest();
+        String decoded = CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
         Long lastId = decoded != null ? Long.parseLong(decoded) : null;
-        java.util.List<User> users = userRepository.searchUsers(query, lastId, cursorRequest.size() + 1);
-        return com.careeros.global.common.CursorResponse.paginate(users, cursorRequest.size(),
-                u -> com.careeros.global.common.CursorEncoder.encode(String.valueOf(u.getId())),
-                UserDto.AdminUserResponse::from);
+        List<User> users = userRepository.searchUsers(query, lastId, cursorRequest.size() + 1);
+        return CursorResponse.paginate(users, cursorRequest.size(),
+                u -> CursorEncoder.encode(String.valueOf(u.getId())),
+                AdminUserResponse::from);
     }
 
     @Override
-    public UserDto.AdminUserResponse getUser(Long userId) {
-        return UserDto.AdminUserResponse.from(userRepository.getByIdOrThrow(userId));
+    public AdminUserResponse getUser(Long userId) {
+        return AdminUserResponse.from(userRepository.getByIdOrThrow(userId));
     }
 
     @Override
     @Transactional
-    public UserDto.AdminUserResponse updateUserRole(Long userId, com.careeros.domain.user.entity.UserRole role) {
+    public AdminUserResponse updateUserRole(Long userId, UserRole role) {
         User user = userRepository.getByIdOrThrow(userId);
         user.changeRole(role);
         User saved = userRepository.save(user);
-        return UserDto.AdminUserResponse.from(saved);
+        return AdminUserResponse.from(saved);
     }
 
     @Override
     @Transactional
-    public UserDto.AdminUserResponse updateUserStatus(Long userId, com.careeros.domain.user.entity.UserStatus status) {
+    public AdminUserResponse updateUserStatus(Long userId, UserStatus status) {
         User user = userRepository.getByIdOrThrow(userId);
         user.changeStatus(status);
         User saved = userRepository.save(user);
-        return UserDto.AdminUserResponse.from(saved);
+        return AdminUserResponse.from(saved);
     }
 }

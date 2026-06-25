@@ -1,7 +1,10 @@
 package com.careeros.domain.user.dto;
 
 import com.careeros.domain.user.entity.User;
+import com.careeros.domain.user.entity.UserRole;
+import com.careeros.domain.user.entity.UserStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
@@ -12,6 +15,7 @@ public class UserDto {
             Long userId,
             String email,
             String name,
+            String profileImageUrl,
             String status,
             LocalDateTime createdAt
     ) {
@@ -20,6 +24,7 @@ public class UserDto {
                     user.getId(),
                     user.getEmail(),
                     user.getName(),
+                    user.getProfileImageUrl(),
                     user.getStatus().name(),
                     user.getCreatedAt()
             );
@@ -27,7 +32,8 @@ public class UserDto {
     }
 
     public record UpdateRequest(
-            @NotBlank @Size(max = 100) String name
+            @NotBlank @Size(max = 100) String name,
+            String profileImageUrl
     ) {}
 
     public record UpdateResponse(
@@ -62,10 +68,10 @@ public class UserDto {
     }
 
     public record UpdateRoleRequest(
-            @NotBlank String role
+            @NotNull UserRole role
     ) {}
 
     public record UpdateStatusRequest(
-            @NotBlank String status
+            @NotNull UserStatus status
     ) {}
 }

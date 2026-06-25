@@ -26,6 +26,9 @@ public class User {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column
+    private String profileImageUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private UserStatus status;
@@ -67,6 +70,9 @@ public class User {
     public void applyPatch(String name, String profileImageUrl) {
         if (name != null && !name.isBlank()) {
             this.name = name;
+        }
+        if (profileImageUrl != null) {
+            this.profileImageUrl = profileImageUrl;
         }
         this.updatedAt = LocalDateTime.now();
     }
