@@ -14,6 +14,7 @@ import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.global.ai.EmbeddingClient;
 import com.careeros.global.common.CursorEncoder;
 import com.careeros.global.common.CursorResponse;
+import com.careeros.global.common.EnumUtils;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -229,16 +230,16 @@ public class JobServiceImpl implements JobService {
     @Override
     @org.springframework.transaction.annotation.Transactional
     public JobDto.AdminJobItem createJob(JobDto.CreateJobRequest req) {
-        com.careeros.domain.job.entity.RoleCategory roleCategory = parseEnum(
+        com.careeros.domain.job.entity.RoleCategory roleCategory = EnumUtils.parse(
                 com.careeros.domain.job.entity.RoleCategory.class, req.roleCategory(),
                 com.careeros.domain.job.entity.RoleCategory.UNKNOWN);
-        com.careeros.domain.job.entity.RemoteType remoteType = parseEnum(
+        com.careeros.domain.job.entity.RemoteType remoteType = EnumUtils.parse(
                 com.careeros.domain.job.entity.RemoteType.class, req.remoteType(),
                 com.careeros.domain.job.entity.RemoteType.UNKNOWN);
-        com.careeros.domain.job.entity.EmploymentType employmentType = parseEnum(
+        com.careeros.domain.job.entity.EmploymentType employmentType = EnumUtils.parse(
                 com.careeros.domain.job.entity.EmploymentType.class, req.employmentType(),
                 com.careeros.domain.job.entity.EmploymentType.UNKNOWN);
-        com.careeros.domain.job.entity.ExperienceLevel experienceLevel = parseEnum(
+        com.careeros.domain.job.entity.ExperienceLevel experienceLevel = EnumUtils.parse(
                 com.careeros.domain.job.entity.ExperienceLevel.class, req.experienceLevel(),
                 com.careeros.domain.job.entity.ExperienceLevel.UNKNOWN);
 
@@ -256,8 +257,4 @@ public class JobServiceImpl implements JobService {
         );
     }
 
-    private <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
-        if (value == null || value.isBlank()) return fallback;
-        try { return Enum.valueOf(type, value.toUpperCase()); } catch (IllegalArgumentException e) { return fallback; }
-    }
 }

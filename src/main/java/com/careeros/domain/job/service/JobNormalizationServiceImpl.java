@@ -6,6 +6,7 @@ import com.careeros.domain.job.event.JobNormalizedEvent;
 import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.job.repository.RawJobRepository;
 import com.careeros.global.ai.AiStructuredExtractor;
+import com.careeros.global.common.EnumUtils;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,10 +55,10 @@ public class JobNormalizationServiceImpl implements JobNormalizationService {
     }
 
     private Job upsertJob(RawJob rawJob, NormalizedJobData data) {
-        RoleCategory roleCategory = parseEnum(RoleCategory.class, data.roleCategory(), RoleCategory.UNKNOWN);
-        RemoteType remoteType = parseEnum(RemoteType.class, data.remoteType(), RemoteType.UNKNOWN);
-        EmploymentType employmentType = parseEnum(EmploymentType.class, data.employmentType(), EmploymentType.UNKNOWN);
-        ExperienceLevel experienceLevel = parseEnum(ExperienceLevel.class, data.experienceLevel(), ExperienceLevel.UNKNOWN);
+        RoleCategory roleCategory = EnumUtils.parse(RoleCategory.class, data.roleCategory(), RoleCategory.UNKNOWN);
+        RemoteType remoteType = EnumUtils.parse(RemoteType.class, data.remoteType(), RemoteType.UNKNOWN);
+        EmploymentType employmentType = EnumUtils.parse(EmploymentType.class, data.employmentType(), EmploymentType.UNKNOWN);
+        ExperienceLevel experienceLevel = EnumUtils.parse(ExperienceLevel.class, data.experienceLevel(), ExperienceLevel.UNKNOWN);
 
         List<JobSkill> requiredSkills = data.requiredSkills().stream()
                 .map(JobSkill::required)
@@ -91,13 +92,4 @@ public class JobNormalizationServiceImpl implements JobNormalizationService {
                 )));
     }
 
-    private <T extends Enum<T>> T parseEnum(Class<T> type, String value, T fallback) {
-        if (value == null || value.isBlank()) return fallback;
-        try {
-            return Enum.valueOf(type, value.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            log.warn("Unknown enum value '{}' for {}, using fallback {}", value, type.getSimpleName(), fallback);
-            return fallback;
-        }
-    }
 }
