@@ -44,7 +44,7 @@ class UserControllerTest {
     @Test
     void getMe_success_returns200() throws Exception {
         when(userService.getMe(1L))
-                .thenReturn(new UserDto.ProfileResponse(1L, "user@example.com", "User", "ACTIVE", null));
+                .thenReturn(new UserDto.ProfileResponse(1L, "user@example.com", "User", null, "ACTIVE", null));
 
         mockMvc.perform(get("/api/v1/users/me")
                         .with(SecurityTestSupport.withUser(1L)))
@@ -75,12 +75,13 @@ class UserControllerTest {
     }
 
     @Test
-    void deleteMe_returns204() throws Exception {
+    void deleteMe_returns200() throws Exception {
         doNothing().when(userService).deleteMe(1L);
 
         mockMvc.perform(delete("/api/v1/users/me")
                         .with(SecurityTestSupport.withUser(1L)))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("계정이 비활성화되었습니다."));
     }
 
     @Test

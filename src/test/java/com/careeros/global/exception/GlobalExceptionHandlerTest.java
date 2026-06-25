@@ -62,7 +62,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void getMe_returnsOk() throws Exception {
         when(userService.getMe(1L)).thenReturn(
-                new UserDto.ProfileResponse(1L, "test@test.com", "홍길동", "ACTIVE", LocalDateTime.now())
+                new UserDto.ProfileResponse(1L, "test@test.com", "홍길동", null, "ACTIVE", LocalDateTime.now())
         );
 
         mockMvc.perform(get("/api/v1/users/me")

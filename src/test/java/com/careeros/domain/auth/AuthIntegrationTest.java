@@ -160,7 +160,8 @@ class AuthIntegrationTest extends BaseIntegrationTest {
         // delete
         mockMvc.perform(delete("/api/v1/users/me")
                         .header("X-User-Id", userId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("계정이 비활성화되었습니다."));
 
         // subsequent GET returns DEACTIVATED
         mockMvc.perform(get("/api/v1/users/me")
