@@ -2,9 +2,12 @@ package com.careeros.domain.match.event;
 
 import com.careeros.domain.candidate.event.CandidateGraphUpdatedEvent;
 import com.careeros.domain.job.event.JobNormalizedEvent;
+import com.careeros.domain.match.entity.Match;
 import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.domain.match.repository.RedisMatchCacheRepository;
 import com.careeros.global.common.RedisQueueConsumer;
+
+import java.util.List;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +36,10 @@ public class MatchEventListener {
     public void onCandidateGraphUpdated(CandidateGraphUpdatedEvent event) {
         Long userId = event.userId();
         matchRepository.markStaleByUserId(userId);
-        matchCacheRepository.invalidate(userId); // evict top-match Redis cache
-        enqueueRecalculation(userId, null, "GRAPH_UPDATED");
-        log.debug("Matches marked stale and recalculation queued for userId={}", userId);
+        matchCacheRepository.invalidate(userId);
+        List<Match> stale = matchRepository.findByUserId(userId);
+        stale.forEach(m -> enqueueRecalculation(userId, m.getJobId(), "GRAPH_UPDATED"));
+        log.debug("Matches marked stale and {} recalculation(s) queued for userId={}", stale.size(), userId);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
