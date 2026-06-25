@@ -7,6 +7,7 @@ import com.careeros.domain.resume.event.ResumeUploadedEvent;
 import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
+import com.careeros.global.lock.DistributedLock;
 import com.careeros.global.storage.FileStorage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,7 @@ public class ResumeServiceImpl implements ResumeService {
 
     private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
     private static final String ALLOWED_CONTENT_TYPE = "application/pdf";
+    private static final int MAX_RESUME_COUNT = 10;
 
     private final ResumeRepository resumeRepository;
     private final FileStorage fileStorage;
@@ -35,6 +37,10 @@ public class ResumeServiceImpl implements ResumeService {
     @Override
     public ResumeDto.UploadResponse uploadResume(Long userId, MultipartFile file) {
         validateFile(file);
+
+        if (resumeRepository.findAllByUserId(userId).size() >= MAX_RESUME_COUNT) {
+            throw new DomainException(ErrorCode.INVALID_REQUEST, "이력서는 최대 " + MAX_RESUME_COUNT + "개까지 등록할 수 있습니다.");
+        }
 
         byte[] bytes;
         try {
@@ -76,6 +82,7 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     @Override
+    @DistributedLock(key = "'lock:resume-active:' + #userId")
     public ResumeDto.SetActiveResponse setActive(Long userId, String resumeId) {
         Resume resume = resumeRepository.getByIdOrThrow(resumeId);
         resume.assertOwnership(userId);
