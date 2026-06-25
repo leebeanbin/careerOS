@@ -138,9 +138,6 @@ AiEnrichDigestStep.enrichCard(card, scoredJob, candidateSummary):
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| ScoreJobsForAllUsersStep (빈 newJobs, TOP_N 정렬) | 중 |
-| FormatDigestStep (matchedSkills/missingSkills 분류, 그래프 없음) | 중 |
-| PostToWebhookStep (send 실패 시 JobDigestRecord 미저장 검증) | 중 |
 | DailyDigestScheduler (스케줄러 비활성 시 미실행) | 낮음 |
 
 ---
