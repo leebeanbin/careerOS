@@ -137,5 +137,5 @@ TaxonomyService.findSkillByAlias(rawName)
 | # | 제약 | 영향 | 권장 조치 |
 |---|------|------|-----------|
 | 1 | `findByAliasIgnoreCase` N+1 (호출처: CandidateGraphBuilder) | CandidateGraph rebuild 성능 저하 | `findAllByAliasIn(List<String>)` 배치 조회 메서드 추가 |
-| 2 | `findAll()` — 택소노미 대규모 확장 시 OOM | 전체 스킬/역할 메모리 로드 | 페이지네이션 또는 `@Cacheable` 적용 |
+| 2 | `findAll()` — 택소노미 대규모 확장 시 OOM | 전체 스킬/역할 메모리 로드 | `@Cacheable` 적용 완료 ✅. 수백 건 이상으로 확장 시 커서 페이지네이션 추가 고려 |
 | 3 | 택소노미 변경 시 전체 rebuild 운영 절차 없음 | 스킬 추가/삭제 후 기존 CandidateGraph 불일치 | 배치 rebuild 스크립트 + 진행률 추적 |

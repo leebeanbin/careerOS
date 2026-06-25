@@ -18,28 +18,7 @@ AI(gpt-4o) 우선, 실패 시 rule-based fallback 자동 전환.
 
 ---
 
-## Purpose
-
-Present CareerOS as a personal career consultant — practical, evidence-based, not generic.
-
-## Inputs
-
-- Candidate Graph (must be active and ready).
-- Top matches (from MatchRepository).
-- Skill gaps (from SkillGapAnalyzer).
-- Market statistics (from MarketStatsService).
-
-## Outputs
-
-- Dashboard summary.
-- Recommended jobs.
-- Apply-now list.
-- Missing skills with priority.
-- Next actions.
-
----
-
-## AdvisorReport Aggregate Flow
+## AdvisorReport 생성 플로우
 
 Generation is always asynchronous. The API endpoint returns immediately; the report is delivered via event.
 
@@ -71,48 +50,45 @@ Advisor report generation must not block the API request — it is always async.
 
 ---
 
-## AI Model and Failure Handling
+## AI 모델 및 실패 처리
 
-| Attribute | Value |
+| 속성 | 값 |
 |---|---|
-| Model | `gpt-4o` |
-| Use case label | `ADVISOR_REPORT` |
-| Output format | Structured JSON (schema validated before domain assembly) |
-| Timeout | Configurable via `app.ai.advisor.timeout-ms` (default 30 s) |
-| Failure types handled | `TIMEOUT`, `RATE_LIMIT`, `INVALID_JSON`, `SCHEMA_VALIDATION_FAILED` |
+| 모델 | `gpt-4o` |
+| 유스케이스 레이블 | `ADVISOR_REPORT` |
+| 출력 형식 | 구조화된 JSON (스키마 검증 후 도메인 조립) |
+| 타임아웃 | `app.ai.advisor.timeout-ms` (기본 30초) |
+| 처리 실패 유형 | `TIMEOUT`, `RATE_LIMIT`, `INVALID_JSON`, `SCHEMA_VALIDATION_FAILED` |
 
-On any AI failure:
-1. Log at ERROR with `useCase=ADVISOR_REPORT`, `model=gpt-4o`, `failureType`, `traceId`.
-2. Record `AiCallHistory` with `result=FAILED`.
-3. Increment `careeros.ai.call.total{useCase=ADVISOR_REPORT, result=failed}`.
-4. Delegate immediately to `RuleBasedAdvisorFallback` — do not surface an error state to the user.
+AI 실패 시:
+1. `useCase=ADVISOR_REPORT`, `model=gpt-4o`, `failureType`, `traceId`로 ERROR 로그.
+2. `AiCallHistory` result=FAILED 기록.
+3. `careeros.ai.call.total{useCase=ADVISOR_REPORT, result=failed}` 메트릭 증가.
+4. 즉시 `RuleBasedAdvisorFallback`으로 위임 — 사용자에게 에러 상태 미노출.
 
 ---
 
 ## RuleBasedAdvisorFallback
 
-`RuleBasedAdvisorFallback` produces a deterministic, conservative report when AI is unavailable.
+AI 불가 시 결정론적·보수적 리포트 생성.
 
-### Fallback Rules
-
-| Output field | Rule |
+| 출력 필드 | 규칙 |
 |---|---|
-| `headline` | Primary role category from `CandidateGraph.primaryRole` |
-| `summary` | Fixed template: "Based on your profile, here are your next recommended actions." |
-| `recommendedJobs` | Top 5 matches by score from `MatchRepository` (no AI narrative) |
-| `applyNowList` | Matches with `score > 70` and `job.applyUrl != null` |
-| `missingSkills` | `SkillGapResult.topPriority()` — ordered by priority, at most 5 items |
-| `nextActions` | Top 3 missing skills → each becomes `NextAction(priority=HIGH, type=SKILL_GAP)` |
-| `reportType` | `RULE_BASED` (visible to client, so UI can show "simplified view" badge) |
+| `headline` | `CandidateGraph.primaryRole` 역할 카테고리 |
+| `summary` | 고정 템플릿: "Based on your profile, here are your next recommended actions." |
+| `recommendedJobs` | `MatchRepository` 상위 5개 (AI 내러티브 없음) |
+| `applyNowList` | score > 70 && job.applyUrl != null 매칭 |
+| `missingSkills` | `SkillGapResult.topPriority()` — 우선순위 순, 최대 5개 |
+| `nextActions` | 상위 3개 누락 스킬 → `NextAction(priority=HIGH, type=SKILL_GAP)` |
+| `reportType` | `RULE_BASED` — 클라이언트 "simplified view" 배지 표시용 |
 
-### Invariants
+불변 규칙:
+- 후보자가 보유하지 않은 스킬 발명 금지.
+- match 목록에 없는 채용 공고 발명 금지.
+- 합격 확률 추정 포함 금지.
+- `MarketStats` 미제공 시 시장 내러티브 포함 금지.
 
-- Never invent skills the candidate does not have.
-- Never invent job openings not present in the match list.
-- Do not include acceptance probability estimates.
-- Do not include market narrative that requires live data if `MarketStats` are unavailable.
-
-The fallback path must record `careeros.advisor.generation.total{type=rule_based}` to distinguish it from AI-generated reports in dashboards.
+폴백 경로는 `careeros.advisor.generation.total{type=rule_based}` 메트릭으로 AI 생성과 구분.
 
 ---
 
@@ -164,44 +140,40 @@ If `reportType = RULE_BASED`, the notification payload includes `"simplified": t
 
 ---
 
-## List Reports Endpoint
+## 리포트 목록 플로우
 
-```text
+```
 GET /api/v1/advisor/reports
-  -> load paginated AdvisorReport list for userId, ordered by createdAt DESC
-  -> return AdvisorReportListDto {
-       reports: [{ reportId, reportType, createdAt, stale }],
-       page, size, totalElements
-     }
+  → userId 기준 AdvisorReport 목록 (createdAt DESC)
+  → 응답: { reports: [{reportId, reportType, createdAt, stale}], page, size, totalElements }
 ```
 
-- `reportType` is either `AI` or `RULE_BASED`.
-- `stale` is `true` when the report's `createdAt` predates the most recent `CandidateGraphUpdatedEvent` or `MatchCalculatedEvent` for the user.
-- Reports are never deleted; the list accumulates over time to support history review.
-- Default page size: 10. Maximum page size: 50.
+- `reportType`: `AI` 또는 `RULE_BASED`.
+- `stale`: report.createdAt < 최근 CandidateGraphUpdatedEvent 또는 MatchCalculatedEvent 시각이면 `true`.
+- 리포트 삭제 없음 — 이력 목록 누적.
+- 기본 page size: 10. 최대: 50.
 
-## Staleness
+## Staleness (최신성)
 
-Advisor report is stale when:
-- Candidate Graph version changed.
-- New strong match appeared.
-- Market stats refreshed.
-- User manually requests refresh.
+리포트가 stale인 조건:
+- CandidateGraph 버전 변경 (이력서/GitHub 재분석).
+- 새로운 강력 매칭 발생.
+- 사용자 수동 refresh 요청.
 
-Stale reports are not deleted — they remain visible until the new report is generated. Clients receive a `stale: true` flag in `AdvisorDashboardDto` when the cached report predates the last `CandidateGraphUpdatedEvent` or `MatchCalculatedEvent`.
+Stale 리포트는 삭제하지 않음 — 신규 리포트 생성까지 기존 내용 유지. 클라이언트는 `AdvisorDashboardDto.stale=true`로 판별.
 
 ---
 
-## Rules
+## 어드바이저 규칙
 
-- Never invent candidate skills.
-- Never invent job openings.
-- Do not promise acceptance probability.
-- Always cite evidence or match data.
-- Use rule-based fallback when AI fails, not an error state.
-- Advisor report generation must not block the API request — generate async if slow.
-- AI calls must use structured output schema and validate before domain assembly.
-- `reportType` must always be set (`AI` or `RULE_BASED`) and persisted.
+- 후보자가 보유하지 않은 스킬 발명 금지.
+- match 목록에 없는 채용 공고 발명 금지.
+- 합격 확률 약속 금지.
+- 항상 증거 또는 match 데이터 인용.
+- AI 실패 시 에러 상태가 아닌 rule-based 폴백.
+- 리포트 생성은 항상 비동기 — API 요청을 블로킹하지 않음.
+- AI 호출은 구조화 출력 스키마 + 도메인 조립 전 검증 필수.
+- `reportType`(`AI` 또는 `RULE_BASED`)은 항상 설정 후 저장.
 
 ---
 
