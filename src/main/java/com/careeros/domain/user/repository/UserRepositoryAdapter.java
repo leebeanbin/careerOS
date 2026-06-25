@@ -1,6 +1,7 @@
 package com.careeros.domain.user.repository;
 
 import com.careeros.domain.user.entity.User;
+import com.careeros.domain.user.entity.UserStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -25,6 +26,11 @@ public class UserRepositoryAdapter implements UserRepository {
     @Override
     public boolean existsByEmail(String email) {
         return jpaUserRepository.existsByEmail(email);
+    }
+
+    @Override
+    public boolean existsByEmailAndStatusNot(String email, UserStatus status) {
+        return jpaUserRepository.existsByEmailAndStatusNot(email, status);
     }
 
     @Override

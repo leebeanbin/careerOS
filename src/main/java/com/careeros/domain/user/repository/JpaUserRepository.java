@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface JpaUserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
+    boolean existsByEmailAndStatusNot(String email, UserStatus status);
 
     @Query("SELECT u FROM User u WHERE " +
            "(:lastId IS NULL OR u.id < :lastId) " +

@@ -2,6 +2,7 @@ package com.careeros.domain.auth.service;
 
 import com.careeros.domain.auth.dto.AuthDto;
 import com.careeros.domain.user.entity.User;
+import com.careeros.domain.user.entity.UserStatus;
 import com.careeros.domain.user.event.UserCreatedEvent;
 import com.careeros.domain.user.repository.UserRepository;
 import com.careeros.global.exception.DomainException;
@@ -35,7 +36,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthDto.SignupResponse signup(AuthDto.SignupRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
+        if (userRepository.existsByEmailAndStatusNot(request.email(), UserStatus.DEACTIVATED)) {
             throw new DomainException(ErrorCode.INVALID_REQUEST, "이미 사용 중인 이메일입니다.");
         }
         String hashedPassword = passwordEncoder.encode(request.password());
