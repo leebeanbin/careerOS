@@ -4,26 +4,24 @@ This directory contains specifications, diagrams, and decisions relating directl
 
 ---
 
-## 🏗 [Architecture Specification](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/architecture/)
-- [System Overview](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/architecture/overview.md)
-- [Authentication Flow](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/architecture/authentication.md)
-- [Sequence Diagram](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/architecture/sequence.md)
+## Architecture
 
-## 📡 [API Specification](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/api/)
-- [Auth API](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/api/auth.md)
-- [User API](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/api/user.md)
-- [Resume API](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/api/resume.md)
+- [System Overview](architecture/system-overview.md) — domain layout, tech stack, port-adapter pattern
+- [Match Score Breakdown](architecture/match-score-breakdown.png)
+- [System Architecture Diagram](architecture/system-architecture.png)
 
-## 🗄 [Database Design](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/database/)
-- [ERD Specification](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/database/erd.md)
-- [SQL Schema](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/database/schema.md)
+## API Reference
 
-## 🔐 [Security Guide](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/security/)
-- [JWT Policy](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/security/jwt.md)
-- [OAuth2 Integration](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/security/oauth.md)
+Concise endpoint reference by domain. Full flow documentation lives in [wiki/backend/](../../wiki/backend/).
 
-## ⚡ [Performance Optimizations](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/performance/)
-- [Caching Strategy](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/performance/redis-cache.md)
+- [Auth & User API](api/auth.md) — signup, login, token rotation, profile, admin user management
+- [Job API](api/job.md) — job search (keyword + semantic), saved jobs, admin CRUD
 
-## 🧪 [Testing Specifications](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/testing/)
-- [Integration Test Plan](file:///Users/leebeanbin/Downloads/careerOS/docs/backend/testing/test-plan.md)
+## Database
+
+- [ERD Specification](database/erd.md) — entity definitions, relationships, indexes
+- [ERD Diagram](database/erd-visual.png)
+
+## Security
+
+- [Security Configuration](security/security-config.md) — IP allowlist, CORS, JWT, AES-256-GCM token encryption

@@ -25,8 +25,8 @@
 | Method | Endpoint | 응답코드 | 권한 | 설명 |
 |--------|----------|---------|------|------|
 | GET | `/me` | 200 | USER | 내 프로필 조회 |
-| PATCH | `/me` | 200 | USER | 이름 수정. Body: `{name}` (blank → 400) |
-| DELETE | `/me` | **204** | USER | 소프트 삭제 후 토큰 전체 무효화 |
+| PATCH | `/me` | 200 | USER | 이름/프로필 이미지 수정. Body: `{name, profileImageUrl}` (name blank → 400) |
+| DELETE | `/me` | **200** | USER | 소프트 삭제 후 토큰 전체 무효화. 응답: `{message: "계정이 비활성화되었습니다."}` |
 | GET | `/` | 200 | ADMIN | 커서 기반 사용자 목록. Query: `keyword, status, cursor, size` |
 | GET | `/{userId}` | 200 | ADMIN | 사용자 단건 조회 |
 | PATCH | `/{userId}/role` | 200 | ADMIN | 역할 변경. Body: `{role: USER|ADMIN}` |
@@ -141,8 +141,8 @@ app.security.cors-origins: ${CORS_ORIGINS:http://localhost:5173}
 
 | 테스트 클래스 | 유형 | 커버 시나리오 |
 |--------------|------|--------------|
-| `AuthIntegrationTest` | Integration (Testcontainers) | signup 201, 중복 email 400, login 200+토큰, reissue 200+rotation, getMe 200, patchMe 200, deleteMe 204+DEACTIVATED, logout 후 reissue 401, cookie 없는 reissue 401 |
-| `UserControllerTest` | WebMvcTest slice | getMe 200, patchMe 200, patchMe blank→400, deleteMe 204, getUsers[ADMIN] 200, getUsers[USER] 403, updateRole[ADMIN] 200, updateRole[USER] 403, updateStatus[ADMIN] 200, updateStatus[USER] 403 |
+| `AuthIntegrationTest` | Integration (Testcontainers) | signup 201, 중복 email 400, login 200+토큰, reissue 200+rotation, getMe 200, patchMe 200, deleteMe 200+DEACTIVATED, logout 후 reissue 401, cookie 없는 reissue 401 |
+| `UserControllerTest` | WebMvcTest slice | getMe 200, patchMe 200, patchMe blank→400, deleteMe 200+메시지, getUsers[ADMIN] 200, getUsers[USER] 403, updateRole[ADMIN] 200, updateRole[USER] 403, updateStatus[ADMIN] 200, updateStatus[USER] 403 |
 
 ### 커버리지 갭 (낮은 우선순위)
 
