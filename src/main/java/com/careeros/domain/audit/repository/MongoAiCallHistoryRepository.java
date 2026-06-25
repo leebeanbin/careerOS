@@ -1,10 +1,21 @@
 package com.careeros.domain.audit.repository;
 
+import com.careeros.domain.audit.dto.AuditDto;
 import com.careeros.domain.audit.entity.AiCallHistory;
 import lombok.RequiredArgsConstructor;
+import org.bson.Document;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -18,48 +29,43 @@ public class MongoAiCallHistoryRepository implements AiCallHistoryRepository {
     }
 
     @Override
-    public java.util.List<AiCallHistory> findWithFilters(String useCase, Boolean success, String lastId, int limit) {
-        java.util.List<org.springframework.data.mongodb.core.query.Criteria> criteriaList = new java.util.ArrayList<>();
+    public List<AiCallHistory> findWithFilters(String useCase, Boolean success, String lastId, int limit) {
+        List<Criteria> criteriaList = new ArrayList<>();
 
         if (useCase != null && !useCase.isBlank()) {
-            criteriaList.add(org.springframework.data.mongodb.core.query.Criteria.where("useCase").is(useCase.trim()));
+            criteriaList.add(Criteria.where("useCase").is(useCase.trim()));
         }
         if (success != null) {
-            criteriaList.add(org.springframework.data.mongodb.core.query.Criteria.where("success").is(success));
+            criteriaList.add(Criteria.where("success").is(success));
         }
         if (lastId != null && !lastId.isBlank()) {
-            criteriaList.add(org.springframework.data.mongodb.core.query.Criteria.where("_id").lt(lastId));
+            criteriaList.add(Criteria.where("_id").lt(lastId));
         }
 
-        org.springframework.data.mongodb.core.query.Query mongoQuery;
-        if (!criteriaList.isEmpty()) {
-            org.springframework.data.mongodb.core.query.Criteria combined = 
-                    new org.springframework.data.mongodb.core.query.Criteria().andOperator(criteriaList.toArray(new org.springframework.data.mongodb.core.query.Criteria[0]));
-            mongoQuery = org.springframework.data.mongodb.core.query.Query.query(combined);
-        } else {
-            mongoQuery = new org.springframework.data.mongodb.core.query.Query();
-        }
+        Query mongoQuery = criteriaList.isEmpty()
+                ? new Query()
+                : Query.query(new Criteria().andOperator(criteriaList.toArray(new Criteria[0])));
 
-        mongoQuery.with(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "_id")).limit(limit);
+        mongoQuery.with(Sort.by(Sort.Direction.DESC, "_id")).limit(limit);
         return mongoTemplate.find(mongoQuery, AiCallHistory.class);
     }
 
     @Override
     @Cacheable("aiCallStats")
-    public com.careeros.domain.audit.dto.AuditDto.AiCallStatsResponse getStats() {
-        org.springframework.data.mongodb.core.aggregation.Aggregation agg = org.springframework.data.mongodb.core.aggregation.Aggregation.newAggregation(
-            org.springframework.data.mongodb.core.aggregation.Aggregation.group()
+    public AuditDto.AiCallStatsResponse getStats() {
+        Aggregation agg = Aggregation.newAggregation(
+            Aggregation.group()
                 .count().as("totalCalls")
-                .sum(org.springframework.data.mongodb.core.aggregation.ConditionalOperators.when(org.springframework.data.mongodb.core.query.Criteria.where("success").is(true)).then(1).otherwise(0)).as("successfulCalls")
-                .sum(org.springframework.data.mongodb.core.aggregation.ConditionalOperators.when(org.springframework.data.mongodb.core.query.Criteria.where("success").is(false)).then(1).otherwise(0)).as("failedCalls")
+                .sum(ConditionalOperators.when(Criteria.where("success").is(true)).then(1).otherwise(0)).as("successfulCalls")
+                .sum(ConditionalOperators.when(Criteria.where("success").is(false)).then(1).otherwise(0)).as("failedCalls")
                 .sum("tokensUsed").as("totalTokensUsed")
                 .avg("durationMs").as("averageDurationMs")
         );
 
-        org.springframework.data.mongodb.core.aggregation.AggregationResults<org.bson.Document> results = mongoTemplate.aggregate(agg, "ai_call_history", org.bson.Document.class);
-        org.bson.Document doc = results.getUniqueMappedResult();
+        AggregationResults<Document> results = mongoTemplate.aggregate(agg, "ai_call_history", Document.class);
+        Document doc = results.getUniqueMappedResult();
         if (doc == null) {
-            return new com.careeros.domain.audit.dto.AuditDto.AiCallStatsResponse(0L, 0L, 0L, 0.0, 0L, 0.0);
+            return new AuditDto.AiCallStatsResponse(0L, 0L, 0L, 0.0, 0L, 0.0);
         }
 
         long totalCalls = ((Number) doc.getOrDefault("totalCalls", 0L)).longValue();
@@ -69,13 +75,8 @@ public class MongoAiCallHistoryRepository implements AiCallHistoryRepository {
         long totalTokensUsed = ((Number) doc.getOrDefault("totalTokensUsed", 0L)).longValue();
         double averageDurationMs = ((Number) doc.getOrDefault("averageDurationMs", 0.0)).doubleValue();
 
-        return new com.careeros.domain.audit.dto.AuditDto.AiCallStatsResponse(
-                totalCalls,
-                successfulCalls,
-                failedCalls,
-                successRate,
-                totalTokensUsed,
-                averageDurationMs
-        );
+        return new AuditDto.AiCallStatsResponse(
+                totalCalls, successfulCalls, failedCalls,
+                successRate, totalTokensUsed, averageDurationMs);
     }
 }

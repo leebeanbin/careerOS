@@ -1,13 +1,20 @@
 package com.careeros.domain.audit.service;
 
+import com.careeros.domain.audit.dto.AuditDto;
+import com.careeros.domain.audit.dto.AuditSearchQuery;
 import com.careeros.domain.audit.entity.AiCallHistory;
 import com.careeros.domain.audit.entity.ActivityLog;
 import com.careeros.domain.audit.repository.ActivityLogRepository;
 import com.careeros.domain.audit.repository.AiCallHistoryRepository;
+import com.careeros.global.common.CursorEncoder;
+import com.careeros.global.common.CursorRequest;
+import com.careeros.global.common.CursorResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -37,19 +44,18 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
-    public com.careeros.global.common.CursorResponse<com.careeros.domain.audit.dto.AuditDto.AiCallHistoryResponse> getAiCallHistory(
-            com.careeros.domain.audit.dto.AuditSearchQuery query) {
-        com.careeros.global.common.CursorRequest cursorRequest = query.cursorRequest();
-        String lastId = com.careeros.global.common.CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
-        java.util.List<AiCallHistory> histories = aiCallHistoryRepository.findWithFilters(
+    public CursorResponse<AuditDto.AiCallHistoryResponse> getAiCallHistory(AuditSearchQuery query) {
+        CursorRequest cursorRequest = query.cursorRequest();
+        String lastId = CursorEncoder.safeDecodeLastId(cursorRequest.cursor());
+        List<AiCallHistory> histories = aiCallHistoryRepository.findWithFilters(
                 query.useCase(), query.success(), lastId, cursorRequest.size() + 1);
-        return com.careeros.global.common.CursorResponse.paginate(histories, cursorRequest.size(),
-                h -> com.careeros.global.common.CursorEncoder.encode(h.getId()),
-                com.careeros.domain.audit.dto.AuditDto.AiCallHistoryResponse::from);
+        return CursorResponse.paginate(histories, cursorRequest.size(),
+                h -> CursorEncoder.encode(h.getId()),
+                AuditDto.AiCallHistoryResponse::from);
     }
 
     @Override
-    public com.careeros.domain.audit.dto.AuditDto.AiCallStatsResponse getAiCallStats() {
+    public AuditDto.AiCallStatsResponse getAiCallStats() {
         return aiCallHistoryRepository.getStats();
     }
 }
