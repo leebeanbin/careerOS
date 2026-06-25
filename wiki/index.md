@@ -37,7 +37,9 @@ Candidate Graph + Jobs
 
 ## Backend Domain Pages
 
+- [backend/README.md](backend/README.md) — domain overview, system architecture diagram, ERD
 - [backend/ai.md](backend/ai.md) — AI provider, prompt, validation, fallback rules
+- [backend/harness.md](backend/harness.md) — multi-step AI workflow engine (HarnessEngine, agents, steps)
 - [backend/resume.md](backend/resume.md) — resume upload and analysis
 - [backend/candidate.md](backend/candidate.md) — Candidate Graph and evidence model
 - [backend/github.md](backend/github.md) — GitHub sync and repository analysis
@@ -48,6 +50,8 @@ Candidate Graph + Jobs
 - [backend/advisor.md](backend/advisor.md) — advisor dashboard and reports
 - [backend/taxonomy.md](backend/taxonomy.md) — skill and role taxonomy, seed data
 - [backend/notification.md](backend/notification.md) — in-app career event notifications
+- [backend/digest.md](backend/digest.md) — daily job digest pipeline and webhook delivery
+- [backend/audit.md](backend/audit.md) — domain event audit log
 
 ## Related Specs
 
