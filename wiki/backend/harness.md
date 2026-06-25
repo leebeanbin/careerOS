@@ -207,10 +207,6 @@ HarnessEngine.execute(intent, userId)
 
 | 누락 시나리오 | 우선순위 |
 |--------------|---------|
-| `AnalyzePinnedReposStep` 단위 테스트 | 중 |
-| `BuildInitialGraphStep` (GraphStatus.READY 검증 실패) | 중 |
-| `ValidateCareerGoalStep` (빈 커리어 목표) | 중 |
-| `DiscordNotifyStep` webhook 실패 전파 | 중 |
 | `AgentContext` 메모리 성장 (대규모 유저 시나리오) | 낮음 |
 
 ---

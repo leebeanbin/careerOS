@@ -94,6 +94,15 @@ class DiscordNotifyStepTest {
         assertThat(captor.getValue().missingSkills()).isEmpty();
     }
 
+    @Test
+    void execute_routerThrows_propagatesException() {
+        AgentContext ctx = ctxWithScore(1L, "job-1", 90.0);
+        doThrow(new RuntimeException("discord down")).when(notificationChannelRouter).sendMatchAlert(any());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> step.execute(ctx))
+                .isInstanceOf(RuntimeException.class);
+    }
+
     private AgentContext ctxWithScore(Long userId, String jobId, double score) {
         Job job = makeJob(jobId, List.of());
         setId(job, jobId);
