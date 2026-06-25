@@ -6,7 +6,6 @@ import com.careeros.domain.resume.event.ResumeActivatedEvent;
 import com.careeros.domain.resume.event.ResumeAnalyzedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -35,7 +34,7 @@ public class CandidateEventListener {
         candidateGraphBuilder.rebuild(event.userId(), event.resumeId());
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async("eventExecutor")
     public void onGithubSynced(GithubSyncedEvent event) {
         log.debug("CandidateEventListener: github synced userId={} analyzed={}", event.userId(), event.analyzedCount());

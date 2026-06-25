@@ -8,7 +8,6 @@ import com.careeros.domain.resume.event.ResumeAnalysisFailedEvent;
 import com.careeros.domain.resume.event.ResumeAnalyzedEvent;
 import com.careeros.domain.resume.event.ResumeUploadedEvent;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -32,25 +31,25 @@ public class AuditEventListener {
         auditService.recordActivity(event.userId(), "RESUME_ANALYZED", "RESUME", event.resumeId());
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)
     @Async("eventExecutor")
     public void onResumeAnalysisFailed(ResumeAnalysisFailedEvent event) {
         auditService.recordActivity(event.userId(), "RESUME_ANALYSIS_FAILED", "RESUME", event.resumeId());
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async("eventExecutor")
     public void onGithubSynced(GithubSyncedEvent event) {
         auditService.recordActivity(event.userId(), "GITHUB_SYNCED", "GITHUB_SYNC", event.syncId());
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async("eventExecutor")
     public void onJobNormalized(JobNormalizedEvent event) {
         auditService.recordActivity(null, "JOB_NORMALIZED", "JOB", event.jobId());
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async("eventExecutor")
     public void onMatchCalculated(MatchCalculatedEvent event) {
         auditService.recordActivity(event.userId(), "MATCH_CALCULATED", "MATCH", event.matchId());
