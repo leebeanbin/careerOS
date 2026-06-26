@@ -41,6 +41,9 @@
 > **Design Principles**: Only the `users` table resides in PostgreSQL (requires transaction guarantees). All other records reside in MongoDB (schema flexibility, embedding vectors, unstructured payload fields).  
 > Cross-domain references are linked via `userId` (Long) or `jobId` (String representation of MongoDB ObjectId). No foreign keys exist at the database level — enforced at the application level for loose coupling.
 
+> [!IMPORTANT]
+> **Hybrid Query & Join Constraints**: Because PostgreSQL tables and MongoDB collections have no physical database-level foreign key constraints, you cannot run standard database JOIN queries across them. Instead, query data by `userId` in parallel at the application level or use asynchronous event handlers.
+
 ---
 
 ## PostgreSQL Schema
@@ -602,6 +605,9 @@ Indexes:
 | `queue:job-normalization` | Job normalization task queue | — |
 | `queue:match-recalculation` | Match recalculation work queue | — |
 | `queue:advisor-report` | Advisor report generation request queue | — |
+
+> [!WARNING]
+> **Distributed Lock Lease Time Constraints**: Every Redis distributed lock (e.g. `lock:rebuild:{userId}`) has an automatic lease expiration time (TTL) to prevent deadlocks. Long-running transactions or operations must complete well within this window. Exceeding this lease duration will release the lock early, resulting in concurrent thread execution and database integrity failures.
 
 ---
 

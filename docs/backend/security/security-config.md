@@ -36,6 +36,9 @@ new WebExpressionAuthorizationManager(
 
 Allows both IPv4 loopback and IPv6 loopback. If deployed behind a reverse proxy (e.g. Nginx), the `X-Forwarded-For` header is ignored — it inspects only the physical remote socket address.
 
+> [!IMPORTANT]
+> **Reverse Proxy & Loopback Restrictions**: Access to `/actuator/**` and `/internal/**` endpoints is strictly confined to loopback addresses (`127.0.0.1`, `::1`). When deployed behind reverse proxies like AWS ALB, the `X-Forwarded-For` header can be forged. Therefore, the filter verifies only the socket's Remote Address to prevent external ingress.
+
 ---
 
 ## 3. CORS Configuration
@@ -101,6 +104,9 @@ byte[] ciphertext = combined[12..];
 GCM Mode: Unlike CBC mode, GCM includes an authentication tag which provides **tamper detection**. The IV is prepended to the ciphertext, avoiding the need for a separate database column.
 
 **Environment Variable:** `APP_GITHUB_TOKEN_ENCRYPTION_KEY` — MUST be exactly 32 bytes. Any other length will cause an `IllegalArgumentException` on application startup.
+
+> [!WARNING]
+> **Cryptographic Key Lifetime & Secrets Management**: The secret key `APP_GITHUB_TOKEN_ENCRYPTION_KEY` must remain exactly 32 bytes (256-bit key). If this key is lost, rotated incorrectly, or compromised, all encrypted GitHub OAuth tokens in MongoDB will fail to decrypt, disabling repository sync operations for existing users. Keep the key secure using AWS Secrets Manager.
 
 ---
 

@@ -41,6 +41,9 @@
 > **설계 원칙**: `users` 테이블만 PostgreSQL(트랜잭션 보장 필요). 나머지는 모두 MongoDB(스키마 유연성, 임베딩 벡터, 비정형 필드).  
 > 도메인 간 참조는 `userId(Long)` 또는 `jobId(String, MongoDB ObjectId)` 로 연결. Foreign Key 없음 — 느슨한 결합.
 
+> [!IMPORTANT]
+> **하이브리드 조인 제약**: PostgreSQL의 `users` 테이블과 MongoDB 컬렉션 간에는 물리적인 외래 키가 존재하지 않습니다. 도메인 간 조인(Join)이 불가능하므로, 애플리케이션 레벨에서 `userId`로 데이터를 각각 조회하여 병합하거나 비동기 이벤트 핸들러를 사용해야 합니다.
+
 ---
 
 ## PostgreSQL 스키마
@@ -602,6 +605,9 @@ updatedAt         DateTime
 | `queue:job-normalization` | 공고 정규화 작업 큐 | — |
 | `queue:match-recalculation` | 매칭 재계산 작업 큐 | — |
 | `queue:advisor-report` | 어드바이저 리포트 생성 큐 | — |
+
+> [!WARNING]
+> **분산 락 타임아웃 구성**: Redis 분산 락(예: `lock:rebuild:{userId}`)은 데드락 방지를 위해 임계 타임아웃(TTL)이 자동 부여됩니다. 락을 획득하고 처리하는 비즈니스 작업은 반드시 락 임계 시간 이내에 완료되어야 하며, 이를 초과할 경우 데이터 정합성이 깨질 수 있으므로 작업 분량을 적절히 제어해야 합니다.
 
 ---
 

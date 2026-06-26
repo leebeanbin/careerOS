@@ -78,7 +78,8 @@ GITHUB_CLIENT_ID=your-client-id
 GITHUB_CLIENT_SECRET=your-client-secret
 ```
 
-> The `.env` file is excluded via `.gitignore`. Do not commit this file to version control.
+> [!CAUTION]
+> **Secrets Exposure Hazard**: The `.env` file holds plaintext passwords and API keys for local infrastructure. It must never be committed to Git version control. Verify that it is properly covered by `.gitignore` rules before pushing any local edits.
 
 ---
 
@@ -94,6 +95,9 @@ Runs automatically upon application startup. SQL migrations inside the `src/main
 docker compose down -v && docker compose up postgres -d
 ./gradlew flywayMigrate
 ```
+
+> [!IMPORTANT]
+> **Immutable Flyway Migration Scripts**: Modifying an already executed migration file (`V*.sql`) alters its checksum and triggers startup failures. If schema alterations are required, always create a new versioned migration script (e.g. `V1.1__add_new_column.sql`) instead of editing existing files.
 
 ---
 

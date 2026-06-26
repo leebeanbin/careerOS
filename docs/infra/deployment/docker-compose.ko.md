@@ -78,7 +78,8 @@ GITHUB_CLIENT_ID=your-client-id
 GITHUB_CLIENT_SECRET=your-client-secret
 ```
 
-> **보안 주의:** `.env` 파일은 민감 키 유출 방지를 위해 `.gitignore`에 등록되어 있습니다. 해당 설정 파일이 GitHub 원격 저장소에 커밋되지 않도록 엄격히 관리해 주십시오.
+> [!CAUTION]
+> **보안 유출 주의**: `.env` 파일은 로컬 개발 환경용 시크릿 및 데이터베이스 비밀번호를 담고 있으므로 절대 Git 버전 관리에 포함되어서는 안 됩니다. 실수로 커밋할 경우 API 키와 보안 키가 외부에 노출될 수 있으므로 `.gitignore` 설정을 항상 확인하십시오.
 
 ---
 
@@ -94,6 +95,9 @@ GITHUB_CLIENT_SECRET=your-client-secret
 docker compose down -v && docker compose up postgres -d
 ./gradlew flywayMigrate
 ```
+
+> [!IMPORTANT]
+> **Flyway 스크립트 작성 주의사항**: 한 번 배포/적용된 Flyway 마이그레이션 파일(V*.sql)의 내용을 임의로 수정하면 해시값이 일치하지 않아 서버 구동 시 에러가 발생합니다. 스키마 변경이 필요할 경우 반드시 새로운 버전 번호(ex: `V1.1__add_new_column.sql`)를 부여하여 마이그레이션 스크립트를 추가해야 합니다.
 
 ---
 

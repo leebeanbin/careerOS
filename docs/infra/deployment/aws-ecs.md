@@ -67,6 +67,9 @@ GitHub Push → GitHub Actions
 
 Deployment Strategy: **Rolling update** (min healthy 50%, max 200%)
 
+> [!IMPORTANT]
+> **ECR Scan & Rollback Policy**: All production builds must pass ECR container vulnerability scanning. In the event of post-deployment incidents, reference the [High 5xx Error Rate Runbook](../../playbooks/high-error-rate.md) to perform a rollback to the previous task definition revision.
+
 ---
 
 ## Environment Variable Management
@@ -79,6 +82,9 @@ All secrets are managed using **AWS SSM Parameter Store (SecureString)**.
 | `/careeros/aes-key` | GitHub token encryption key |
 | `/careeros/jwt-secret` | JWT signing key |
 | `/careeros/beanllm/api-key` | AI LLM API key |
+
+> [!WARNING]
+> **Parameter Synchronization Verification**: Always ensure that new parameter names or security keys are declared in AWS SSM Parameter Store *before* triggering an ECS service update. Missing parameters or invalid encryption formats will cause task launch failures, pushing the service into a bootloop cycle.
 
 ---
 

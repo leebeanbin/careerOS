@@ -9,6 +9,9 @@
 CareerOS는 **Spring Boot 3.3 기반 모듈러 모놀리스**입니다.  
 단일 애플리케이션 프로세스 안에서 도메인을 패키지로 분리하고, 도메인 간 결합을 **Spring ApplicationEvent**로 느슨하게 연결합니다.
 
+> [!IMPORTANT]
+> **패키지 분리 및 느슨한 결합**: 모듈러 모놀리스 아키텍처 규칙에 따라 도메인 간의 직접적인 서비스 빈 주입 및 영속성 레이어 조인은 금지됩니다. 도메인 간 통신은 오직 `ApplicationEvent`를 발행하고 소비하는 구조로만 설계해야 합니다.
+
 ```mermaid
 graph TB
     subgraph Client["클라이언트"]
@@ -153,6 +156,9 @@ sequenceDiagram
 - refreshToken: UUID (7d TTL), httpOnly Cookie + Redis (`refresh:{token}`)
 - 로그아웃 후 구 refreshToken으로 reissue 시도 → Redis 키 없음 → 401
 - `/actuator/**`, `/internal/**` → localhost IP만 허용 (`hasIpAddress`)
+
+> [!IMPORTANT]
+> **토큰 블랙리스트 & 화이트리스트 검증 규칙**: `JwtAuthenticationFilter`는 JWT 서명 검증뿐만 아니라 Redis의 `access:{userId}` 키 존재 여부를 확인(화이트리스트 검증)합니다. 로그아웃이 완료되거나 만료된 토큰은 Redis에서 즉각 삭제되므로, 유효 기간이 남은 토큰이라도 즉시 무효화됩니다.
 
 ---
 
@@ -383,6 +389,9 @@ DINOBOT_BASE_URL        — dinobot 웹훅 URL
 DINOBOT_WEBHOOK_SECRET  — 웹훅 인증 시크릿
 DIGEST_SCHEDULER_ENABLED — true (운영 단일 인스턴스)
 ```
+
+> [!WARNING]
+> **운영 환경 보안 및 스케줄러 설정**: 프로덕션 배포 시 `JWT_SECRET` 및 `AI_API_KEY`는 절대 소스 코드나 환경 설정 파일에 노출하지 말고 ECS Task Definition의 AWS Secrets Manager 연동을 통해 동적으로 주입해야 합니다. 또한, 중복 알림 방지를 위해 `DailyDigestScheduler`는 단 하나의 인스턴스에서만 활성화되도록 제어해야 합니다.
 
 ---
 

@@ -67,6 +67,9 @@ GitHub Push → GitHub Actions
 
 배포 전략: **Rolling update** (최소 healthy 50%, 최대 200%)
 
+> [!IMPORTANT]
+> **ECR 이미지 스캔 및 롤백 정책**: 프로덕션 배포 전에 ECR 취약점 스캔이 통과되어야 하며, 장애 상황 발생 시 복구 런북([High 5xx Error Rate](../../playbooks/high-error-rate.ko.md))을 참조하여 이전 리비전의 ECS Task Definition으로 안전하게 롤백해야 합니다.
+
 ---
 
 ## 환경변수 관리
@@ -79,6 +82,9 @@ GitHub Push → GitHub Actions
 | `/careeros/aes-key` | GitHub 토큰 암호화 키 |
 | `/careeros/jwt-secret` | JWT 서명 키 |
 | `/careeros/beanllm/api-key` | AI API 키 |
+
+> [!WARNING]
+> **SSM 파라미터 유효성 검증**: 환경 변수 변경 시 반드시 SSM Parameter Store에 파라미터를 먼저 생성/갱신한 후 ECS 배포를 트리거해야 합니다. 파라미터가 없거나 암호 키 형식이 잘못되었을 경우 ECS 컨테이너가 시작하지 못하고 무한 재부팅 루프에 빠집니다.
 
 ---
 

@@ -9,6 +9,9 @@
 CareerOS is a **Modular Monolith based on Spring Boot 3.3**.  
 It separates domains into packages inside a single application process and loosely couples domains via **Spring ApplicationEvents**.
 
+> [!IMPORTANT]
+> **Domain Boundaries & Decoupling**: Under Modular Monolith guidelines, direct injection of service beans belonging to other domains and cross-domain SQL joins are prohibited. Domain boundaries must only communicate by publishing and consuming `ApplicationEvent` records.
+
 ```mermaid
 graph TB
     subgraph Client["Client"]
@@ -153,6 +156,9 @@ sequenceDiagram
 - `refreshToken`: UUID (7d TTL), stored in httpOnly Cookie + Redis (`refresh:{token}`).
 - Reissue attempt using old/revoked `refreshToken` after logout → Redis key missing → `401 Unauthorized`.
 - `/actuator/**`, `/internal/**` → Allowed only from localhost IP (`hasIpAddress`).
+
+> [!IMPORTANT]
+> **Token Blacklist & Whitelist Validation**: `JwtAuthenticationFilter` not only validates JWT signatures but also checks for the existence of the `access:{userId}` whitelist key in Redis. When a user logs out, their token entry is deleted immediately, rendering the token unusable even if it has not reached its cryptographic expiration time.
 
 ---
 
@@ -383,6 +389,9 @@ DINOBOT_BASE_URL        — Webhook listener bot url
 DINOBOT_WEBHOOK_SECRET  — Webhook security verification key
 DIGEST_SCHEDULER_ENABLED — true (production instance)
 ```
+
+> [!WARNING]
+> **Production Secrets & Scheduling Constraints**: Production secrets such as `JWT_SECRET` and `AI_API_KEY` must never be stored in plaintext configs or commit history. Inject them dynamically using ECS task definitions integrated with AWS Secrets Manager. In addition, the `DailyDigestScheduler` must be enabled on a single instance only to prevent duplicate webhook notifications.
 
 ---
 

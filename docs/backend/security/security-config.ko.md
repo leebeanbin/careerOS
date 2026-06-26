@@ -36,6 +36,9 @@ new WebExpressionAuthorizationManager(
 
 IPv4 loopback + IPv6 loopback 모두 허용. 외부 프록시(nginx) 뒤에 배포 시 `X-Forwarded-For`는 무시됨 — 실제 소켓 주소만 검사.
 
+> [!IMPORTANT]
+> **루프백 IP 제한 및 리버스 프록시**: `/actuator/**` 및 `/internal/**`는 루프백 IP(`127.0.0.1`, `::1`)를 통한 로컬 호출만 허용합니다. 만약 AWS ALB 등의 외부 프록시를 통해 본 요청이 유입될 경우, `X-Forwarded-For` 헤더 변조 위협이 존재하므로 오직 소켓 연결의 실제 출발지 IP(Remote Address)만을 기준으로 검사하여 외부 유입을 원천 차단합니다.
+
 ---
 
 ## CORS 설정
@@ -101,6 +104,9 @@ byte[] ciphertext = combined[12..];
 GCM 모드: CBC와 달리 인증 태그가 포함되어 **변조 감지** 가능. IV를 암호문 앞에 붙여 저장하므로 별도 컬럼 불필요.
 
 **환경변수:** `APP_GITHUB_TOKEN_ENCRYPTION_KEY` — 반드시 정확히 32 bytes. 짧으면 앱 기동 시 `IllegalArgumentException` 발생.
+
+> [!WARNING]
+> **AES 암호 키 관리 주의사항**: `APP_GITHUB_TOKEN_ENCRYPTION_KEY`는 반드시 정확히 32바이트(256비트) 길이의 키로 생성 및 관리되어야 합니다. 암호 키가 유출되거나 변경될 경우, 기존에 연동된 모든 후보자의 GitHub OAuth 토큰 복호화가 실패하게 되므로 키 유출 방지와 버전 관리에 극도로 주의해야 합니다.
 
 ---
 
