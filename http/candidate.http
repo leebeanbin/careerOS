@@ -4,6 +4,10 @@
 GET http://localhost:8080/api/v1/candidates/me/graph
 Authorization: Bearer {{accessToken}}
 
+### 선호도 조회
+GET http://localhost:8080/api/v1/candidates/me/preferences
+Authorization: Bearer {{accessToken}}
+
 ### 후보자 선호도 업데이트
 PATCH http://localhost:8080/api/v1/candidates/me/preferences
 Authorization: Bearer {{accessToken}}

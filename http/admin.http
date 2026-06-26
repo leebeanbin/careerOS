@@ -35,3 +35,15 @@ Content-Type: application/json
   "sources": ["SARAMIN"],
   "force": false
 }
+
+### [ADMIN] AI 호출 이력 조회
+GET http://localhost:8080/api/v1/admin/ai-calls?size=20
+Authorization: Bearer {{adminToken}}
+
+### [ADMIN] AI 호출 이력 조회 (필터: use-case + 성공 여부)
+GET http://localhost:8080/api/v1/admin/ai-calls?useCase=RESUME_EXTRACTION&success=true&size=20
+Authorization: Bearer {{adminToken}}
+
+### [ADMIN] AI 호출 통계
+GET http://localhost:8080/api/v1/admin/ai-calls/stats
+Authorization: Bearer {{adminToken}}

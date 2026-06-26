@@ -55,3 +55,37 @@ Authorization: Bearer {{accessToken}}
 ### 저장 공고 목록 조회
 GET http://localhost:8080/api/v1/jobs/saved
 Authorization: Bearer {{accessToken}}
+
+### 유사 공고 조회
+GET http://localhost:8080/api/v1/jobs/{{jobId}}/similar?size=10
+Authorization: Bearer {{accessToken}}
+
+### [ADMIN] 공고 등록
+POST http://localhost:8080/api/v1/jobs
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Backend Engineer",
+  "companyName": "Acme Corp",
+  "description": "We are looking for a backend engineer...",
+  "applyUrl": "https://example.com/apply",
+  "country": "KR",
+  "roleCategory": "BACKEND_ENGINEER",
+  "remoteType": "HYBRID",
+  "employmentType": "FULL_TIME",
+  "experienceLevel": "MID"
+}
+
+### [ADMIN] 공고 목록 조회 (관리자)
+GET http://localhost:8080/api/v1/jobs/admin?status=ACTIVE&size=20
+Authorization: Bearer {{adminToken}}
+
+### [ADMIN] 공고 상태 변경
+PATCH http://localhost:8080/api/v1/jobs/{{jobId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "CLOSED"
+}
