@@ -28,22 +28,22 @@ For the system connection diagram, detailed data contracts, and integration spec
 ## Tech Stack
 
 ### 💻 Runtime & Core
-* **Language & Framework:** ![Java 17](https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white)&nbsp;&nbsp;![Spring Boot 3.3](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white) &mdash; Built on Java 17 and Spring Boot 3.3.
+* **Language & Framework:** ![Java 17](https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white)&nbsp;&nbsp;![Spring Boot 3.3](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white) &mdash; Built on Java 17 and Spring Boot 3.3. Leverages [Modular Monolith Architecture](./docs/adr/ADR-006-modular-monolith.md) and [Spring Application Events](./docs/adr/ADR-005-spring-application-event.md) for decoupled domain boundaries (Detailed in [System Overview](./docs/backend/architecture/system-overview.md)).
 
 ### 🗄️ Database & Storage
-* **Primary Relational DB:** ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white) &mdash; Handles structured user and authentication data, with migrations managed via Flyway.
-* **Document Database:** ![MongoDB 7.0](https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white) &mdash; Houses large-scale jobs, candidate profile graphs, match results, and notifications.
-* **File Storage:** ![Local File System](https://img.shields.io/badge/Local_Storage-grey?style=flat-square) &nbsp;&nbsp;![AWS S3](https://img.shields.io/badge/AWS_S3-FF9900?style=flat-square&logo=amazons3&logoColor=white) &mdash; Uses local storage for development and AWS S3 for production environment uploads.
+* **Primary Relational DB:** ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white) &mdash; Handles structured user and authentication data, with migrations managed via Flyway. Decided in [ADR-001: Hybrid PostgreSQL/MongoDB Storage](./docs/adr/ADR-001-postgresql-mongodb-hybrid.md) and defined in [Database ERD Specs](./docs/backend/database/erd.md).
+* **Document Database:** ![MongoDB 7.0](https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white) &mdash; Houses large-scale jobs, candidate profile graphs, match results, and notifications. Modeled in [Database ERD Specs](./docs/backend/database/erd.md).
+* **File Storage:** ![Local File System](https://img.shields.io/badge/Local_Storage-grey?style=flat-square) &nbsp;&nbsp;![AWS S3](https://img.shields.io/badge/AWS_S3-FF9900?style=flat-square&logo=amazons3&logoColor=white) &mdash; Uses local storage for development and AWS S3 for production environment uploads (Refer to [AWS ECS Infrastructure Spec](./docs/infra/deployment/aws-ecs.md)).
 
 ### ⚡ Cache & Queue
-* **In-Memory Store:** ![Redis 7.2](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white) &mdash; Powering JWT rotation whitelists, match result caching (30-min TTL), and asynchronous execution queues.
+* **In-Memory Store:** ![Redis 7.2](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white) &mdash; Powering [JWT Rotation Whitelist & Logout Blacklist](./docs/adr/ADR-002-jwt-redis-token.md), match result caching (30-min TTL), and [Redis Queue-Worker Asynchronous Processing](./docs/adr/ADR-003-redis-queue-worker.md).
 
 ### 🧠 AI Infrastructure
-* **LLM Client Gateway:** **[beanllm](https://github.com/leebeanbin/beanllm)** &mdash; Unified custom gateway PyPI library for centralized API key management and model rotation.
-* **Core Models:** ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o-412991?style=flat-square&logo=openai&logoColor=white)&nbsp;&nbsp;![Anthropic](https://img.shields.io/badge/Anthropic_Claude-D10A34?style=flat-square&logo=anthropic&logoColor=white) &mdash; Model routing policy using GPT-4o for complex analysis and Claude/GPT-4o-mini for fast schema extractions.
+* **LLM Client Gateway:** **[beanllm](https://github.com/leebeanbin/beanllm)** &mdash; Unified custom gateway PyPI library for centralized API key management and model rotation. Built using [AI Provider Abstraction Pattern](./docs/adr/ADR-004-ai-provider-abstraction.md).
+* **Core Models:** ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o-412991?style=flat-square&logo=openai&logoColor=white)&nbsp;&nbsp;![Anthropic](https://img.shields.io/badge/Anthropic_Claude-D10A34?style=flat-square&logo=anthropic&logoColor=white) &mdash; Model routing policy using GPT-4o for complex analysis and Claude/GPT-4o-mini for fast schema extractions. Integrated with [Deterministic Match Scoring](./docs/adr/ADR-007-deterministic-match-scoring.md).
 
 ### 📊 Observability & DevOps
-* **Monitoring & Metrics:** ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)&nbsp;&nbsp;![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) &mdash; Micrometer integration scraping Prometheus metrics, paired with MDC trace propagation and structured JSON logging.
+* **Monitoring & Metrics:** ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)&nbsp;&nbsp;![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) &mdash; Micrometer integration scraping Prometheus metrics, paired with MDC trace propagation and [Structured JSON Logging Specifications](./docs/infra/monitoring/logging-fields.md) (Dashboard layout detailed in [Grafana Dashboard Specs](./docs/infra/monitoring/grafana.md)).
 
 ---
 

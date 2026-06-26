@@ -28,22 +28,22 @@ CareerOS는 동일한 개발자가 처음부터 끝까지 구축한 3개 프로�
 ## 기술 스택 (Tech Stack)
 
 ### 💻 런타임 및 코어 (Runtime & Core)
-* **언어 및 프레임워크:** ![Java 17](https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white)&nbsp;&nbsp;![Spring Boot 3.3](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white) &mdash; Java 17 및 Spring Boot 3.3 기반으로 구축되었습니다.
+* **언어 및 프레임워크:** ![Java 17](https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white)&nbsp;&nbsp;![Spring Boot 3.3](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white) &mdash; Java 17 및 Spring Boot 3.3 기반으로 구축되었습니다. 도메인 간 결합도를 낮추기 위해 [모듈러 모놀리스 아키텍처](./docs/adr/ADR-006-modular-monolith.ko.md)와 [Spring Application Event](./docs/adr/ADR-005-spring-application-event.ko.md) 패턴을 도입했습니다 (상세 내용은 [백엔드 시스템 개요](./docs/backend/architecture/system-overview.ko.md) 참고).
 
 ### 🗄️ 데이터베이스 및 저장소 (Database & Storage)
-* **관계형 데이터베이스:** ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white) &mdash; 사용자 계정 정보 및 보안/권한 데이터를 담당하며, Flyway를 통해 데이터베이스 마이그레이션을 관리합니다.
-* **도큐먼트 데이터베이스:** ![MongoDB 7.0](https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white) &mdash; 채용 공고 대용량 데이터, 후보자 스킬 지식 그래프, 매칭 데이터 및 알림 내역을 영속화합니다.
-* **파일 저장소:** ![Local File System](https://img.shields.io/badge/Local_Storage-grey?style=flat-square) &nbsp;&nbsp;![AWS S3](https://img.shields.io/badge/AWS_S3-FF9900?style=flat-square&logo=amazons3&logoColor=white) &mdash; 개발 환경에서는 로컬 디스크 스토리지를 사용하며, 프로덕션 환경에서는 AWS S3에 이력서 파일을 업로드합니다.
+* **관계형 데이터베이스:** ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white) &mdash; 사용자 계정 정보 및 보안/권한 데이터를 담당하며, Flyway를 통해 마이그레이션을 관리합니다. [ADR-001: PostgreSQL/MongoDB 하이브리드 저장소](./docs/adr/ADR-001-postgresql-mongodb-hybrid.ko.md) 의사결정을 거쳐 도입되었으며, 스키마 설계는 [데이터베이스 ERD 명세서](./docs/backend/database/erd.ko.md)에 정의되어 있습니다.
+* **도큐먼트 데이터베이스:** ![MongoDB 7.0](https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white) &mdash; 채용 공고 대용량 데이터, 후보자 스킬 지식 그래프, 매칭 데이터 및 알림 내역을 영속화합니다. 스키마 설계는 [데이터베이스 ERD 명세서](./docs/backend/database/erd.ko.md)에 정의되어 있습니다.
+* **파일 저장소:** ![Local File System](https://img.shields.io/badge/Local_Storage-grey?style=flat-square) &nbsp;&nbsp;![AWS S3](https://img.shields.io/badge/AWS_S3-FF9900?style=flat-square&logo=amazons3&logoColor=white) &mdash; 개발 환경에서는 로컬 디스크 스토리지를 사용하며, 프로덕션 환경에서는 AWS S3에 이력서 파일을 업로드합니다 (인프라 구성은 [AWS ECS 배포 명세서](./docs/infra/deployment/aws-ecs.ko.md) 참고).
 
 ### ⚡ 캐시 및 메시지 큐 (Cache & Queue)
-* **인메모리 저장소:** ![Redis 7.2](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white) &mdash; JWT 블랙리스트/화이트리스트 관리, 매칭 연산 결과 캐싱(30분 TTL), 비동기 이벤트 핸들러 메시지 큐에 활용됩니다.
+* **인메모리 저장소:** ![Redis 7.2](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white) &mdash; [Redis 기반 JWT 토큰 재발급 및 로그아웃 블랙리스트 처리](./docs/adr/ADR-002-jwt-redis-token.ko.md), 매칭 연산 결과 캐싱(30분 TTL), [Redis 작업 큐를 활용한 비동기 백그라운드 처리](./docs/adr/ADR-003-redis-queue-worker.ko.md)에 활용됩니다.
 
 ### 🧠 AI 인프라 (AI Infrastructure)
-* **LLM 클라이언트 게이트웨이:** **[beanllm](https://github.com/leebeanbin/beanllm)** &mdash; API 키 중앙 집중 관리 및 모델 로테이션을 처리하기 위해 자체 배포한 PyPI 통합 라이브러리입니다.
-* **핵심 AI 모델:** ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o-412991?style=flat-square&logo=openai&logoColor=white)&nbsp;&nbsp;![Anthropic](https://img.shields.io/badge/Anthropic_Claude-D10A34?style=flat-square&logo=anthropic&logoColor=white) &mdash; 정교한 분석에는 GPT-4o를, 신속한 스키마 추출에는 GPT-4o-mini 및 Claude를 사용해 동적으로 라우팅합니다.
+* **LLM 클라이언트 게이트웨이:** **[beanllm](https://github.com/leebeanbin/beanllm)** &mdash; API 키 중앙 집중 관리 및 모델 로테이션을 처리하기 위해 자체 배포한 PyPI 통합 라이브러리입니다. [ADR-004: AI 서비스 추상화](./docs/adr/ADR-004-ai-provider-abstraction.ko.md) 설계 규칙을 준수합니다.
+* **핵심 AI 모델:** ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o-412991?style=flat-square&logo=openai&logoColor=white)&nbsp;&nbsp;![Anthropic](https://img.shields.io/badge/Anthropic_Claude-D10A34?style=flat-square&logo=anthropic&logoColor=white) &mdash; 정교한 분석에는 GPT-4o를, 신속한 스키마 추출에는 GPT-4o-mini 및 Claude를 사용해 동적으로 라우팅합니다. 매칭 알고리즘은 [결정론적 매칭 적합도 연산 스펙](./docs/adr/ADR-007-deterministic-match-scoring.ko.md)을 준수합니다.
 
 ### 📊 관찰 가능성 및 인프라 모니터링 (Observability)
-* **모니터링:** ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)&nbsp;&nbsp;![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) &mdash; Micrometer 연동으로 프로메테우스 메트릭을 수집하고 그라파나 대시보드를 구성했으며, MDC trace ID 전파 및 JSON 정형 로그를 운용합니다.
+* **모니터링:** ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)&nbsp;&nbsp;![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) &mdash; Micrometer 연동으로 프로메테우스 메트릭을 수집하고 그라파나 대시보드를 구성했으며, MDC trace ID 전파 및 [정형 JSON 로깅 규격](./docs/infra/monitoring/logging-fields.ko.md)을 준수합니다 (대시보드 세부 연동은 [Grafana 모니터링 명세서](./docs/infra/monitoring/grafana.ko.md) 참고).
 
 ---
 
