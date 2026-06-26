@@ -7,8 +7,10 @@ This directory contains specifications, diagrams, and decisions relating directl
 ## Architecture
 
 - [System Overview](architecture/system-overview.md) — domain layout, tech stack, port-adapter pattern
-- [Match Score Breakdown](architecture/match-score-breakdown.png)
 - [System Architecture Diagram](architecture/system-architecture.png)
+- [Async Event Flow](architecture/event-flow.png) — full event chain: resume → analysis → graph → match → advisor
+- [Queue + Worker Architecture](architecture/queue-architecture.png) — Redis LPUSH/RPOPLPUSH, 5 queues
+- [Match Score Breakdown](architecture/match-score-breakdown.png)
 
 ## API Reference
 
