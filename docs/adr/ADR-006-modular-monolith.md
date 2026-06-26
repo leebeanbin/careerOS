@@ -1,35 +1,45 @@
-# ADR-006: 모듈러 모놀리스 (MSA 대신 단일 Spring Boot 앱)
+# ADR-006: Modular Monolith (Single Spring Boot App instead of MSA)
+
+🌐 **English** | [한국어](./ADR-006-modular-monolith.ko.md)
 
 * **Status:** Accepted
 * **Date:** 2025-11
 * **Author(s):** leebeanbin
 
+---
+
 ## Context & Problem Statement
 
-CareerOS는 14개 도메인(auth, user, resume, github, job, match, advisor, candidate, digest, collector, taxonomy, notification, audit, agent+onboarding)이 긴밀하게 연결된 커리어 플랫폼이다.
+CareerOS is a career platform with 14 closely coupled domains (auth, user, resume, github, job, match, advisor, candidate, digest, collector, taxonomy, notification, audit, agent+onboarding).
 
-초기 설계 시 마이크로서비스(MSA)와 모놀리스 중 어느 방향으로 갈지 결정이 필요했다.
+During early design stages, we needed to decide between microservices architecture (MSA) and a monolith.
+
+---
 
 ## Decision Drivers
 
-* MVP 단계 — 운영 오버헤드 최소화
-* 14개 도메인이 사용자(userId) 중심으로 강하게 연결 — 서비스 경계 분리 비용 큼
-* 팀 규모 소수 — 분산 트랜잭션·서비스 메시 관리 역량 부재
-* 미래 MSA 전환 가능성 — 도메인 경계를 명확히 유지하면서 모놀리스 시작
+* MVP stage — minimize operational overhead.
+* 14 domains are tightly coupled around users (`userId`) — high cost to separate service boundaries.
+* Small team size — lack of resources/skills to manage distributed transactions and service meshes.
+* Future MSA transition path — start with a monolith while maintaining clean domain boundaries.
+
+---
 
 ## Considered Options
 
-1. **전통적 모놀리스** — 레이어별 분리 (controller / service / repository 전역 공유)
-2. **마이크로서비스 (MSA)** — 도메인별 독립 서비스 + API Gateway
-3. **모듈러 모놀리스** ← 선택
+1. **Traditional Monolith** — Layered separation (globally shared controller / service / repository).
+2. **Microservices (MSA)** — Domain-based independent services + API Gateway.
+3. **Modular Monolith** ← Selected
+
+---
 
 ## Decision Outcome
 
 Chosen Option: **Option 3**.
 
-단일 Spring Boot 애플리케이션이지만 도메인별 패키지 경계를 강제한다.
+We run a single Spring Boot application but strictly enforce package boundaries per domain.
 
-**패키지 구조:**
+**Package Structure:**
 ```
 domain/
   auth/         controller, service, repository, entity, dto, event
@@ -59,31 +69,35 @@ global/
   storage/      S3StorageClient
 ```
 
-**MSA 전환 준비 장치:**
-- 도메인 간 통신은 Spring ApplicationEvent만 사용 (직접 서비스 주입 금지) — ADR-005
-- 각 도메인 `entity`는 다른 도메인 `entity`를 import하지 않음 (userId/jobId String 참조)
-- Redis 큐 키 이름만 변경하면 Worker를 독립 서비스로 이전 가능
+**MSA Transition Preparations:**
+- Domain-to-domain communication relies solely on Spring ApplicationEvent (no direct service injection) — ADR-005.
+- Each domain's `entity` does not import other domains' `entity` classes (references them using `userId` / `jobId` String).
+- By changing only Redis queue key names, Workers can easily be relocated to independent services.
 
 ### Consequences
 
 * **Positive:**
-  - 단일 JVM — 도메인 간 호출이 메서드 호출 (네트워크 없음, 레이턴시 낮음)
-  - Docker Compose 1개, Spring Boot 1개 — 운영 단순
-  - 도메인 경계 명확 → 미래 MSA 분리 비용 최소화
-  - 테스트 격리 용이 — 전체 컨텍스트를 단일 ApplicationContext로 로드
+  - Single JVM — cross-domain calls are method calls (no network hop, low latency).
+  - 1 Docker Compose, 1 Spring Boot — simple operation.
+  - Clean domain boundaries → minimizes future MSA separation costs.
+  - Easy test isolation — load the entire context in a single ApplicationContext.
 * **Negative/Trade-offs:**
-  - 도메인별 독립 배포 불가 — 전체 재배포 필요
-  - 특정 도메인 트래픽 급증 시 독립 스케일 아웃 불가
-  - 컴파일 타임에 도메인 경계 강제 수단 없음 (패키지 규칙을 컨벤션으로 유지)
+  - Independent deployment per domain is not possible — requires full redeployment.
+  - Cannot scale out a specific domain independently when its traffic spikes.
+  - Compile-time package boundary enforcement is not automatically enforced (relies on convention).
 
 ---
 
 ## Options Comparison Matrix
 
-| Criteria | 전통 모놀리스 | MSA | 모듈러 모놀리스 |
+| Criteria | Traditional Monolith | MSA | Modular Monolith |
 |---|---|---|---|
-| **운영 복잡도** | 낮음 | 높음 | 낮음 |
-| **도메인 경계** | ❌ 없음 | ✅ 서비스 격리 | ✅ 패키지 격리 |
-| **독립 배포** | ❌ | ✅ | ❌ |
-| **MSA 전환 준비** | ❌ 어려움 | — | ✅ 경계 유지 |
-| **MVP 적합성** | ⚠️ 기술부채 | ❌ 과도 | ✅ |
+| **Operational Complexity** | Low | High | Low |
+| **Domain Boundary** | ❌ None | ✅ Service Isolation | ✅ Package Isolation |
+| **Independent Deployment** | ❌ | ✅ | ❌ |
+| **MSA Readiness** | ❌ Difficult | — | ✅ Boundaries Kept |
+| **MVP Suitability** | ⚠️ Tech Debt | ❌ Excessive | ✅ |
+
+---
+
+[◀ Previous](ADR-005-spring-application-event.md) | [Main Index](../../README.md) | [Next ▶](ADR-007-deterministic-match-scoring.md)

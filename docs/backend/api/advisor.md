@@ -1,16 +1,18 @@
 # Advisor API Reference
 
+🌐 **English** | [한국어](./advisor.ko.md)
+
 Base URL: `/api/v1/advisor`
 
 ---
 
-## Report
+## Report Endpoints
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| POST | `/report` | 202 | USER | AI 커리어 분석 리포트 생성 트리거. Body: `{reason?: string}`. 분산락(5s)으로 중복 요청 방지. |
-| GET | `/report/latest` | 200 | USER | 가장 최근 리포트 조회 |
-| GET | `/report/history` | 200 | USER | 리포트 히스토리 목록 (최신순) |
+| POST | `/report` | 202 | USER | Trigger AI Career Diagnosis Report. Body: `{reason?: string}`. Prevent duplicate concurrent requests via a short distributed lock (5s). |
+| GET | `/report/latest` | 200 | USER | Get the most recent report |
+| GET | `/report/history` | 200 | USER | List all previously generated reports (ordered by most recent) |
 
 ### TriggerResponse
 
@@ -28,19 +30,19 @@ Base URL: `/api/v1/advisor`
 {
   "reportId": "report-uuid",
   "status": "COMPLETED",
-  "summary": "Python 백엔드 포지션 적합도가 높습니다.",
-  "strengths": ["FastAPI 프로젝트 경험", "PostgreSQL 최적화 이력"],
-  "gaps": ["클라우드 인프라 경험 부족 (AWS/GCP)"],
+  "summary": "Excellent fit for Python Backend Engineer roles.",
+  "strengths": ["Rich experience with FastAPI", "PostgreSQL query optimization"],
+  "gaps": ["Lacks cloud infrastructure experience (AWS/GCP)"],
   "recommendations": [
-    { "type": "SKILL", "content": "AWS Solutions Architect 학습 권장" },
-    { "type": "JOB", "jobId": "job-xxx", "content": "Backend Engineer @ Acme (매칭 87%)" }
+    { "type": "SKILL", "content": "Learn AWS Solutions Architect Essentials" },
+    { "type": "JOB", "jobId": "job-xxx", "content": "Backend Engineer @ Acme Corp (87% Match)" }
   ],
   "generatedAt": "2026-06-25T12:00:00Z",
   "generatedBy": "BEANLLM_V2"
 }
 ```
 
-### Report status lifecycle
+### Report Status Lifecycle
 
 ```
 QUEUED → GENERATING → COMPLETED
@@ -49,12 +51,12 @@ QUEUED → GENERATING → COMPLETED
 
 ---
 
-## 설계 노트
+## Design Notes
 
-- 리포트는 AI 호출 비용이 크므로 **동일 사용자 중복 요청을 분산락으로 차단**
-- 백그라운드 Worker가 Redis 큐에서 소비 후 AI API 호출
-- 완료 시 `AdvisorReportCompletedEvent` 발행 → Notification 도메인이 푸시 전송
+- Report generation triggers heavy AI model invocations. To avoid excessive resource consumption, **duplicate concurrent requests for the same user are blocked via distributed locks**.
+- The background Worker consumes requests from the Redis queue and invokes the AI API.
+- Upon completion, `AdvisorReportCompletedEvent` is published, triggering the Notification domain to push alerts.
 
 ---
 
-> Full flow: [wiki/backend/advisor.md](../../../wiki/backend/advisor.md)
+[◀ Previous (Matching API Reference)](match.md) | [Next (Notification API Reference) ▶](notification.md)

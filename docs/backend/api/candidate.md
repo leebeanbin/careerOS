@@ -1,5 +1,7 @@
 # Candidate API Reference
 
+🌐 **English** | [한국어](./candidate.ko.md)
+
 Base URL: `/api/v1/candidates`
 
 ---
@@ -8,10 +10,10 @@ Base URL: `/api/v1/candidates`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/me/graph` | 200 | USER | 내 후보 그래프 (스킬, 경력, 선호도 집계 결과) |
-| POST | `/me/graph/rebuild` | 202 | USER | 그래프 수동 재빌드 트리거. 비동기 처리 후 `CandidateGraphUpdatedEvent` 발행 |
+| GET | `/me/graph` | 200 | USER | Get user's profile Candidate Graph (consolidated skills, experience, and preferences) |
+| POST | `/me/graph/rebuild` | 202 | USER | Trigger manual rebuild of the graph. Processes asynchronously and publishes `CandidateGraphUpdatedEvent`. |
 
-### Graph response
+### Graph Response
 
 ```json
 {
@@ -27,11 +29,11 @@ Base URL: `/api/v1/candidates`
 }
 ```
 
-### Graph rebuild triggers
+### Graph Rebuild Triggers
 
-그래프는 다음 이벤트 발생 시 자동 재빌드됩니다:
-- 이력서 활성화 (`ResumeActivatedEvent`)
-- GitHub 동기화 완료 (`GithubSyncedEvent`)
+The candidate graph is automatically rebuilt upon the following domain events:
+- Resume activated (`ResumeActivatedEvent`)
+- GitHub sync completed (`GithubSyncedEvent`)
 
 ---
 
@@ -39,21 +41,21 @@ Base URL: `/api/v1/candidates`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/me/preference` | 200 | USER | 구직 선호 조회 |
-| PUT | `/me/preference` | 200 | USER | 선호 업데이트. Body: `{countries[], remoteTypes[], employmentTypes[], salaryMin?, salaryMax?}` |
+| GET | `/me/preference` | 200 | USER | Get job preferences |
+| PUT | `/me/preference` | 200 | USER | Update job preferences. Body: `{countries[], remoteTypes[], employmentTypes[], salaryMin?, salaryMax?}` |
 
-### Preference fields
+### Preference Fields
 
 | Field | Type | Example |
 |-------|------|---------|
 | `countries` | `string[]` | `["KR", "US"]` |
 | `remoteTypes` | `enum[]` | `["REMOTE", "HYBRID"]` |
 | `employmentTypes` | `enum[]` | `["FULL_TIME"]` |
-| `salaryMin` | `number` | `5000` (만원 단위) |
+| `salaryMin` | `number` | `5000` (in units of 10,000 KRW, e.g., 50M KRW) |
 | `salaryMax` | `number` | `10000` |
 
-선호 변경 시 매칭 점수의 `preferenceScore`가 재계산 큐에 등록됩니다.
+Updating preferences triggers a recalculation of `preferenceScore` in the matching queue.
 
 ---
 
-> Full flow: [wiki/backend/candidate.md](../../../wiki/backend/candidate.md)
+[◀ Previous (Auth API Reference)](auth.md) | [Next (Resume API Reference) ▶](resume.md)

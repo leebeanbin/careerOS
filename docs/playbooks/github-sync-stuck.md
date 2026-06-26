@@ -1,65 +1,67 @@
 # Runbook: GitHub Sync Stuck / Not Completing
 
-**증상:** `syncStatus = RUNNING` 상태가 수분 이상 지속. 사용자가 동기화가 안 된다고 신고.
+🌐 **English** | [한국어](./github-sync-stuck.ko.md)
+
+**Symptoms:** `syncStatus = RUNNING` status persists for several minutes or more. Users report that synchronization is not completing.
 
 ---
 
-## 1. 상황 파악
+## 1. Situation Assessment
 
 ```bash
-# 특정 사용자의 동기화 상태 확인 (DB 직접 조회)
+# Check sync status for a specific user (direct DB query)
 # MongoDB: db.github_sync_status.find({ userId: <userId>, status: "RUNNING" })
 
-# Worker 로그 확인
+# Check Worker logs (recent 15 minutes)
 aws logs tail /ecs/careeros-app --filter-pattern "GithubSyncWorker" --since 15m
 
-# Redis 큐 확인
+# Check Redis queue
 redis-cli LLEN careeros:queue:github-sync
 redis-cli LRANGE careeros:queue:github-sync:inflight 0 -1
 ```
 
 ---
 
-## 2. 원인 분류
+## 2. Root Cause Classification
 
-| 증상 | 원인 |
+| Symptom | Root Cause |
 |------|------|
-| inflight 큐에 메시지 고착 | Worker가 처리 중 크래시 → [3a] |
-| GitHub API 503/rate-limit 로그 | GitHub API 장애 → [3b] |
-| 분산락 미해제 (`lock:github-sync:*`) | Worker 비정상 종료로 락 잔류 → [3c] |
+| Message stuck in inflight queue | Worker crashed during processing → [3a] |
+| GitHub API 503/rate-limit logs | GitHub API outage/throttling → [3b] |
+| Distributed lock not released (`lock:github-sync:*`) | Worker terminated abnormally, leaving the lock orphaned → [3c] |
 
 ---
 
-## 3. 조치
+## 3. Mitigation Actions
 
-### 3a. inflight 고착 메시지 재큐
+### 3a. Requeue Stuck Message from Inflight
 
 ```bash
-# inflight → main queue로 이동 (RPOPLPUSH 역방향)
+# Move from inflight back to main queue (RPOPLPUSH reverse)
 MSG=$(redis-cli RPOPLPUSH careeros:queue:github-sync:inflight careeros:queue:github-sync)
 echo "Requeued: $MSG"
 ```
 
-### 3b. GitHub API 장애
+### 3b. GitHub API Failure
 
-GitHub Status (https://www.githubstatus.com) 확인.  
-복구될 때까지 `RUNNING` 상태 유지. 자동 재시도 로직 확인.
+Check GitHub Status (https://www.githubstatus.com).  
+The status will remain `RUNNING` until GitHub services recover. Verify the automatic retry logic.
 
-### 3c. 분산락 강제 해제
+### 3c. Force Release Distributed Lock
 
 ```bash
-# 해당 사용자의 락 키 확인 및 삭제
+# Check and delete the lock key for the specific user
 redis-cli KEYS "lock:github-sync:*"
 redis-cli DEL "lock:github-sync:<userId>"
 ```
 
-락 해제 후 사용자가 다시 동기화를 요청하도록 안내.
+Guide the user to request synchronization again after releasing the lock.
 
 ---
 
-## 4. syncStatus RUNNING 강제 실패 처리
+## 4. Force Failure Status on RUNNING syncStatus
 
-> 사용자가 재시도할 수 있도록 상태를 FAILED로 업데이트합니다.
+> Update the status to `FAILED` so that the user can trigger a retry.
 
 ```js
 // MongoDB
@@ -71,8 +73,12 @@ db.github_sync_status.updateOne(
 
 ---
 
-## 5. 사후 처리
+## 5. Post-Incident Follow-up
 
-1. 분산락 leaseTime(30s)이 실제 소요 시간 대비 적절한지 검토
-2. Worker 비정상 종료 시 inflight 자동 복구 메커니즘 도입 검토
-3. GitHub API 레이트리밋 모니터링 추가
+1. Review whether the distributed lock leaseTime (30s) is sufficient compared to actual execution times.
+2. Review implementing an automatic recovery mechanism for inflight messages on Worker crash.
+3. Add monitoring for GitHub API rate limits.
+
+---
+
+[◀ Previous](match-recalculation-backlog.md) | [Main Index](../../README.md) | Next ▶ None

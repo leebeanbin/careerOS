@@ -1,60 +1,74 @@
-# ADR-001: PostgreSQL + MongoDB 혼용 전략
+# ADR-001: PostgreSQL + MongoDB Hybrid Strategy
+
+🌐 **English** | [한국어](./ADR-001-postgresql-mongodb-hybrid.ko.md)
 
 * **Status:** Accepted
 * **Date:** 2025-11
 * **Author(s):** leebeanbin
 
+---
+
 ## Context & Problem Statement
 
-CareerOS는 다음 두 가지 성격이 다른 데이터를 저장해야 한다:
+CareerOS needs to store two types of data with distinct characteristics:
 
-1. **사용자 계정 데이터** — 이메일 유니크 제약, 트랜잭션 보장이 필요한 정형 데이터.
-2. **커리어 도메인 데이터** — AI 분석 결과(중첩 문서), 1536차원 임베딩 벡터, 소스별로 스키마가 다른 채용 공고 등 비정형·유연 스키마 데이터.
+1. **User Account Data** — Structured data requiring email uniqueness constraints and transactional guarantees.
+2. **Career Domain Data** — Unstructured/flexible schema data, such as AI analysis results (nested documents), 1536-dimensional embedding vectors, and job postings with varying schemas depending on the source.
 
-단일 DB 선택 시 어느 쪽이든 트레이드오프가 생긴다.
+Choosing a single database solution would introduce major trade-offs for either side.
+
+---
 
 ## Decision Drivers
 
-* 이메일 유니크 제약 + 비밀번호 인증 — RDBMS의 트랜잭션 보장이 필요
-* AI 분석 결과, 임베딩 벡터 — MongoDB의 유연 스키마와 Atlas Vector Search 필요
-* 채용 공고 원문(`rawPayload`)과 정규화 결과 — 스키마가 소스마다 상이
-* 개발 속도 — JPA(PostgreSQL) 로 User 계정 관리, MongoRepository 로 나머지 처리
+* Email uniqueness constraint + password authentication — Requires RDBMS transactional guarantees.
+* AI analysis results, embedding vectors — Requires MongoDB's flexible schema and Atlas Vector Search.
+* Job posting raw payloads (`rawPayload`) and normalization results — Schemas vary depending on the source.
+* Development velocity — Manage User accounts with JPA (PostgreSQL) and handle the rest using MongoRepository.
+
+---
 
 ## Considered Options
 
-1. **PostgreSQL 단독** — 모든 데이터를 RDB로 관리
-2. **MongoDB 단독** — 모든 데이터를 Document DB로 관리
-3. **PostgreSQL(User) + MongoDB(나머지)** ← 선택
+1. **PostgreSQL Only** — Manage all data in RDB.
+2. **MongoDB Only** — Manage all data in Document DB.
+3. **PostgreSQL (User) + MongoDB (Rest)** ← Selected
+
+---
 
 ## Decision Outcome
 
-Chosen Option: **Option 3 (혼용)**.
+Chosen Option: **Option 3 (Hybrid)**.
 
-`users` 테이블만 PostgreSQL에 두고 JPA + Flyway 로 관리한다.  
-나머지 21개 컬렉션(채용 공고, 이력서, 매칭, 그래프 등)은 모두 MongoDB에 저장한다.
+Only the `users` table is kept in PostgreSQL and managed with JPA + Flyway.
+The remaining 21 collections (job postings, resumes, matchings, graphs, etc.) are all stored in MongoDB.
 
-도메인 간 참조는 `userId(Long, PostgreSQL PK)` 와 `jobId(String, MongoDB ObjectId)` 로만 연결한다. DB 레벨 Foreign Key 없음 — 애플리케이션 레벨에서 정합성 관리.
+References between domains are linked using only `userId` (Long, PostgreSQL PK) and `jobId` (String, MongoDB ObjectId). No DB-level Foreign Keys — integrity is managed at the application level.
 
 ### Consequences
 
 * **Positive:**
-  - User 인증·권한은 RDB 트랜잭션 + Unique 제약으로 안전하게 처리
-  - AI 분석 결과 (ResumeAnalysisResult), 임베딩 벡터 (List\<Double\> 1536차원) 를 MongoDB에 자연스럽게 저장
-  - MongoDB Atlas Vector Search로 시맨틱 유사 공고 검색 가능
-  - 각 소스(Greenhouse, Lever 등)마다 스키마가 다른 raw payload 저장에 유리
+  - User authentication and authorization are securely handled using RDB transactions + Unique constraints.
+  - AI analysis results (`ResumeAnalysisResult`) and embedding vectors (`List<Double>` 1536-dim) are naturally stored in MongoDB.
+  - Semantic search for similar job postings is enabled via MongoDB Atlas Vector Search.
+  - Favorable for storing raw payloads from varying sources (Greenhouse, Lever, etc.).
 * **Negative/Trade-offs:**
-  - 두 DB 관리 필요 (운영 복잡도 증가)
-  - User와 도메인 데이터 간 Join 불가 → 애플리케이션에서 `userId` 로 조회
-  - MongoDB 트랜잭션 미사용 (단순 단건 저장 위주 — 서비스 레벨에서 이벤트 패턴으로 보완)
+  - Need to manage two databases (increases operational complexity).
+  - Cannot perform joins between User and domain data → queried by `userId` at the application level.
+  - MongoDB transactions are not used (primarily single-document save operations — supplemented by event patterns at the service level).
 
 ---
 
 ## Options Comparison Matrix
 
-| Criteria | PostgreSQL 단독 | MongoDB 단독 | PostgreSQL + MongoDB |
+| Criteria | PostgreSQL Only | MongoDB Only | PostgreSQL + MongoDB |
 |---|---|---|---|
-| **트랜잭션 보장** | ✅ 완전 지원 | ⚠️ 제한적 | ✅ User 영역 완전 지원 |
-| **벡터 검색** | ❌ pgvector 필요 | ✅ Atlas Vector Search | ✅ MongoDB 활용 |
-| **유연 스키마** | ❌ 마이그레이션 필요 | ✅ 자유로움 | ✅ MongoDB 영역 자유로움 |
-| **운영 복잡도** | 낮음 | 낮음 | 높음 (DB 2개) |
-| **임베딩 저장** | ⚠️ ARRAY 타입 | ✅ 네이티브 배열 | ✅ |
+| **Transactional Guarantees** | ✅ Fully Supported | ⚠️ Limited | ✅ User Domain Fully Supported |
+| **Vector Search** | ❌ Requires pgvector | ✅ Atlas Vector Search | ✅ MongoDB Utilized |
+| **Flexible Schema** | ❌ Migration Required | ✅ Free/Flexible | ✅ MongoDB Domain Free/Flexible |
+| **Operational Complexity** | Low | Low | High (2 databases) |
+| **Embedding Storage** | ⚠️ ARRAY type | ✅ Native array | ✅ |
+
+---
+
+[◀ Previous](../infra/monitoring/grafana.md) | [Main Index](../../README.md) | [Next ▶](ADR-002-jwt-redis-token.md)

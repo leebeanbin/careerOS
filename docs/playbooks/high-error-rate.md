@@ -1,20 +1,22 @@
 # Runbook: High 5xx Error Rate
 
-**증상:** Grafana 알람 — `HighErrorRate` 발화. 5xx 비율 > 5% (5분 기준).
+🌐 **English** | [한국어](./high-error-rate.ko.md)
+
+**Symptoms:** Grafana Alert — `HighErrorRate` triggered. 5xx error rate > 5% (based on a 5-minute window).
 
 ---
 
-## 1. 상황 파악
+## 1. Situation Assessment
 
 ```bash
-# 최근 에러 로그
+# Get recent error logs
 aws logs filter-log-events \
   --log-group-name /ecs/careeros-app \
   --filter-pattern "ERROR" \
   --start-time $(($(date +%s) - 300))000 \
   --query 'events[*].message' --output text | head -50
 
-# 에러 경로 집계 (CloudWatch Insights)
+# Aggregate error paths (CloudWatch Insights)
 # fields @timestamp, logger, message
 # | filter level = "ERROR"
 # | stats count() by logger
@@ -23,54 +25,54 @@ aws logs filter-log-events \
 
 ---
 
-## 2. 원인 분류
+## 2. Root Cause Classification
 
-| 에러 패턴 | 원인 | 조치 |
+| Error Pattern | Root Cause | Action |
 |-----------|------|------|
-| `HikariPool connection timeout` | DB 연결 고갈 | [3a] |
-| `MongoTimeoutException` | MongoDB 접속 불가 | [3b] |
-| `RedisConnectionException` | Redis 접속 불가 | [3c] |
-| `DataIntegrityViolationException` | 이미 409 반환됨 → 정상 | — |
-| `DistributedLockException` | 락 경합 → 재시도 안내 | — |
-| 그 외 `NullPointerException` 등 | 코드 버그 | [3d] |
+| `HikariPool connection timeout` | DB connection pool exhaustion | [3a] |
+| `MongoTimeoutException` | MongoDB connection failure | [3b] |
+| `RedisConnectionException` | Redis connection failure | [3c] |
+| `DataIntegrityViolationException` | Already returned 409 → Normal | — |
+| `DistributedLockException` | Lock contention → Guide user to retry | — |
+| Other `NullPointerException`, etc. | Code bug | [3d] |
 
 ---
 
-## 3. 조치
+## 3. Mitigation Actions
 
-### 3a. DB 연결 고갈
+### 3a. DB Connection Pool Exhaustion
 
 ```bash
-# PostgreSQL 활성 연결 수
+# PostgreSQL active connection count
 psql -h $DB_HOST -U careeros -c "SELECT count(*) FROM pg_stat_activity WHERE state='active';"
 
-# 긴 쿼리 강제 종료 (10초 이상)
+# Force terminate long-running queries (older than 10 seconds)
 psql -h $DB_HOST -U careeros -c "
   SELECT pg_terminate_backend(pid)
   FROM pg_stat_activity
   WHERE state = 'active' AND query_start < NOW() - INTERVAL '10 seconds';"
 ```
 
-HikariCP `maximumPoolSize` 설정 검토 (`application-prod.yml`).
+Review HikariCP `maximumPoolSize` configuration (`application-prod.yml`).
 
-### 3b. MongoDB 장애
+### 3b. MongoDB Failure
 
-MongoDB Atlas 콘솔 → Cluster 상태 확인.  
-Atlas IP 제한 정책에 ECS NAT Gateway IP가 등록되어 있는지 확인.
+Check MongoDB Atlas Console → Cluster status.  
+Verify that ECS NAT Gateway IP addresses are properly registered in the Atlas IP Access List (IP whitelist).
 
-### 3c. Redis 장애
+### 3c. Redis Failure
 
 ```bash
-# ElastiCache 헬스체크
+# ElastiCache health check
 redis-cli -h $REDIS_HOST ping
 
-# 연결 불가 시 앱 재기동 (Redis 재연결 자동)
+# Force restart ECS tasks to trigger automatic Redis reconnection
 aws ecs update-service --cluster careeros --service careeros-app --force-new-deployment
 ```
 
-### 3d. 코드 버그
+### 3d. Code Bug
 
-traceId로 요청 추적:
+Trace logs for the specific request using `traceId`:
 
 ```bash
 aws logs filter-log-events \
@@ -81,21 +83,25 @@ aws logs filter-log-events \
 
 ---
 
-## 4. 롤백
+## 4. Rollback
 
 ```bash
-# 이전 이미지로 ECS 강제 롤백
+# Rollback ECS service to previous healthy task definition revision
 aws ecs update-service \
   --cluster careeros \
   --service careeros-app \
-  --task-definition careeros-app:<이전-revision번호> \
+  --task-definition careeros-app:<previous-revision-number> \
   --force-new-deployment
 ```
 
 ---
 
-## 5. 사후 처리
+## 5. Post-Incident Follow-up
 
-1. 영향받은 요청 수 및 사용자 집계
-2. 에러 근본 원인 코드 수정 + 테스트 추가
-3. 알람 임계값 재검토
+1. Aggregate total affected request count and count of unique impacted users.
+2. Implement a fix for the root cause of the bug + add unit/integration tests.
+3. Review and adjust alert thresholds if necessary.
+
+---
+
+[◀ Previous](../decision-log/DL-002-event-listener-phase.md) | [Main Index](../../README.md) | [Next ▶](match-recalculation-backlog.md)

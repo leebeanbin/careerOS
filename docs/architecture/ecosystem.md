@@ -1,16 +1,18 @@
-# CareerOS 에코시스템 아키텍처
+# CareerOS Ecosystem Architecture
 
-3개 프로젝트가 하나의 커리어 AI 플랫폼을 구성합니다.
+🌐 **English** | [한국어](./ecosystem.ko.md)
 
-| 프로젝트 | 역할 | 언어 / 프레임워크 | 테스트 |
+Three separate repositories make up the unified Career AI Platform:
+
+| Project | Role | Language / Framework | Tests |
 |---------|------|-----------------|--------|
-| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI 인프라 — 8개 LLM 프로바이더 통합 라이브러리 (PyPI) | Python · Clean Architecture | 6,340 tests · 80% coverage |
-| **[careerOS](https://github.com/leebeanbin/careerOS)** | 커리어 AI 플랫폼 백엔드 | Spring Boot 3.3 · 14 domains | 415 tests · 0 failures |
-| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord 커리어 봇 — 온보딩 · 일일 공고 알림 | Python · FastAPI · Discord.py | — |
+| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI Infrastructure — Unified client for 8 LLM providers (PyPI library) | Python · Clean Architecture | 6,340 tests · 80% coverage |
+| **[careerOS](https://github.com/leebeanbin/careerOS)** | Career AI Platform Backend Hub | Spring Boot 3.3 · 14 domains | 415 tests · 0 failures |
+| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord Career Bot — Onboarding & daily digest dispatcher | Python · FastAPI · Discord.py | — |
 
 ---
 
-## 시스템 연결 다이어그램
+## System Connection Diagram
 
 ```mermaid
 graph TB
@@ -20,9 +22,9 @@ graph TB
 
     subgraph careeros ["🚀 careerOS (Spring Boot 3.3)"]
         direction TB
-        AIC["AiClient / EmbeddingClient\n인터페이스"]
+        AIC["AiClient / EmbeddingClient\nInterface"]
         BC["BeanllmAiClient\nBeanllmEmbeddingClient"]
-        DOM["14개 도메인\nresume · job · match\nadvisor · candidate · …"]
+        DOM["14 Domains\nresume · job · match\nadvisor · candidate · …"]
         NCR["NotificationChannelRouter\nDiscordWebhookChannel"]
         AIC --> BC
         DOM --> AIC
@@ -30,31 +32,31 @@ graph TB
     end
 
     subgraph dinobot ["🤖 dinobot (Python · FastAPI · Discord.py)"]
-        WH["POST /careeros/jobs/daily\n(X-Webhook-Secret 검증)"]
-        EMB["Discord Embed 빌더\ncareeros_embed.py"]
-        DC["Discord 채널\n일일 다이제스트"]
-        OB["온보딩 대화 상태 머신\nCAREER_GOAL → RESUME\n→ GITHUB → COMPLETE"]
+        WH["POST /careeros/jobs/daily\n(Verify X-Webhook-Secret)"]
+        EMB["Discord Embed Builder\ncareeros_embed.py"]
+        DC["Discord Channel\nDaily Digest"]
+        OB["Onboarding State Machine\nCAREER_GOAL → RESUME\n→ GITHUB → COMPLETE"]
         WH --> EMB --> DC
     end
 
     BC -->|"POST /ai/complete\nmodel, system, content"| BL
     BC -->|"POST /ai/embed\ntext → List[Double] 1536d"| BL
-    NCR -->|"POST /careeros/jobs/daily\n매일 08:00 UTC"| WH
-    OB -->|"이력서 PDF 업로드\nGitHub 연동 요청"| DOM
+    NCR -->|"POST /careeros/jobs/daily\nDaily 08:00 UTC"| WH
+    OB -->|"Upload Resume PDF\nRequest GitHub Connection"| DOM
 ```
 
 ---
 
-## 연결 인터페이스 명세
+## Connection Specifications
 
 ### careerOS → beanllm
 
-| 방향 | 엔드포인트 | 설명 |
+| Direction | Endpoint | Description |
 |------|-----------|------|
-| careerOS → beanllm | `POST {BEANLLM_URL}/ai/complete` | LLM 텍스트 생성 (이력서 분석, 공고 정규화, 어드바이저, 내러티브) |
-| careerOS → beanllm | `POST {BEANLLM_URL}/ai/embed` | 텍스트 임베딩 생성 (1536차원, Atlas Vector Search용) |
+| careerOS → beanllm | `POST {BEANLLM_URL}/ai/complete` | Text completions (resume parsing, job normalization, advisor, explanation) |
+| careerOS → beanllm | `POST {BEANLLM_URL}/ai/embed` | Text embedding vector generation (1536 dimensions for Atlas Search) |
 
-**요청/응답:**
+**Payload Contracts:**
 ```json
 // POST /ai/complete
 Request:  { "model": "gpt-4o-mini", "system": "...", "content": "...", "image_base64": null }
@@ -65,30 +67,30 @@ Request:  { "text": "Java Spring Boot developer with 3 years..." }
 Response: { "embedding": [0.012, -0.034, ...], "dimensions": 1536 }
 ```
 
-**유스케이스별 모델:**
-| 유스케이스 | 모델 | 이유 |
+**Model Routing Policy:**
+| Use-case | Model | Reason |
 |-----------|------|------|
-| 이력서 추출 | gpt-4o-mini | 고빈도, 구조화 추출 — 비용 최적화 |
-| 공고 정규화 | gpt-4o-mini | 배치 처리, 저비용 |
-| 어드바이저 리포트 | gpt-4o | 고품질 분석 필요 |
-| 매칭 내러티브 | gpt-4o | 자연스러운 설명 생성 |
-| 임베딩 | text-embedding-3-small | 1536차원, 비용/성능 균형 |
+| Resume Parsing | gpt-4o-mini | High frequency, structured schema extraction — cost efficiency |
+| Job Normalization | gpt-4o-mini | Batch processing, fast throughput |
+| Advisor Report | gpt-4o | Deep analytical quality |
+| Match Explanation | gpt-4o | Natural language fluency |
+| Text Embedding | text-embedding-3-small | Standard vector output |
 
-**테스트 격리:**
+**Test Isolation:**
 ```yaml
-app.ai.provider: mock   # BeanllmAiClient 대신 StubAiStructuredExtractor 사용
-                        # AI 호출 없이 415개 테스트 전부 실행
+app.ai.provider: mock   # Stub responses instead of BeanllmAiClient
+                        # All 415 unit/integration tests run offline without AI API dependencies
 ```
 
 ---
 
 ### careerOS → dinobot
 
-| 방향 | 엔드포인트 | 인증 | 트리거 |
+| Direction | Endpoint | Authentication | Trigger |
 |------|-----------|------|--------|
-| careerOS → dinobot | `POST /careeros/jobs/daily` | `X-Webhook-Secret` | 매일 08:00 UTC `DailyDigestAgent` |
+| careerOS → dinobot | `POST /careeros/jobs/daily` | `X-Webhook-Secret` | Daily 08:00 UTC via `DailyDigestAgent` |
 
-**페이로드 (JobCard):**
+**Payload Example (JobCard):**
 ```json
 {
   "sections": [
@@ -113,70 +115,30 @@ app.ai.provider: mock   # BeanllmAiClient 대신 StubAiStructuredExtractor 사�
 }
 ```
 
-**dinobot Discord 출력:**
-```
-🔍 오늘의 채용 공고 — 2026-06-25   총 5개 선별
-
-[91점] Backend Engineer @ Kakao
-  ✅ 매칭 스킬: Java, Spring Boot, Redis
-  ❌ 부족 스킬: Kafka
-  Backend · KR · HYBRID
-```
-
 ---
 
-### dinobot → careerOS (역방향)
+### dinobot → careerOS (Reverse Flow)
 
-디노봇 온보딩 과정에서 사용자 입력을 careerOS REST API로 전달합니다.
+Sends onboarding state and files to careerOS REST endpoints.
 
-| 단계 | dinobot 동작 | careerOS API |
+| Step | dinobot Behavior | careerOS Target Endpoint |
 |------|------------|-------------|
-| CAREER_GOAL | 커리어 목표 수집 | `PATCH /api/v1/candidates/me/preferences` |
-| RESUME | PDF 첨부파일 다운로드 후 전달 | `POST /api/v1/resumes` (multipart) |
-| GITHUB | GitHub 사용자명 수집 | `POST /api/v1/github/connect` |
-| COMPLETE | CandidateGraph 상태 조회 | `GET /api/v1/candidates/me/graph` |
+| CAREER_GOAL | Gather developer goals | `PATCH /api/v1/candidates/me/preferences` |
+| RESUME | Download and forward attachments | `POST /api/v1/resumes` (multipart/form-data) |
+| GITHUB | Gather developer username | `POST /api/v1/github/connect` |
+| COMPLETE | Poll candidate graph | `GET /api/v1/candidates/me/graph` |
 
 ---
 
-## 로컬 전체 스택 실행
+## Technical Decisions Summary
 
-```bash
-# 1. beanllm 프록시 서버 실행 (포트 8002)
-cd beanllm
-pip install beanllm[all]
-python -m beanllm.server  # 또는 docker compose up
-
-# 2. careerOS 실행 (포트 8080)
-cd careerOS
-docker compose up -d  # PostgreSQL, MongoDB, Redis
-./gradlew bootRun --args='--spring.profiles.active=local'
-# application-local.yml: app.ai.beanllm-url=http://localhost:8002
-
-# 3. dinobot 실행 (포트 8001 / 8888)
-cd dinobot
-poetry install
-CAREEROS_API_URL=http://localhost:8080 poetry run python run.py
-```
-
-**환경 변수 연결:**
-```
-careerOS:
-  BEANLLM_URL=http://localhost:8002          → beanllm
-  DINOBOT_BASE_URL=http://localhost:8001     → dinobot
-  DINOBOT_WEBHOOK_SECRET=<공유 비밀값>
-
-dinobot:
-  CAREEROS_API_URL=http://localhost:8080     → careerOS
-  CAREEROS_WEBHOOK_SECRET=<공유 비밀값>     → careerOS와 동일값
-```
-
----
-
-## 기술 결정 요약
-
-| 결정 | 선택 | 근거 |
+| Decision | Selection | Rationale |
 |------|------|------|
-| AI 호출 방식 | beanllm 프록시 경유 | API 키 중앙화, 모델 교체 격리, 테스트 mock 지원 |
-| 알림 전달 방식 | careerOS → dinobot 웹훅 | 느슨한 결합, 채널 추가/제거 careerOS 코드 변경 불필요 |
-| 온보딩 진입점 | Discord → dinobot → careerOS | 비개발자 친화적 UX, 복잡한 멀티스텝 대화를 dinobot 상태 머신이 처리 |
-| 언어 혼합 | Java(careerOS) + Python(beanllm, dinobot) | 각 언어의 강점 사용 — Spring Boot의 엔터프라이즈 안정성 + Python의 AI 생태계 |
+| AI Provider | Proxied via beanllm | Centralized key management, model rotation, clean testing mocks |
+| Notification | Webhook-driven push | Loose coupling; adding or removing alert channels requires no Java recompilation |
+| Onboarding Entry | Chat UI (Discord) | Intuitive UX; state machine in python filters and manages multi-step complexity |
+| Multi-Language Stack | Java (backend) + Python (agents) | Leverages Spring Boot enterprise safety + Python AI/bot ecosystem |
+
+---
+
+[◀ Previous (Index)](../README.md) | [Next (Backend Specs Index) ▶](../backend/README.md)

@@ -1,44 +1,46 @@
-# CareerOS 보안 설정
+# CareerOS Security Configuration
 
-## 보안 레이어 구조
+🌐 **English** | [한국어](./security-config.ko.md)
+
+## Security Layer Architecture
 
 ```
-HTTP 요청
-  └─ IP 접근 제어 (/actuator/**, /internal/**)
-      └─ CORS 검증 (corsConfigurationSource)
+HTTP Request
+  └─ IP Access Control (/actuator/**, /internal/**)
+      └─ CORS Verification (corsConfigurationSource)
           └─ JwtAuthenticationFilter
-              └─ Spring Security 인가 (@EnableMethodSecurity)
-                  └─ 비즈니스 로직
+              └─ Spring Security Authorization (@EnableMethodSecurity)
+                  └─ Business Logic
 ```
 
 ---
 
-## 엔드포인트 접근 제어
+## 2. Endpoint Access Control
 
 `SecurityConfig.filterChain()`:
 
-| 패턴 | 정책 | 비고 |
+| Pattern | Policy | Notes |
 |------|------|------|
-| `/api/v1/auth/**` | `permitAll()` | 로그인·회원가입 |
-| `/actuator/health` | `permitAll()` | K8s 헬스체크 |
-| `/actuator/**` | 127.0.0.1 또는 ::1 전용 | IP 화이트리스트 |
-| `/internal/**` | 127.0.0.1 또는 ::1 전용 | 서비스 내부 API |
-| 나머지 | JWT 필수 | `anyRequest().authenticated()` |
+| `/api/v1/auth/**` | `permitAll()` | Login & Sign-up |
+| `/actuator/health` | `permitAll()` | K8s health check |
+| `/actuator/**` | Allowed for 127.0.0.1 or ::1 | IP Allowlist |
+| `/internal/**` | Allowed for 127.0.0.1 or ::1 | Internal APIs |
+| All other paths | JWT Required | `anyRequest().authenticated()` |
 
-IP 제한 구현:
+IP Restriction Implementation:
 ```java
 new WebExpressionAuthorizationManager(
     "hasIpAddress('127.0.0.1') or hasIpAddress('0:0:0:0:0:0:0:1')"
 )
 ```
 
-IPv4 loopback + IPv6 loopback 모두 허용. 외부 프록시(nginx) 뒤에 배포 시 `X-Forwarded-For`는 무시됨 — 실제 소켓 주소만 검사.
+Allows both IPv4 loopback and IPv6 loopback. If deployed behind a reverse proxy (e.g. Nginx), the `X-Forwarded-For` header is ignored — it inspects only the physical remote socket address.
 
 ---
 
-## CORS 설정
+## 3. CORS Configuration
 
-환경변수 `APP_SECURITY_CORS_ORIGINS`로 운영 도메인 주입. 미설정 시 `http://localhost:5173` (프론트 개발 서버).
+Allowed production domains are injected via the `APP_SECURITY_CORS_ORIGINS` environment variable. If omitted, defaults to `http://localhost:5173` (Frontend dev server origin).
 
 ```java
 config.setAllowedOriginPatterns(List.of(corsAllowedOrigins));
@@ -47,24 +49,24 @@ config.setAllowedHeaders(List.of("*"));
 config.setAllowCredentials(true);
 ```
 
-`setAllowedOriginPatterns`로 와일드카드 패턴 지원 (`*.careeros.io` 등). `setAllowedOrigins`는 credentials=true와 함께 `*` 사용 불가 — Patterns로 우회.
+Allows wildcard patterns (e.g. `*.careeros.io`) using `setAllowedOriginPatterns`. Note that `setAllowedOrigins` does not allow `*` when `credentials` is set to `true`, which is why patterns are used as a bypass.
 
 ---
 
-## JWT 인증 필터
+## 4. JWT Authentication Filter
 
-`JwtAuthenticationFilter` (`UsernamePasswordAuthenticationFilter` 앞에 삽입):
+JwtAuthenticationFilter (Inserted before UsernamePasswordAuthenticationFilter):
 
-1. `Authorization: Bearer <token>` 헤더 추출
-2. JWT 서명 검증 + 만료 확인
-3. `SecurityContextHolder`에 `UsernamePasswordAuthenticationToken` 세팅
-4. 검증 실패 시 다음 필터로 통과 → 인가 단계에서 403
+1. Extract the `Authorization: Bearer <token>` header.
+2. Verify the cryptographic signature and expiration of the JWT.
+3. Populate the Spring Security context (`SecurityContextHolder`) with a `UsernamePasswordAuthenticationToken`.
+4. If verification fails, let the request proceed to the next filter — causing a 403 Forbidden in the final authorization stage.
 
-세션 없음: `SessionCreationPolicy.STATELESS` — JWT 자체가 인증 상태 전부.
+Stateless sessions: `SessionCreationPolicy.STATELESS` — the JWT itself encapsulates the entire authentication state.
 
 ---
 
-## 패스워드 암호화
+## 5. Password Encryption
 
 ```java
 @Bean
@@ -73,40 +75,44 @@ public PasswordEncoder passwordEncoder() {
 }
 ```
 
-BCrypt strength=10: 해시 생성 약 100ms. 브루트포스 비용 대비 UX 영향 없는 균형점.
+BCrypt strength=10: Cryptographic hash generation takes approximately 100ms. This provides a balance between brute-force resistance and UX latency.
 
 ---
 
-## GitHub 토큰 암호화 (AES-256-GCM)
+## 6. GitHub Token Encryption (AES-256-GCM)
 
-`AesTokenEncryptor` — GitHub OAuth Access Token을 DB에 저장할 때 암호화.
+AesTokenEncryptor — Cryptographically encrypts the GitHub OAuth access token before saving it to MongoDB.
 
-| 항목 | 값 |
+| Config Parameter | Value |
 |------|----|
-| 알고리즘 | AES/GCM/NoPadding |
-| 키 길이 | 256-bit (32 bytes UTF-8 문자열) |
-| IV | 12 bytes (SecureRandom, 암호화마다 새로 생성) |
-| 인증 태그 | 128-bit |
-| 저장 형식 | Base64(IV[12] + Ciphertext + GCM Tag) |
+| Algorithm | AES/GCM/NoPadding |
+| Key Length | 256-bit (32 bytes UTF-8 string) |
+| IV | 12 bytes (SecureRandom generated fresh per encryption) |
+| Authentication Tag | 128-bit |
+| Storage Format | Base64(IV[12] + Ciphertext + GCM Tag) |
 
 ```java
-// 복호화
+// Decryption
 byte[] combined = Base64.decode(stored);
 byte[] iv = combined[0..11];
 byte[] ciphertext = combined[12..];
 ```
 
-GCM 모드: CBC와 달리 인증 태그가 포함되어 **변조 감지** 가능. IV를 암호문 앞에 붙여 저장하므로 별도 컬럼 불필요.
+GCM Mode: Unlike CBC mode, GCM includes an authentication tag which provides **tamper detection**. The IV is prepended to the ciphertext, avoiding the need for a separate database column.
 
-**환경변수:** `APP_GITHUB_TOKEN_ENCRYPTION_KEY` — 반드시 정확히 32 bytes. 짧으면 앱 기동 시 `IllegalArgumentException` 발생.
+**Environment Variable:** `APP_GITHUB_TOKEN_ENCRYPTION_KEY` — MUST be exactly 32 bytes. Any other length will cause an `IllegalArgumentException` on application startup.
 
 ---
 
-## 환경변수 체크리스트
+## 7. Environment Variables Checklist
 
-| 변수 | 설명 | 예시 |
+| Variable | Description | Example |
 |------|------|------|
-| `APP_SECURITY_CORS_ORIGINS` | 허용 Origin | `https://careeros.io` |
-| `APP_GITHUB_TOKEN_ENCRYPTION_KEY` | AES-256 키 (32 chars) | `32-char-secret-key-here!!!!!!` |
-| `APP_JWT_SECRET` | JWT 서명 비밀키 | — |
-| `APP_JWT_EXPIRATION_MS` | JWT 만료 ms | `86400000` (24h) |
+| `APP_SECURITY_CORS_ORIGINS` | Allowed CORS origins | `https://careeros.io` |
+| `APP_GITHUB_TOKEN_ENCRYPTION_KEY` | AES-256 Secret Key (32 characters) | `32-char-secret-key-here!!!!!!` |
+| `APP_JWT_SECRET` | JWT Sign Secret Key | — |
+| `APP_JWT_EXPIRATION_MS` | JWT expiration in ms | `86400000` (24h) |
+
+---
+
+[◀ Previous (ERD Specification)](../database/erd.md) | [Next (Auth API Reference) ▶](../api/auth.md)

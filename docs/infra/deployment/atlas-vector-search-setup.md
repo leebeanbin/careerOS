@@ -1,5 +1,7 @@
 # Atlas Vector Search Setup Guide
 
+🌐 **English** | [한국어](./atlas-vector-search-setup.ko.md)
+
 CareerOS uses MongoDB Atlas Vector Search for semantic job matching and candidate graph similarity. This guide covers the required index definitions.
 
 ## Prerequisites
@@ -95,3 +97,7 @@ When `OPENAI_API_KEY` is set, `OpenAiEmbeddingClient` is activated via `@Conditi
 | `text-embedding-ada-002` | 1536 |
 
 If you change the embedding model, recreate the index with the correct `numDimensions`.
+
+---
+
+[◀ Previous (Local Docker Setup)](docker-compose.md) | [Next (AWS ECS Deployment) ▶](aws-ecs.md)

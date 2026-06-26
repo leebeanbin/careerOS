@@ -1,15 +1,17 @@
-# CareerOS System Architecture Overview
+# CareerOS Backend Architecture Overview
 
-## 1. 전체 시스템 구성
+🌐 **English** | [한국어](./system-overview.ko.md)
+
+## 1. Overall System Configuration
 
 ![System Architecture Diagram](../../assets/system-architecture.png)
 
-CareerOS는 **Spring Boot 3.3 기반 모듈러 모놀리스**다.  
-단일 애플리케이션 프로세스 안에서 도메인을 패키지로 분리하고, 도메인 간 결합을 **Spring ApplicationEvent**로 느슨하게 연결한다.
+CareerOS is a **Modular Monolith based on Spring Boot 3.3**.  
+It separates domains into packages inside a single application process and loosely couples domains via **Spring ApplicationEvents**.
 
 ```mermaid
 graph TB
-    subgraph Client["클라이언트"]
+    subgraph Client["Client"]
         WEB[Web Frontend<br/>:5173]
         DINOBOT[dinobot<br/>Discord Bot<br/>:8001]
     end
@@ -30,7 +32,7 @@ graph TB
 
         subgraph GLOBAL["global/"]
             SEC[Security<br/>JwtAuthFilter]
-            AOP[LoggingAspect<br/>PII 마스킹]
+            AOP[LoggingAspect<br/>PII Masking]
             AI_HARNESS[AI Harness Engine<br/>AgentPlanner/WorkflowEngine]
             OUTBOUND[NotificationChannelRouter<br/>Discord / Telegram]
         end
@@ -44,11 +46,11 @@ graph TB
         end
     end
 
-    subgraph INFRA["인프라"]
+    subgraph INFRA["Infrastructure"]
         PG[(PostgreSQL 15<br/>users)]
-        MONGO[(MongoDB 7.0<br/>22개 컬렉션)]
-        REDIS[(Redis 7.2<br/>캐시 / 큐 / 락)]
-        S3[(AWS S3<br/>이력서 PDF)]
+        MONGO[(MongoDB 7.0<br/>22 Collections)]
+        REDIS[(Redis 7.2<br/>Cache / Queue / Lock)]
+        S3[(AWS S3<br/>Resume PDFs)]
         BEANLLM[beanllm<br/>AI Proxy :8002]
     end
 
@@ -67,18 +69,18 @@ graph TB
 
 ## 2. Layered Architecture
 
-모든 도메인은 동일한 레이어 구조를 따른다. `openFinance` 프로젝트의 패키지 구조를 그대로 적용.
+All domains follow the same layered structure.
 
 ```
 domain/{domain}/
-  controller/    — @RestController, @RequestMapping, HTTP ↔ DTO 변환
-  service/       — 비즈니스 로직 인터페이스 (XxxService)
-  service/impl/  — 구현체 (XxxServiceImpl)
-  repository/    — 포트 인터페이스 (XxxRepository)
-  repository/    — 어댑터 (MongoXxxRepository, JpaXxxRepository)
-  entity/        — 도메인 객체 (@Document, @Entity)
-  dto/           — Request / Response DTO (record)
-  event/         — 도메인 이벤트 (record)
+  controller/    — @RestController, @RequestMapping, HTTP ↔ DTO translation
+  service/       — Business logic interfaces (XxxService)
+  service/impl/  — Implementations (XxxServiceImpl)
+  repository/    — Port interfaces (XxxRepository)
+  repository/    — Adapters (MongoXxxRepository, JpaXxxRepository)
+  entity/        — Domain objects (@Document, @Entity)
+  dto/           — Request / Response DTOs (Java records)
+  event/         — Domain events (Java records)
 
 global/
   common/        — ApiResponse, CursorResponse, CursorEncoder, EnumUtils
@@ -87,24 +89,24 @@ global/
   lock/          — @DistributedLock, LockManager (Redis Lua)
   ai/            — AiClient, EmbeddingClient, AiStructuredExtractor, Harness Engine
   storage/       — FileStorage (local / S3)
-  aop/           — LoggingAspect (PII 마스킹)
+  aop/           — LoggingAspect (PII masking)
   config/        — SecurityConfig, DataInitializer, AsyncConfig
   outbound/      — NotificationChannelRouter, DiscordWebhookChannel
 ```
 
-### 의존 방향 규칙
+### Dependency Rules
 
 ```
 Controller → Service → Repository → Entity
-                    ↘ (외부 서비스: AiClient, FileStorage, RedisQueueConsumer)
+                    ↘ (External Services: AiClient, FileStorage, RedisQueueConsumer)
 
-글로벌 → 도메인 의존 금지
-도메인 → 도메인 직접 의존 금지 (이벤트로 결합)
+Global module must not depend on Domain modules.
+Domain modules must not depend directly on other Domain modules (decoupled via Events).
 ```
 
 ---
 
-## 3. 인증 플로우 (JWT Rotation)
+## 3. Authentication Flow (JWT Rotation)
 
 ```mermaid
 sequenceDiagram
@@ -113,8 +115,8 @@ sequenceDiagram
     participant AC as AuthController
     participant AS as AuthService
     participant R as RedisTokenRepository
-
-    Note over C,R: 회원가입 / 로그인
+ 
+    Note over C,R: Sign-up / Login
     C->>AC: POST /api/v1/auth/login {email, password}
     AC->>AS: login(email, password)
     AS->>AS: BCrypt.verify(password, hash)
@@ -123,13 +125,13 @@ sequenceDiagram
     AS-->>AC: {accessToken, userId}
     AC-->>C: 200 {accessToken} + Set-Cookie: refreshToken(httpOnly)
 
-    Note over C,R: API 요청
+    Note over C,R: API Request
     C->>F: GET /api/v1/users/me + Authorization: Bearer {jwt}
     F->>F: JwtTokenProvider.validateToken(jwt)
-    F->>F: extractUserId(jwt) → SecurityContext 설정
-    F-->>C: X-User-Id 헤더 주입 후 Controller 진입
+    F->>F: extractUserId(jwt) → SecurityContext configured
+    F-->>C: Inject X-User-Id header and route to Controller
 
-    Note over C,R: 토큰 갱신
+    Note over C,R: Token Rotation
     C->>AC: POST /api/v1/auth/reissue + Cookie: refreshToken
     AC->>AS: reissue(refreshToken)
     AS->>R: findUserIdByRefreshToken(token)
@@ -139,22 +141,22 @@ sequenceDiagram
     AS-->>AC: {newAccessToken}
     AC-->>C: 200 {newAccessToken} + Set-Cookie: newRefreshToken
 
-    Note over C,R: 로그아웃
+    Note over C,R: Logout
     C->>AC: POST /api/v1/auth/logout
     AC->>AS: logout(userId)
     AS->>R: deleteAll(userId)
     AC-->>C: 200 + Set-Cookie: refreshToken(maxAge=0)
 ```
 
-**보안 규칙:**
-- accessToken: JWT (1h TTL), Redis에 저장 (`access:{userId}`)
-- refreshToken: UUID (7d TTL), httpOnly Cookie + Redis (`refresh:{token}`)
-- 로그아웃 후 구 refreshToken으로 reissue 시도 → Redis 키 없음 → 401
-- `/actuator/**`, `/internal/**` → localhost IP만 허용 (`hasIpAddress`)
+**Security Rules:**
+- `accessToken`: JWT (1h TTL), cached in Redis (`access:{userId}`).
+- `refreshToken`: UUID (7d TTL), stored in httpOnly Cookie + Redis (`refresh:{token}`).
+- Reissue attempt using old/revoked `refreshToken` after logout → Redis key missing → `401 Unauthorized`.
+- `/actuator/**`, `/internal/**` → Allowed only from localhost IP (`hasIpAddress`).
 
 ---
 
-## 4. 이력서 분석 플로우
+## 4. Resume Analysis Flow
 
 ```mermaid
 sequenceDiagram
@@ -166,7 +168,7 @@ sequenceDiagram
     participant Q as Redis Queue
     participant W as ResumeAnalysisWorker
     participant AI as AiStructuredExtractor
-
+ 
     C->>RC: POST /api/v1/resumes (multipart PDF)
     RC->>RS: uploadResume(userId, file)
     RS->>RS: validateFile (size≤10MB, PDF)
@@ -175,7 +177,7 @@ sequenceDiagram
     RS->>RS: publishEvent(ResumeUploadedEvent)
     RS-->>RC: 201 {resumeId, status=UPLOADED}
 
-    Note over EL,W: 비동기 (AFTER_COMMIT)
+    Note over EL,W: Async (AFTER_COMMIT)
     EL->>Q: LPUSH queue:resume-analysis {resumeId, userId, traceId}
 
     W->>Q: RPOP queue:resume-analysis
@@ -184,23 +186,23 @@ sequenceDiagram
     RS->>RS: resume.startAnalysis() (status=ANALYZING)
     RS->>FS: retrieve(storagePath) → bytes
     RS->>RS: PdfTextExtractor.extract(bytes)
-    alt 텍스트 추출 실패
-        RS->>RS: OcrTextExtractor.extract(bytes) [폴백]
+    alt Text Extraction Failed
+        RS->>RS: OcrTextExtractor.extract(bytes) [Fallback]
     end
     RS->>AI: analyzeResume(text) → ResumeAnalysisResult
     RS->>RS: ResumeAnalysisValidator.validate(result)
     RS->>RS: resume.markAnalyzed(result) (status=ANALYZED)
     RS->>RS: publishEvent(ResumeAnalyzedEvent)
 
-    Note over W,AI: 이벤트 체인 (AFTER_COMMIT)
+    Note over W,AI: Event Chain (AFTER_COMMIT)
     RS->>RS: CandidateGraphBuilder.rebuild(userId)
     RS->>RS: publishEvent(CandidateGraphUpdatedEvent)
-    RS->>RS: MatchEventListener → 재계산 큐잉
+    RS->>RS: MatchEventListener → Queue Recalculation
 ```
 
 ---
 
-## 5. AI 처리 플로우
+## 5. AI Processing Flow
 
 ```mermaid
 sequenceDiagram
@@ -214,46 +216,46 @@ sequenceDiagram
     loop retry (max=2)
         AE->>AC: call(model, systemPrompt, content)
         AC->>AC: POST {beanllm-url}/ai/complete
-        alt 성공
+        alt Success
             AC-->>AE: {content, tokens_used}
             AE->>JP: parse(rawJson) → ResumeAnalysisResult
             JP->>JP: strip markdown fences
             JP->>JP: ObjectMapper(lenient) deserialize
             alt INVALID_JSON
-                AE->>AE: 재시도 (stricter JSON prompt 추가)
+                AE->>AE: Retry (inject stricter JSON constraints in prompt)
             end
         else RATE_LIMIT
-            AE->>AE: exponential backoff → 재시도
+            AE->>AE: exponential backoff → Retry
         else TIMEOUT / PROVIDER_ERROR
-            AE->>AE: 재시도
+            AE->>AE: Retry
         end
-        AE->>AS: recordAiCall(history) [예외 삼킴]
+        AE->>AS: recordAiCall(history) [swallow exceptions]
     end
-    alt 모든 재시도 실패
+    alt All Retries Failed
         AE-->>S: throw DomainException(RESUME_ANALYSIS_FAILED)
-    else 성공
+    else Success
         AE-->>S: ResumeAnalysisResult
     end
 ```
 
-**AI 모델 라우팅:**
+**AI Model Routing Policies:**
 
-| 유스케이스 | 모델 | 설정 키 |
+| Use-case | Model | Config Key |
 |-----------|------|---------|
-| 이력서 추출 | gpt-4o-mini | `app.ai.model.extraction` |
-| 어드바이저 | gpt-4o | `app.ai.model.advisor` |
-| Digest 내러티브 | gpt-4o | `app.harness.model-map.generate-narrative` |
-| 임베딩 | text-embedding-3-small | `app.ai.model.embedding` |
+| Resume Parsing | gpt-4o-mini | `app.ai.model.extraction` |
+| Advisor Report | gpt-4o | `app.ai.model.advisor` |
+| Digest Narrative | gpt-4o | `app.harness.model-map.generate-narrative` |
+| Embeddings | text-embedding-3-small | `app.ai.model.embedding` |
 
 ---
 
-## 6. Worker / Queue 아키텍처
+## 6. Worker & Queue Architecture
 
-모든 비동기 작업은 **Redis LPUSH/RPOP 큐 패턴**으로 처리한다.
+All async workloads are processed using the **Redis LPUSH/RPOP queue pattern**.
 
 ```mermaid
 graph LR
-    subgraph "이벤트 리스너 (AFTER_COMMIT)"
+    subgraph "Event Listeners (AFTER_COMMIT)"
         EL1[ResumeEventListener] -->|LPUSH| Q1[queue:resume-analysis]
         EL2[GithubEventListener] -->|LPUSH| Q2[queue:github-sync]
         EL3[JobEventListener] -->|LPUSH| Q3[queue:job-normalization]
@@ -270,73 +272,73 @@ graph LR
     end
 ```
 
-**MDC 전파:**
-- HTTP 요청 시 `JwtAuthFilter`가 `traceId`(UUID), `userId` MDC 설정
-- 이벤트 리스너가 큐에 enqueue 시 `{payload, traceId, userId}` 직렬화
-- Worker가 메시지 수신 후 MDC 복원 → 로그에서 요청-작업 추적 가능
+**MDC Propagation:**
+- Upon HTTP requests, `JwtAuthFilter` configures `traceId` (UUID) and `userId` in the log MDC.
+- When an event listener enqueues, it serializes `{payload, traceId, userId}` into the queue.
+- The Worker restores MDC context immediately upon receiving the message, allowing cross-system tracking.
 
-**에러 처리:**
-- `ack`: 처리 완료 (성공 or 최종 실패) → RPOP 후 재처리 없음
-- `nack`: 재큐잉 (RPUSH to tail) → 무한 루프 위험 ⚠️ (DLQ 미구현)
+**Error Handling:**
+- `ack`: Completed successfully (or permanently failed) → RPOP discards from queue.
+- `nack`: Retry needed → re-queue by executing RPUSH to tail.
 
 ---
 
-## 7. 이벤트 흐름 전체도
+## 7. Complete Event Flow Diagram
 
 ```mermaid
 flowchart TD
-    SIGNUP[회원가입] -->|UserCreatedEvent| CG_INIT[CandidateGraph 초기화]
+    SIGNUP[Sign-up] -->|UserCreatedEvent| CG_INIT[Initialize CandidateGraph]
 
-    RESUME_UP[이력서 업로드] -->|ResumeUploadedEvent| ANALYSIS_Q[분석 큐]
-    ANALYSIS_Q --> RESUME_AI[AI 분석]
-    RESUME_AI -->|ResumeAnalyzedEvent| REBUILD1[CandidateGraph rebuild]
+    RESUME_UP[Upload Resume] -->|ResumeUploadedEvent| ANALYSIS_Q[Analysis Queue]
+    ANALYSIS_Q --> RESUME_AI[AI Analysis]
+    RESUME_AI -->|ResumeAnalyzedEvent| REBUILD1[Rebuild CandidateGraph]
 
-    GITHUB_CON[GitHub 연결] -->|GithubConnectedEvent| SYNC_Q[동기화 큐]
-    GITHUB_SYNC[GitHub 동기화] -->|GithubSyncedEvent| REBUILD2[CandidateGraph rebuild]
+    GITHUB_CON[Connect GitHub] -->|GithubConnectedEvent| SYNC_Q[Sync Queue]
+    GITHUB_SYNC[GitHub Sync] -->|GithubSyncedEvent| REBUILD2[Rebuild CandidateGraph]
 
-    REBUILD1 -->|CandidateGraphUpdatedEvent| MATCH_STALE[Match STALE 마킹]
+    REBUILD1 -->|CandidateGraphUpdatedEvent| MATCH_STALE[Mark Match STALE]
     REBUILD2 -->|CandidateGraphUpdatedEvent| MATCH_STALE
-    MATCH_STALE --> MATCH_Q[재계산 큐]
+    MATCH_STALE --> MATCH_Q[Recalculation Queue]
 
-    JOB_COLLECT[공고 수집] -->|RawJobCollectedEvent| NORM_Q[정규화 큐]
-    NORM_Q --> JOB_AI[AI 정규화 + 임베딩]
-    JOB_AI -->|JobNormalizedEvent| MATCH_STALE2[관련 Match STALE]
+    JOB_COLLECT[Collect Jobs] -->|RawJobCollectedEvent| NORM_Q[Normalization Queue]
+    NORM_Q --> JOB_AI[AI Normalization + Embedding]
+    JOB_AI -->|JobNormalizedEvent| MATCH_STALE2[Mark Related Matches STALE]
     MATCH_STALE2 --> MATCH_Q
 
-    MATCH_Q --> CALC[점수 계산<br/>MatchCalculator]
-    CALC -->|MatchCalculatedEvent| CACHE_EVICT[Match 캐시 무효화]
-    CALC -->|StrongMatchFoundEvent| NOTIF[인앱 알림 생성]
-    CALC -->|AdvisorReportRequestedEvent| ADVISOR_Q[어드바이저 큐]
+    MATCH_Q --> CALC[Calculate Score<br/>MatchCalculator]
+    CALC -->|MatchCalculatedEvent| CACHE_EVICT[Evict Match Cache]
+    CALC -->|StrongMatchFoundEvent| NOTIF[Create In-app Notification]
+    CALC -->|AdvisorReportRequestedEvent| ADVISOR_Q[Advisor Queue]
 
-    ADVISOR_Q --> ADVISOR_AI[AI 어드바이저 리포트<br/>+ RuleBased 폴백]
-    ADVISOR_AI -->|AdvisorReportGeneratedEvent| ADVISOR_CACHE[어드바이저 캐시 갱신]
-    ADVISOR_AI -->|AdvisorReportGeneratedEvent| NOTIF2[주간 리포트 알림]
+    ADVISOR_Q --> ADVISOR_AI[AI Advisor Report<br/>+ Rule-based Fallback]
+    ADVISOR_AI -->|AdvisorReportGeneratedEvent| ADVISOR_CACHE[Update Advisor Cache]
+    ADVISOR_AI -->|AdvisorReportGeneratedEvent| NOTIF2[Weekly Report Notification]
 ```
 
 ---
 
-## 8. 스케줄러 목록
+## 8. Scheduler Reference Table
 
-| 클래스 | Cron / 주기 | 동작 | 활성화 조건 |
+| Class | Cron / Period | Action | Activation Condition |
 |--------|------------|------|------------|
-| `JobCollectionScheduler` | 각 소스별 cron (`*/30m`, `*/60m`, `*/6h`) | 소스별 공고 수집 | 항상 활성 |
-| `JobExpiryScheduler` | `0 0 2 * * *` (매일 02:00) | consecutiveMissingRuns 임계치 초과 공고 EXPIRED | 항상 활성 |
-| `MatchCleanupScheduler` | `0 30 3 * * *` (매일 03:30) | EXPIRED 공고의 Match 삭제 | 항상 활성 |
-| `DailyDigestScheduler` | `0 0 8 * * *` (매일 08:00 UTC) | DailyDigestAgent 실행 | `app.digest.scheduler.enabled=true` |
-| `WeeklyReportScheduler` | `0 0 0 * * MON` (매주 월요일) | 전체 사용자 어드바이저 리포트 생성 | 항상 활성 |
-| `ResumeAnalysisWorker` | fixedDelay=1000ms | queue:resume-analysis 소비 | 항상 활성 |
-| `GithubSyncWorker` | fixedDelay=1000ms | queue:github-sync 소비 | 항상 활성 |
-| `JobNormalizationWorker` | fixedDelay=500ms | queue:job-normalization 소비 | 항상 활성 |
-| `MatchRecalculationWorker` | fixedDelay=2000ms | queue:match-recalculation 소비 | 항상 활성 |
-| `AdvisorReportWorker` | fixedDelay=? | queue:advisor-report 소비 | 항상 활성 |
+| `JobCollectionScheduler` | Cron per source (`*/30m`, `*/60m`, `*/6h`) | Polls jobs from external board APIs | Always Active |
+| `JobExpiryScheduler` | `0 0 2 * * *` (Daily 02:00) | Expires jobs exceeding missing runs limit | Always Active |
+| `MatchCleanupScheduler` | `0 30 3 * * *` (Daily 03:30) | Purges match records for expired jobs | Always Active |
+| `DailyDigestScheduler` | `0 0 8 * * *` (Daily 08:00 UTC) | Spawns DailyDigestAgent run | `app.digest.scheduler.enabled=true` |
+| `WeeklyReportScheduler` | `0 0 0 * * MON` (Every Monday) | Generates AI advisor reports for all users | Always Active |
+| `ResumeAnalysisWorker` | fixedDelay=1000ms | Consumes queue:resume-analysis | Always Active |
+| `GithubSyncWorker` | fixedDelay=1000ms | Consumes queue:github-sync | Always Active |
+| `JobNormalizationWorker` | fixedDelay=500ms | Consumes queue:job-normalization | Always Active |
+| `MatchRecalculationWorker` | fixedDelay=2000ms | Consumes queue:match-recalculation | Always Active |
+| `AdvisorReportWorker` | fixedDelay=? | Consumes queue:advisor-report | Always Active |
 
 ---
 
-## 9. 배포 구성 (Docker Compose 기준)
+## 9. Deployment Configuration (Docker Compose)
 
 ```mermaid
 graph TB
-    subgraph LOCAL["docker-compose 로컬 개발"]
+    subgraph LOCAL["Local Dev (docker-compose)"]
         PG[PostgreSQL 15<br/>:5432]
         MONGO[MongoDB 7.0<br/>:27017]
         REDIS[Redis 7.2<br/>:6379]
@@ -346,7 +348,7 @@ graph TB
         CAREEROS[CareerOS]
     end
 
-    subgraph EXT["외부 서비스"]
+    subgraph EXT["External Services"]
         BEANLLM[beanllm<br/>AI Proxy :8002]
         DINOBOT_SVC[dinobot<br/>Discord Bot :8001]
         OPENAI[OpenAI API]
@@ -360,36 +362,40 @@ graph TB
     BEANLLM --> OPENAI
 ```
 
-**환경별 설정:**
+**Environment Mappings:**
 
-| 항목 | 로컬 (`application-local.yml`) | 운영 |
+| Item | Local (`application-local.yml`) | Production |
 |------|-------------------------------|------|
 | AI | `provider: mock` (stub) | `provider: openai` |
-| 파일 저장소 | `type: local` | `type: s3` |
-| 보안 | `security.enabled: false` | `security.enabled: true` |
-| Digest 스케줄러 | `enabled: false` | `enabled: true` (단일 인스턴스) |
-| JWT Secret | 개발용 임시값 | 환경변수 `JWT_SECRET` |
+| Storage | `type: local` | `type: s3` |
+| Security | `security.enabled: false` | `security.enabled: true` |
+| Digest Scheduler | `enabled: false` | `enabled: true` (Single Instance) |
+| JWT Secret | Temp dummy secret | Env variable `JWT_SECRET` |
 
-**주요 환경변수:**
+**Primary Environment Variables:**
 
 ```
-JWT_SECRET              — 32바이트 이상 비밀 키
+JWT_SECRET              — HMAC key (>32 bytes)
 AI_PROVIDER             — openai | mock
-AI_API_KEY              — OpenAI API 키
-BEANLLM_URL             — AI 프록시 URL
-DINOBOT_BASE_URL        — dinobot 웹훅 URL
-DINOBOT_WEBHOOK_SECRET  — 웹훅 인증 시크릿
-DIGEST_SCHEDULER_ENABLED — true (운영 단일 인스턴스)
+AI_API_KEY              — OpenAI API Key credentials
+BEANLLM_URL             — AI proxy gateway url
+DINOBOT_BASE_URL        — Webhook listener bot url
+DINOBOT_WEBHOOK_SECRET  — Webhook security verification key
+DIGEST_SCHEDULER_ENABLED — true (production instance)
 ```
 
 ---
 
-## 10. 관찰 가능성 (Observability)
+## 10. Observability
 
-| 항목 | 구현 |
+| Dimension | Implementation |
 |------|------|
-| 트레이스 ID | MDC `traceId` (UUID per request), `X-Trace-Id` 헤더 전달 |
-| 구조화 로그 | Logback JSON 포맷, `userId` + `traceId` 포함 |
-| PII 마스킹 | `LoggingAspect` — `password`, `token`, `email` 자동 스크럽 |
-| 메트릭 | Micrometer + Prometheus (`careeros.match.calculation.total`, `careeros.ai.call.total` 등) |
-| 헬스체크 | `/actuator/health` (public), `/actuator/**` (IP restricted) |
+| Trace ID | MDC `traceId` context generated per request, passed via `X-Trace-Id` headers. |
+| Structured Logging | Logback JSON output format, containing `userId` and `traceId`. |
+| PII Masking | `LoggingAspect` scrub policy — automatically filters passwords, emails, and OAuth tokens. |
+| Metrics | Micrometer + Prometheus (`careeros.match.calculation.total`, `careeros.ai.call.total`, etc.). |
+| Health Check | `/actuator/health` (public) and private endpoints (IP-restricted). |
+
+---
+
+[◀ Previous (Backend Index)](../README.md) | [Next (ERD Specification) ▶](../database/erd.md)

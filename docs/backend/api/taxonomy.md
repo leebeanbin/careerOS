@@ -1,5 +1,7 @@
 # Taxonomy API Reference
 
+🌐 **English** | [한국어](./taxonomy.ko.md)
+
 Base URL: `/api/v1/taxonomy`
 
 ---
@@ -8,9 +10,9 @@ Base URL: `/api/v1/taxonomy`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/skills` | 200 | — | 정규화된 스킬 목록. Query: `q` (접두사 검색), `category`, `size` |
-| GET | `/role-categories` | 200 | — | 직군 분류 enum 목록 |
-| GET | `/countries` | 200 | — | 지원 국가 코드 목록 |
+| GET | `/skills` | 200 | — | Get normalized skill dictionary. Query: `q` (prefix search), `category`, `size` |
+| GET | `/role-categories` | 200 | — | List all job role category enums |
+| GET | `/countries` | 200 | — | List supported ISO country codes |
 
 ### Skill
 
@@ -23,16 +25,16 @@ Base URL: `/api/v1/taxonomy`
 }
 ```
 
-### Skill categories
+### Skill Categories
 
-| category | 예시 |
+| Category | Example |
 |----------|------|
 | `LANGUAGE` | Python, Java, TypeScript |
 | `FRAMEWORK` | Spring Boot, FastAPI, Next.js |
 | `DATABASE` | PostgreSQL, MongoDB, Redis |
 | `CLOUD` | AWS, GCP, Azure |
 | `TOOL` | Docker, Kubernetes, Terraform |
-| `ETC` | 기타 |
+| `ETC` | Others / Miscellaneous |
 
 ### RoleCategory
 
@@ -42,11 +44,11 @@ Base URL: `/api/v1/taxonomy`
 
 ---
 
-## 목적
+## Purpose
 
-Taxonomy API는 자동완성 UI와 매칭 점수 계산의 **정규화 키**를 제공합니다.  
-이력서/GitHub 분석 결과의 스킬명은 이 taxonomy 기준으로 정규화됩니다.
+The Taxonomy API provides standardized **normalization keys** for input auto-completion and matching score calculations.
+All skill strings extracted from resume PDFs and GitHub repositories are mapped and normalized against this taxonomy catalog.
 
 ---
 
-> Full flow: [wiki/backend/taxonomy.md](../../../wiki/backend/taxonomy.md)
+[◀ Previous (Notification API Reference)](notification.md) | [Next (Audit API Reference) ▶](audit.md)

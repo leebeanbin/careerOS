@@ -1,41 +1,43 @@
 # Job API Reference
 
+🌐 **English** | [한국어](./job.ko.md)
+
 Base URL: `/api/v1/jobs`
 
 ---
 
-## Public / User endpoints
+## Public & User Endpoints
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/` | 200 | optional | 공고 검색. Query: `keyword, country, roleCategory, employmentType, remoteType, experienceLevel, source, skill, size, cursor, semantic` |
-| GET | `/{jobId}` | 200 | optional | 공고 상세 |
-| POST | `/{jobId}/apply-click` | 200 | USER | 지원 링크 클릭 기록. 응답: `{jobId, applyUrl}` |
-| POST | `/{jobId}/save` | 201 | USER | 공고 저장 |
-| DELETE | `/{jobId}/save` | 204 | USER | 공고 저장 취소 |
-| GET | `/saved` | 200 | USER | 저장된 공고 목록 (커서). Query: `cursor, size` |
-| GET | `/{jobId}/similar` | 200 | optional | 유사 공고 (벡터 검색). Query: `size` |
+| GET | `/` | 200 | Optional | Search job listings. Query: `keyword, country, roleCategory, employmentType, remoteType, experienceLevel, source, skill, size, cursor, semantic` |
+| GET | `/{jobId}` | 200 | Optional | Get details of a specific job listing |
+| POST | `/{jobId}/apply-click` | 200 | USER | Log apply-button click event. Response: `{jobId, applyUrl}` |
+| POST | `/{jobId}/save` | 201 | USER | Bookmarks/save job listing |
+| DELETE | `/{jobId}/save` | 204 | USER | Unsave job listing |
+| GET | `/saved` | 200 | USER | List saved job listings (cursor-paginated). Query: `cursor, size` |
+| GET | `/{jobId}/similar` | 200 | Optional | Retrieve similar job listings (semantic search). Query: `size` |
 
-### Semantic search
+### Semantic Search
 
-`GET /?keyword=...&semantic=true` — beanllm embedding → MongoDB `$vectorSearch`.
-Falls back to text search if embedding fails.
+`GET /?keyword=...&semantic=true` — Uses beanllm embedding mapping to MongoDB `$vectorSearch`.
+Automatically falls back to default SQL-like text index search if embedding extraction fails.
 
 ---
 
-## Admin endpoints (`ROLE_ADMIN` required)
+## Admin Endpoints (`ROLE_ADMIN` required)
 
 | Method | Endpoint | Status | Description |
 |--------|----------|--------|-------------|
-| GET | `/admin` | 200 | 공고 목록 (커서). Query: `status, source, cursor, size` |
-| POST | `/` | 201 | 공고 직접 등록. Body: `{title, companyName, description, applyUrl, roleCategory, country, remoteType, employmentType, experienceLevel}` |
-| PATCH | `/{jobId}/status` | 200 | 상태 변경. Body: `{status: ACTIVE\|EXPIRED\|PENDING}` |
+| GET | `/admin` | 200 | List all jobs for admin (cursor-paginated). Query: `status, source, cursor, size` |
+| POST | `/` | 201 | Directly register a new job listing. Body: `{title, companyName, description, applyUrl, roleCategory, country, remoteType, employmentType, experienceLevel}` |
+| PATCH | `/{jobId}/status` | 200 | Change job status. Body: `{status: ACTIVE\|EXPIRED\|PENDING}` |
 
 ---
 
-## Cursor pagination
+## Cursor Pagination
 
-All list endpoints use opaque base64 cursors:
+All listing endpoints return opaque base64-encoded cursors:
 
 ```json
 {
@@ -45,8 +47,8 @@ All list endpoints use opaque base64 cursors:
 }
 ```
 
-Pass `cursor` from the previous response to fetch the next page.
+Pass the returned `nextCursor` value as the `cursor` query parameter to retrieve the next page of results.
 
 ---
 
-> Full flow documentation: [wiki/backend/job.md](../../../wiki/backend/job.md)
+[◀ Previous (GitHub API Reference)](github.md) | [Next (Matching API Reference) ▶](match.md)

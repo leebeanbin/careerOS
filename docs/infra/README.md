@@ -1,13 +1,20 @@
 # Infrastructure & Deployment Index
 
+🌐 **English** | [한국어](./README.ko.md)
+
 This directory holds configuration blueprints and manuals regarding deployment topologies, continuous integration, and observability dashboards.
 
 ---
 
-## ☁️ [Deployment Topology](file:///Users/leebeanbin/Downloads/careerOS/docs/infra/deployment/)
-- [Production AWS Setup](file:///Users/leebeanbin/Downloads/careerOS/docs/infra/deployment/aws-ecs.md)
-- [Docker Blueprints](file:///Users/leebeanbin/Downloads/careerOS/docs/infra/deployment/docker-compose.md)
+## ☁️ [Deployment Topology](deployment/docker-compose.md)
+- [Local Docker Blueprints](deployment/docker-compose.md) — Local MongoDB, Redis, PostgreSQL setup.
+- [Production AWS Setup](deployment/aws-ecs.md) — Production Fargate task definitions, parameter stores, and scaling.
+- [MongoDB Atlas Search Setup](deployment/atlas-vector-search-setup.md) — Cloud Atlas vector index configurations.
 
-## 📊 [Monitoring & Logging](file:///Users/leebeanbin/Downloads/careerOS/docs/infra/monitoring/)
-- [Prometheus & Grafana](file:///Users/leebeanbin/Downloads/careerOS/docs/infra/monitoring/grafana.md)
-- [Structured Log Fields](file:///Users/leebeanbin/Downloads/careerOS/docs/infra/monitoring/logging-fields.md)
+## 📊 [Monitoring & Logging](monitoring/logging-fields.md)
+- [Structured Log Fields](monitoring/logging-fields.md) — Unified JSON layout specifications and MDC propagation.
+- [Prometheus & Grafana](monitoring/grafana.md) — Scraping targets, panels, PromQL metrics, and alerting rules.
+
+---
+
+[◀ Previous (UI Components Spec)](../frontend/design-system/components.md) | [Next (Local Docker Setup) ▶](deployment/docker-compose.md)

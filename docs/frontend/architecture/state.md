@@ -1,41 +1,44 @@
 # State Management
 
-> **Status: WIP** — 프론트엔드는 이 레포에 함께 구현 예정입니다.
+🌐 **English** | [한국어](./state.ko.md)
+
+> **Status: WIP** — The frontend client application is planned to be developed in this repository.
 
 ---
 
-## 전략
+## Strategy
 
-| 상태 유형 | 솔루션 | 이유 |
+| State Type | Solution | Rationale |
 |---------|--------|------|
-| 서버 데이터 (API 응답) | **TanStack Query v5** | 캐싱, 재검증, 낙관적 업데이트 |
-| 전역 UI 상태 | **Zustand** | 경량, Context hell 방지 |
-| 폼 상태 | **React Hook Form** | 비제어 컴포넌트, 성능 |
-| URL 파생 상태 | `useSearchParams` | 필터, 페이지네이션은 URL에 유지 |
+| Server State (API Responses) | **TanStack Query v5** | Out-of-the-box caching, revalidation, and optimistic updates. |
+| Global UI State | **Zustand** | Lightweight, avoids React Context rendering performance issues. |
+| Form State | **React Hook Form** | Uncontrolled components for maximum rendering speed. |
+| URL-Derived State | `useSearchParams` | Filters and pagination state are persisted in the URL for shareability. |
 
 ---
 
-## TanStack Query 키 컨벤션
+## TanStack Query Key Convention
 
 ```ts
-// 매칭 목록
+// Match listings
 queryKey: ['matches']
 
-// 공고 검색 (필터 포함)
+// Job search (with filter arguments)
 queryKey: ['jobs', { keyword, country, roleCategory, cursor }]
 
-// 공고 상세
+// Job detail details
 queryKey: ['jobs', jobId]
 
-// 내 프로필
+// User profile details
 queryKey: ['me']
 ```
 
-Stale-time 기본값: **30초**. 매칭 목록은 백엔드 캐시와 동기화하므로 **60초**.
+Default `staleTime`: **30 seconds**.
+Matches listing queries are aligned with backend cache policies and set to **60 seconds**.
 
 ---
 
-## Zustand 스토어
+## Zustand Store Blueprints
 
 ```ts
 // auth store
@@ -55,9 +58,9 @@ interface NotificationStore {
 
 ---
 
-## 커서 페이지네이션
+## Cursor Pagination Integration
 
-TanStack Query `useInfiniteQuery` 사용:
+Uses TanStack Query's `useInfiniteQuery`:
 
 ```ts
 useInfiniteQuery({
@@ -69,5 +72,4 @@ useInfiniteQuery({
 
 ---
 
-> 라우팅: [routing.md](routing.md)  
-> 디자인 시스템: [../design-system/tokens.md](../design-system/tokens.md)
+[◀ Previous (Page Routing)](routing.md) | [Next (Design System Tokens) ▶](../design-system/tokens.md)

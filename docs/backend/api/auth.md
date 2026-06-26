@@ -1,5 +1,7 @@
 # Auth & User API Reference
 
+🌐 **English** | [한국어](./auth.ko.md)
+
 Base URL: `/api/v1`
 
 ---
@@ -8,10 +10,10 @@ Base URL: `/api/v1`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| POST | `/auth/signup` | 201 | — | 회원가입. Body: `{email, password, name}` |
-| POST | `/auth/login` | 200 | — | 로그인. 응답: `{accessToken, userId}` + `Set-Cookie: refreshToken` (httpOnly, 7d) |
-| POST | `/auth/reissue` | 200 | Cookie | refreshToken으로 accessToken + 신규 refreshToken 재발급 |
-| POST | `/auth/logout` | 200 | JWT | Redis 토큰 전체 무효화 + 빈 쿠키 전송 |
+| POST | `/auth/signup` | 201 | — | Sign up a new user. Body: `{email, password, name}` |
+| POST | `/auth/login` | 200 | — | Login. Response: `{accessToken, userId}` + `Set-Cookie: refreshToken` (httpOnly, 7d) |
+| POST | `/auth/reissue` | 200 | Cookie | Reissue access token and rotate refresh token using current refresh token |
+| POST | `/auth/logout` | 200 | JWT | Invalidate tokens in Redis and send empty cookies |
 
 ---
 
@@ -19,17 +21,17 @@ Base URL: `/api/v1`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/users/me` | 200 | USER | 내 프로필 조회 |
-| PATCH | `/users/me` | 200 | USER | 프로필 수정. Body: `{name?, profileImageUrl?}` |
-| DELETE | `/users/me` | 200 | USER | 소프트 삭제 + 토큰 무효화. 응답: `{message: "계정이 비활성화되었습니다."}` |
-| GET | `/users/` | 200 | ADMIN | 사용자 목록 (커서). Query: `keyword, status, cursor, size` |
-| GET | `/users/{userId}` | 200 | ADMIN | 사용자 단건 조회 |
-| PATCH | `/users/{userId}/role` | 200 | ADMIN | 역할 변경. Body: `{role: USER\|ADMIN}` |
-| PATCH | `/users/{userId}/status` | 200 | ADMIN | 상태 변경. Body: `{status: ACTIVE\|DEACTIVATED}` |
+| GET | `/users/me` | 200 | USER | Get current user's profile |
+| PATCH | `/users/me` | 200 | USER | Update profile. Body: `{name?, profileImageUrl?}` |
+| DELETE | `/users/me` | 200 | USER | Soft-delete user account and invalidate tokens. Response: `{message: "Account deactivated."}` |
+| GET | `/users/` | 200 | ADMIN | Get cursor-paginated list of users. Query: `keyword, status, cursor, size` |
+| GET | `/users/{userId}` | 200 | ADMIN | Get specific user details |
+| PATCH | `/users/{userId}/role` | 200 | ADMIN | Change user role. Body: `{role: USER\|ADMIN}` |
+| PATCH | `/users/{userId}/status` | 200 | ADMIN | Change user status. Body: `{status: ACTIVE\|DEACTIVATED}` |
 
 ---
 
-## Response envelope
+## Response Envelope
 
 All endpoints return `ApiResponse<T>`:
 
@@ -45,4 +47,4 @@ Error responses include `errorCode` and `errors` (field-level validation details
 
 ---
 
-> Full flow documentation: [wiki/backend/auth.md](../../../wiki/backend/auth.md)
+[◀ Previous (Security Configuration)](../security/security-config.md) | [Next (Candidate API Reference) ▶](candidate.md)

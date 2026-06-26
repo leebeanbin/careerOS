@@ -1,36 +1,38 @@
 # UI Components
 
-> **Status: WIP** — 프론트엔드는 이 레포에 함께 구현 예정입니다.  
-> 구현 위치: `src/frontend/components/`
+🌐 **English** | [한국어](./components.ko.md)
+
+> **Status: WIP** — The frontend client application is planned to be developed in this repository.  
+> Target Folder: `src/frontend/components/`
 
 ---
 
-## 핵심 컴포넌트
+## Core Components
 
 ### MatchScoreBadge
 
-매칭 점수를 색상 배지로 표시합니다.
+Displays matching fitness scores in a color-coded badge.
 
 ```tsx
 <MatchScoreBadge score={87} stale={false} />
-// → 녹색 배지 "87%"
+// → Green Badge "87%"
 
 <MatchScoreBadge score={72} stale={true} />
-// → 회색 배지 "72% (갱신 중)"
+// → Gray Badge "72% (Recalculating)"
 ```
 
-| score | 색상 | 임계 |
+| Score Range | Theme Color Variable | Condition / Classification |
 |-------|------|------|
-| 85+ | `--color-match-strong` (녹색) | Strong Match |
-| 70–84 | `--color-match-good` (연두) | Good Match |
-| 50–69 | `--color-match-medium` (황색) | Partial Match |
-| <50 | `--color-match-weak` (회색) | Weak Match |
+| 85+ | `--color-match-strong` (Green) | Strong Match |
+| 70–84 | `--color-match-good` (Light Green) | Good Match |
+| 50–69 | `--color-match-medium` (Yellow) | Partial Match |
+| <50 | `--color-match-weak` (Gray) | Weak Match |
 
 ---
 
 ### JobCard
 
-공고 검색 결과 카드입니다.
+Displays brief details of a scraped job listing.
 
 ```tsx
 <JobCard
@@ -48,23 +50,23 @@
 
 ### CursorList
 
-커서 기반 무한 스크롤 래퍼입니다.
+Wrapper for cursor-based infinite scrolling.
 
 ```tsx
 <CursorList
   query={jobsQuery}
   renderItem={(job) => <JobCard {...job} />}
-  emptyMessage="검색 결과가 없습니다."
+  emptyMessage="No search results found."
 />
 ```
 
-내부적으로 `useInfiniteQuery` + `IntersectionObserver`로 자동 다음 페이지 로드.
+Automatically fetches subsequent pages via `useInfiniteQuery` triggered by `IntersectionObserver`.
 
 ---
 
 ### ScoreBreakdownChart
 
-매칭 상세 페이지의 레이더 차트입니다.
+Displays a visual radar chart showing the match breakdown weights on the match details page.
 
 ```tsx
 <ScoreBreakdownChart breakdown={{
@@ -76,19 +78,18 @@
 }} />
 ```
 
-라이브러리: Recharts (RadarChart)
+Library dependency: Recharts (`RadarChart` component).
 
 ---
 
 ### ResumeUploader
 
-PDF 드래그앤드롭 업로드 컴포넌트입니다.
+Drag-and-drop uploader for PDF resume files.
 
-- 최대 10MB, PDF만 허용
-- 업로드 진행률 표시
-- 초과 시 에러 토스트
+- Maximum size threshold: 10MB, strictly restricts file types to PDF.
+- Displays progress bar and upload state.
+- Throws error toast upon validation failures.
 
 ---
 
-> 토큰: [tokens.md](tokens.md)  
-> 라우팅: [../architecture/routing.md](../architecture/routing.md)
+[◀ Previous (Design System Tokens)](tokens.md) | [Next (Infrastructure Index Spec) ▶](../../infra/README.md)

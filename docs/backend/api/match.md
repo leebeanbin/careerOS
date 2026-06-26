@@ -1,18 +1,20 @@
 # Match API Reference
 
+🌐 **English** | [한국어](./match.ko.md)
+
 Base URL: `/api/v1/matches`
 
 ---
 
-## User endpoints
+## User Endpoints
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/` | 200 | USER | 내 매칭 목록. 점수 내림차순, stale 여부 포함. Redis 캐시 우선. |
-| GET | `/{matchId}` | 200 | USER | 매칭 상세 — `ScoreBreakdown` + `MatchExplanation` 포함 |
-| PATCH | `/{matchId}/hide` | 200 | USER | 매칭 숨기기 (soft-hide, 목록에서 제외) |
+| GET | `/` | 200 | USER | Get my matching listings. Sorted by score descending. Returns stale flag. Pulls from Redis cache first. |
+| GET | `/{matchId}` | 200 | USER | Get match details — includes `ScoreBreakdown` + `MatchExplanation` |
+| PATCH | `/{matchId}/hide` | 200 | USER | Hide match (soft-hide, excludes from subsequent query results) |
 
-### ListItem response
+### ListItem Response
 
 ```json
 {
@@ -42,36 +44,35 @@ Base URL: `/api/v1/matches`
 
 | Dimension | Weight | Source |
 |-----------|--------|--------|
-| skillScore | 42% | 후보 스킬 vs. 공고 required/preferred 스킬 |
-| evidenceScore | 20% | GitHub repo 분석 — commit 활동, 언어 분포 |
-| roleScore | 15% | 직군 분류(RoleCategory) 일치 |
-| preferenceScore | 13% | 후보 선호(국가, 원격, 고용형태) 충족 |
-| freshnessScore | 10% | 공고 게시 일자 (신선도 보정) |
+| skillScore | 42% | Candidate skills vs. Job required/preferred skills |
+| evidenceScore | 20% | GitHub repo heuristic analysis — commit logs, languages used |
+| roleScore | 15% | RoleCategory matching |
+| preferenceScore | 13% | Job preferences matching (country, remote type, employment type) |
+| freshnessScore | 10% | Job post date freshness offset |
 
 ### MatchExplanation
 
 ```json
 {
-  "summary": "Python 스킬 강점, Redis 경험 부족",
+  "summary": "Strong Python skills, but lacks Redis experience",
   "matchedSkills": ["Python", "FastAPI", "PostgreSQL"],
   "missingSkills": ["Redis", "Kubernetes"],
-  "preferenceMismatches": ["on-site 전용 공고 (원격 선호)"],
+  "preferenceMismatches": ["On-site job listing (User prefers REMOTE)"],
   "generatedBy": "BEANLLM_V2"
 }
 ```
 
 ---
 
-## Match status lifecycle
+## Match Status Lifecycle
 
 ```
 PENDING → CALCULATING → CALCULATED
                      ↘ FAILED
 ```
 
-`stale=true`: 후보 그래프 업데이트 후 재계산 대기 중. 점수는 이전 값 표시.
+`stale=true`: Re-calculation pending after the candidate profile graph is updated. Score will display the cached outdated value until calculation completes.
 
 ---
 
-> Score algorithm: ![Match Score Breakdown](../../assets/match-score-breakdown.png)  
-> Full flow: [wiki/backend/matching.md](../../../wiki/backend/matching.md)
+[◀ Previous (Job API Reference)](job.md) | [Next (AI Advisor API Reference) ▶](advisor.md)

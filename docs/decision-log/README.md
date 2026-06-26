@@ -1,17 +1,18 @@
 # Decision Log
 
-이 디렉토리는 아키텍처 결정이 아닌 **구현 레벨의 기술적 판단**을 기록합니다.  
-아키텍처 결정은 [`docs/adr/`](../adr/)를 참조하세요.
+🌐 **English** | [한국어](./README.ko.md)
+
+This directory records **implementation-level technical decisions** rather than high-level architectural decisions. For architectural decisions, refer to [`docs/adr/`](../adr/).
 
 ---
 
-## 항목
+## Items
 
-| ID | 제목 | 날짜 | 상태 |
+| ID | Title | Date | Status |
 |----|------|------|------|
-| [DL-001](DL-001-cursor-pagination.md) | 커서 기반 페이지네이션 방식 선택 | 2026-05 | 확정 |
-| [DL-002](DL-002-event-listener-phase.md) | 도메인 이벤트 리스너 트랜잭션 페이즈 선택 | 2026-06 | 확정 |
+| [DL-001](DL-001-cursor-pagination.md) | Choice of Cursor-Based Pagination Method | 2026-05 | Decided |
+| [DL-002](DL-002-event-listener-phase.md) | Choice of Transaction Phase for Domain Event Listeners | 2026-06 | Decided |
 
 ---
 
-> ADR (아키텍처): [../adr/](../adr/)
+[◀ Previous](../adr/ADR-007-deterministic-match-scoring.md) | [Main Index](../../README.md) | [Next ▶](DL-001-cursor-pagination.md)

@@ -1,18 +1,20 @@
 # CareerOS ERD (Entity Relationship Document)
 
+🌐 **English** | [한국어](./erd.ko.md)
+
 ![ERD Diagram](../../assets/erd-visual.png)
 
-## 발견 목록 요약
+## Entity Catalog Summary
 
 ### PostgreSQL Tables (JPA + Flyway)
 
-| 테이블 | 엔티티 | 비고 |
+| Table | Entity | Notes |
 |--------|--------|------|
-| `users` | `User` | 유일한 RDB 테이블 |
+| `users` | `User` | Only RDB table |
 
 ### MongoDB Collections
 
-| 컬렉션 | 엔티티 | 도메인 |
+| Collection | Entity | Domain |
 |--------|--------|--------|
 | `resumes` | `Resume` | resume |
 | `candidate_graphs` | `CandidateGraph` | candidate |
@@ -36,12 +38,12 @@
 | `job_digest_records` | `JobDigestRecord` | digest |
 | `onboarding_sessions` | `OnboardingSession` | onboarding |
 
-> **설계 원칙**: `users` 테이블만 PostgreSQL(트랜잭션 보장 필요). 나머지는 모두 MongoDB(스키마 유연성, 임베딩 벡터, 비정형 필드).  
-> 도메인 간 참조는 `userId(Long)` 또는 `jobId(String, MongoDB ObjectId)` 로 연결. Foreign Key 없음 — 느슨한 결합.
+> **Design Principles**: Only the `users` table resides in PostgreSQL (requires transaction guarantees). All other records reside in MongoDB (schema flexibility, embedding vectors, unstructured payload fields).  
+> Cross-domain references are linked via `userId` (Long) or `jobId` (String representation of MongoDB ObjectId). No foreign keys exist at the database level — enforced at the application level for loose coupling.
 
 ---
 
-## PostgreSQL 스키마
+## PostgreSQL Schema
 
 ### `users`
 
@@ -58,7 +60,7 @@ CREATE TABLE users (
 );
 
 CREATE INDEX idx_users_email ON users (email);
-CREATE INDEX idx_users_status_id ON users (status, id DESC); -- 커서 기반 관리자 검색
+CREATE INDEX idx_users_status_id ON users (status, id DESC); -- Cursor-based admin search optimization
 ```
 
 ```mermaid
@@ -77,9 +79,9 @@ erDiagram
 
 ---
 
-## MongoDB 컬렉션 스키마
+## MongoDB Collection Schema
 
-### 관계 개요
+### Relationship Overview
 
 ```mermaid
 erDiagram
@@ -99,10 +101,10 @@ erDiagram
     JOBS ||--o{ SAVED_JOBS : "1:N"
     JOBS ||--o{ APPLY_CLICKS : "1:N"
     JOBS ||--o{ JOB_DIGEST_RECORDS : "1:N"
-    RAW_JOBS ||--o{ JOBS : "1:1(정규화)"
+    RAW_JOBS ||--o{ JOBS : "1:1 (Normalization)"
     JOB_SOURCE_CONFIGS ||--o{ COLLECTION_RUNS : "1:N"
-    SKILL_TAXONOMY }o--o{ CANDIDATE_GRAPHS : "alias 매핑(논리)"
-    ROLE_TAXONOMY }o--o{ CANDIDATE_GRAPHS : "roleCategory 참조(논리)"
+    SKILL_TAXONOMY }o--o{ CANDIDATE_GRAPHS : "Alias mapping (logical)"
+    ROLE_TAXONOMY }o--o{ CANDIDATE_GRAPHS : "roleCategory reference (logical)"
 ```
 
 ---
@@ -111,13 +113,13 @@ erDiagram
 
 ```
 _id          ObjectId
-userId       Long        @Indexed        -- users.id 참조
+userId       Long        @Indexed        -- references users.id
 fileName     String
-storagePath  String                      -- 파일 저장 경로 (로컬/S3)
+storagePath  String                      -- File storage path (local / S3)
 fileSizeBytes Long
 status       String                      -- UPLOADED | ANALYZING | ANALYZED | FAILED
 active       Boolean
-analysisResult {                         -- 임베디드 문서 (AI 분석 결과)
+analysisResult {                         -- Embedded document (AI analysis result)
   extractedSkills   [{ name, confidence, evidenceText }]
   summary           String
   experienceYears   Integer
@@ -126,9 +128,9 @@ analysisResult {                         -- 임베디드 문서 (AI 분석 결�
 createdAt    DateTime
 updatedAt    DateTime
 
-인덱스:
+Indexes:
   userId          (@Indexed)
-  {userId, active} (CompoundIndex) — setActive 쿼리 최적화
+  {userId, active} (CompoundIndex) — setActive query optimization
 ```
 
 ---
@@ -137,14 +139,14 @@ updatedAt    DateTime
 
 ```
 _id                ObjectId
-userId             Long        @Indexed(unique=true) — users.id 참조
-version            Integer     -- 단조 증가 (rebuild 시마다 +1)
+userId             Long        @Indexed(unique=true) — references users.id
+version            Integer     -- Monotonically increasing (+1 per rebuild)
 status             String      -- EMPTY | READY
 skills             [{
   skillName        String
   confidence       Double      -- 0.0 ~ 1.0
   strength         String      -- STRONG | MODERATE | WEAK
-  evidenceSet      [String]    -- 근거 목록
+  evidenceSet      [String]    -- Evidence set
 }]
 projects           [{
   name             String
@@ -182,7 +184,7 @@ updatedAt        DateTime
 _id              ObjectId
 userId           Long      @Indexed(unique=true)
 username         String    -- GitHub username
-encryptedToken   String    -- AES-256-GCM 암호화된 OAuth token (null = public 모드)
+encryptedToken   String    -- AES-256-GCM encrypted OAuth token (null if public mode)
 connectedByOAuth Boolean
 connectedAt      DateTime
 lastSyncedAt     DateTime
@@ -198,13 +200,13 @@ userId               Long      @Indexed
 githubRepositoryId   String    -- GitHub repo node ID
 name                 String
 fullName             String    -- owner/repo
-included             Boolean   -- 사용자 포함/제외 설정
+included             Boolean   -- User inclusion / exclusion flag
 analysisStatus       String    -- PENDING | ANALYZED | SKIPPED | FAILED
-skills               [String]  -- 추출된 스킬 목록
-contentHash          String    -- SHA-256, 변경 감지용
+skills               [String]  -- Extracted skills list
+contentHash          String    -- SHA-256, for change detection
 analyzedAt           DateTime
 
-인덱스:
+Indexes:
   userId                              (@Indexed)
   {userId, githubRepositoryId}        (CompoundIndex, unique=true)
 ```
@@ -214,7 +216,7 @@ analyzedAt           DateTime
 ### `github_sync_statuses`
 
 ```
-_id            ObjectId (UUID 형태)
+_id            ObjectId (UUID string representation)
 userId         Long      @Indexed
 status         String    -- QUEUED | IN_PROGRESS | COMPLETED | FAILED
 analyzedCount  Integer
@@ -232,9 +234,9 @@ errorMessage   String
 
 ```
 _id                    ObjectId
-rawJobId               String      -- raw_jobs._id 참조
+rawJobId               String      -- references raw_jobs._id
 source                 String      -- GREENHOUSE | LEVER | ASHBY | SARAMIN | WANTED | REMOTEOK | MANUAL
-sourceJobId            String      -- 소스 내 고유 ID
+sourceJobId            String      -- Unique ID in source feed
 sourceUrl              String
 applyUrl               String
 title                  String
@@ -255,13 +257,13 @@ preferredSkills        [{
 }]
 status                 String      @Indexed    -- ACTIVE | EXPIRED | NEEDS_REVIEW
 lastSeenRunId          String
-consecutiveMissingRuns Integer     -- 연속 미출현 횟수 (만료 감지)
+consecutiveMissingRuns Integer     -- Consecutive runs missing (for expiry detection)
 embedding              [Double]    -- text-embedding-3-small, 1536 dims
 postedAt               DateTime
 createdAt              DateTime
 updatedAt              DateTime
 
-인덱스:
+Indexes:
   {source, sourceJobId}  (CompoundIndex, unique=true)
   country                (@Indexed)
   status                 (@Indexed)
@@ -279,11 +281,11 @@ title                  String
 companyName            String
 description            String
 country                String
-remoteType             String      -- 정규화 전 원문 값
-employmentType         String      -- 정규화 전 원문 값
+remoteType             String      -- Original raw value before normalization
+employmentType         String      -- Original raw value before normalization
 sourceUrl              String
 applyUrl               String
-rawPayload             String      -- 원문 JSON 전체 보존
+rawPayload             String      -- Entire raw JSON payload preserved
 contentHash            String      -- SHA-256(title + description)
 postedAt               DateTime
 closedAt               DateTime
@@ -291,7 +293,7 @@ normalizationStatus    String      -- PENDING | IN_PROGRESS | NORMALIZED | FAILE
 createdAt              DateTime
 updatedAt              DateTime
 
-인덱스:
+Indexes:
   {source, sourceJobId}  (CompoundIndex, unique=true)
 ```
 
@@ -302,12 +304,12 @@ updatedAt              DateTime
 ```
 _id      ObjectId
 userId   Long
-jobId    String    -- jobs._id 참조
+jobId    String    -- references jobs._id
 savedAt  DateTime
 
-인덱스:
+Indexes:
   {userId, jobId}   (CompoundIndex, unique=true)
-  {userId, savedAt} (CompoundIndex, DESC) — 커서 페이지네이션
+  {userId, savedAt} (CompoundIndex, DESC) — Cursor pagination optimization
 ```
 
 ---
@@ -317,11 +319,11 @@ savedAt  DateTime
 ```
 _id        ObjectId
 userId     Long
-jobId      String    -- jobs._id 참조
+jobId      String    -- references jobs._id
 applyUrl   String
 clickedAt  DateTime
 
-인덱스:
+Indexes:
   {userId, jobId}  (CompoundIndex)
 ```
 
@@ -333,11 +335,11 @@ clickedAt  DateTime
 _id          ObjectId
 source       String    -- JobSource enum
 companyName  String
-boardToken   String    -- 소스별 인증 토큰 / company slug
+boardToken   String    -- Auth token or company slug per source
 enabled      Boolean   @Indexed
 countryHint  String
 
-인덱스:
+Indexes:
   {source, boardToken}  (CompoundIndex, unique=true)
   enabled               (@Indexed)
 ```
@@ -358,9 +360,9 @@ errorMessage    String
 startedAt       DateTime
 completedAt     DateTime
 
-인덱스:
+Indexes:
   source                        (@Indexed)
-  {source, startedAt}           (CompoundIndex, DESC) — 이력 조회
+  {source, startedAt}           (CompoundIndex, DESC) — Run history lookup
 ```
 
 ---
@@ -370,12 +372,12 @@ completedAt     DateTime
 ```
 _id                    ObjectId
 userId                 Long        @Indexed
-jobId                  String      @Indexed    -- jobs._id 참조
-candidateGraphVersion  Integer     -- 계산 시점의 CandidateGraph.version
+jobId                  String      @Indexed    -- references jobs._id
+candidateGraphVersion  Integer     -- CandidateGraph.version at calculation time
 status                 String      -- PENDING | CALCULATED | STRONG_MATCH | STALE | FAILED
 score                  Double      -- 0 ~ 100
 hidden                 Boolean
-scoreBreakdown {                   -- 임베디드 문서
+scoreBreakdown {                   -- Embedded document
   skillMatch           Double      -- 45%
   evidenceMatch        Double      -- 25%
   roleFit              Double      -- 15%
@@ -383,7 +385,7 @@ scoreBreakdown {                   -- 임베디드 문서
   freshness            Double      -- 5%
   total                Double
 }
-explanation {                      -- 임베디드 문서
+explanation {                      -- Embedded document
   summary              String
   highlights           [String]
   missingSkills        [String]
@@ -392,11 +394,11 @@ calculatedAt           DateTime
 createdAt              DateTime
 updatedAt              DateTime
 
-인덱스:
+Indexes:
   userId                      (@Indexed)
   jobId                       (@Indexed)
   {userId, jobId}             (CompoundIndex, unique=true)
-  {userId, score}             (CompoundIndex, DESC) — top match 정렬
+  {userId, score}             (CompoundIndex, DESC) — top match sorting
 ```
 
 ---
@@ -432,7 +434,7 @@ triggerReason    String
 createdAt        DateTime
 updatedAt        DateTime
 
-인덱스:
+Indexes:
   userId                      (@Indexed)
   {userId, createdAt}         (CompoundIndex, DESC)
 ```
@@ -445,15 +447,15 @@ updatedAt        DateTime
 _id       ObjectId
 userId    Long      @Indexed
 type      String    -- STRONG_MATCH_FOUND | RESUME_ANALYSIS_FAILED | GITHUB_SYNC_FAILED |
-                   --  WEEKLY_REPORT_READY | NEW_APPLY_NOW_RECOMMENDATION | ADVISOR_REPORT_READY
+                    --  WEEKLY_REPORT_READY | NEW_APPLY_NOW_RECOMMENDATION | ADVISOR_REPORT_READY
 message   String
-metadata  { String -> String }   -- jobId, reportId 등 컨텍스트
+metadata  { String -> String }   -- jobId, reportId context data
 read      Boolean
 createdAt DateTime
 
-인덱스:
+Indexes:
   userId                       (@Indexed)
-  {userId, read, _id}          (CompoundIndex, DESC) — 미읽음 우선 정렬
+  {userId, read, _id}          (CompoundIndex, DESC) — Unread first sorting
 ```
 
 ---
@@ -463,9 +465,9 @@ createdAt DateTime
 ```
 _id (skillId)    String      -- e.g. "skill_spring_boot"
 name             String      -- e.g. "Spring Boot"
-aliases          [String]    @Indexed   -- 대소문자 무관 매핑용
+aliases          [String]    @Indexed   -- For case-insensitive mapping
 category         String      -- LANGUAGE | BACKEND_FRAMEWORK | DATABASE | INFRA | FRONTEND | DATA | ML
-relatedSkills    [String]    -- 다른 skillId 목록
+relatedSkills    [String]    -- List of other skillIds
 marketDemand     Double      -- 0.0 ~ 1.0
 ```
 
@@ -476,9 +478,9 @@ marketDemand     Double      -- 0.0 ~ 1.0
 ```
 _id (roleCategoryId)  String    -- e.g. "BACKEND_ENGINEER"
 name                  String
-coreSkills            [String]  -- skillId 목록
-commonSkills          [String]  -- skillId 목록
-relatedRoles          [String]  -- roleCategoryId 목록
+coreSkills            [String]  -- List of skillIds
+commonSkills          [String]  -- List of skillIds
+relatedRoles          [String]  -- List of roleCategoryIds
 ```
 
 ---
@@ -495,9 +497,9 @@ tokensUsed   Integer
 durationMs   Long
 calledAt     DateTime   @Indexed
 
-인덱스:
+Indexes:
   calledAt              (@Indexed)
-  {useCase, success}    (CompoundIndex) — 통계 집계
+  {useCase, success}    (CompoundIndex) — Stats aggregation
 ```
 
 ---
@@ -510,7 +512,7 @@ userId        Long      @Indexed
 action        String    -- RESUME_UPLOADED | RESUME_ANALYZED | GITHUB_SYNCED | MATCH_CALCULATED | ...
 resourceType  String    -- RESUME | GITHUB_SYNC | JOB | MATCH
 resourceId    String
-createdAt     DateTime  @Indexed(expireAfterSeconds=7776000)  -- TTL 90일 자동 삭제
+createdAt     DateTime  @Indexed(expireAfterSeconds=7776000)  -- TTL 90 days automatic deletion
 ```
 
 ---
@@ -519,12 +521,12 @@ createdAt     DateTime  @Indexed(expireAfterSeconds=7776000)  -- TTL 90일 자�
 
 ```
 _id         ObjectId
-jobId       String      -- jobs._id 참조
+jobId       String      -- references jobs._id
 digestDate  LocalDate
 createdAt   DateTime
 
-인덱스:
-  {jobId, digestDate}   (CompoundIndex, unique=true) — 중복 발송 방지
+Indexes:
+  {jobId, digestDate}   (CompoundIndex, unique=true) — Prevent duplicate delivery
 ```
 
 ---
@@ -535,25 +537,25 @@ createdAt   DateTime
 _id               ObjectId
 userId            Long      @Indexed
 channelType       String    -- DISCORD | TELEGRAM
-channelUserId     String    -- Discord/Telegram 사용자 ID
+channelUserId     String    -- Discord/Telegram user ID
 state             String    -- CAREER_GOAL | RESUME | GITHUB | COMPLETE | FAILED
 careerGoalText    String
-resumeId          String    -- resumes._id 참조
+resumeId          String    -- references resumes._id
 githubUsername    String
 designatedRepos   [String]
 createdAt         DateTime
 updatedAt         DateTime
 
-인덱스:
+Indexes:
   userId                           (@Indexed)
-  {channelType, channelUserId}     (CompoundIndex, unique=true) — 채널 기반 세션 조회
+  {channelType, channelUserId}     (CompoundIndex, unique=true) — Channel-based session lookup
 ```
 
 ---
 
-## 도메인 간 참조 관계 요약
+## Cross-Domain Reference Summary
 
-| From | To | Key | 방향 |
+| From | To | Key | Cardinality |
 |------|----|-----|------|
 | resumes | users | `userId` (Long) | N:1 |
 | candidate_graphs | users | `userId` (Long) | 1:1 |
@@ -573,30 +575,34 @@ updatedAt         DateTime
 | activity_logs | users | `userId` (Long) | N:1 |
 | job_digest_records | jobs | `jobId` (String) | N:1 |
 | onboarding_sessions | users | `userId` (Long) | 1:1 |
-| collection_runs | job_source_configs | `source` (논리) | N:1 |
+| collection_runs | job_source_configs | `source` (logical) | N:1 |
 
-> 모든 참조는 애플리케이션 레벨 참조 (DB FK 없음). `userId`는 `users.id` (PostgreSQL Long), `jobId`는 MongoDB ObjectId String.
+> All references are enforced at the application level (no DB foreign keys). `userId` refers to `users.id` (PostgreSQL Long), and `jobId` refers to `jobs._id` (MongoDB ObjectId string).
 
 ---
 
-## Redis 키 구조 (캐시 / 큐 / 락)
+## Redis Key Structure (Cache / Queue / Lock)
 
-| 키 패턴 | 용도 | TTL |
+| Key Pattern | Purpose | TTL |
 |---------|------|-----|
-| `access:{userId}` | JWT 액세스 토큰 | 1h |
-| `refresh:{token}` | JWT 리프레시 토큰 | 7d |
-| `match:user:{userId}:top` | 상위 매칭 캐시 | 30m |
-| `advisor:user:{userId}:dashboard` | 어드바이저 대시보드 캐시 | 1h |
-| `aiCallStats` | AI 호출 통계 집계 캐시 | CacheManager TTL |
-| `taxonomy:skills` | 스킬 택소노미 캐시 | CacheManager TTL |
-| `taxonomy:roles` | 역할 택소노미 캐시 | CacheManager TTL |
-| `lock:rebuild:{userId}` | CandidateGraph rebuild 분산 락 | 60s |
-| `lock:resume-analysis:{userId}:{resumeId}` | 이력서 분석 분산 락 | 30s |
-| `lock:resume-active:{userId}` | 활성 이력서 변경 분산 락 | 10s |
-| `lock:match:{userId}:{jobId}` | 매칭 재계산 분산 락 | 10s |
-| `lock:collector:{source}` | 수집기 중복 실행 방지 락 | 수집 시간 |
-| `queue:resume-analysis` | 이력서 분석 작업 큐 | — |
-| `queue:github-sync` | GitHub 동기화 작업 큐 | — |
-| `queue:job-normalization` | 공고 정규화 작업 큐 | — |
-| `queue:match-recalculation` | 매칭 재계산 작업 큐 | — |
-| `queue:advisor-report` | 어드바이저 리포트 생성 큐 | — |
+| `access:{userId}` | JWT Access Token cached value | 1h |
+| `refresh:{token}` | JWT Refresh Token session key | 7d |
+| `match:user:{userId}:top` | Top matching jobs cache | 30m |
+| `advisor:user:{userId}:dashboard` | Advisor dashboard analytics cache | 1h |
+| `aiCallStats` | AI provider invocation counts cache | CacheManager TTL |
+| `taxonomy:skills` | Skill taxonomy dictionary cache | CacheManager TTL |
+| `taxonomy:roles` | Role taxonomy category cache | CacheManager TTL |
+| `lock:rebuild:{userId}` | CandidateGraph build concurrency distributed lock | 60s |
+| `lock:resume-analysis:{userId}:{resumeId}` | Resume AI parsing transaction distributed lock | 30s |
+| `lock:resume-active:{userId}` | Primary active resume updates distributed lock | 10s |
+| `lock:match:{userId}:{jobId}` | Match score calculation distributed lock | 10s |
+| `lock:collector:{source}` | Prevent duplicate scraper executor instances lock | Scrape duration |
+| `queue:resume-analysis` | Resume analysis job queue | — |
+| `queue:github-sync` | GitHub sync work queue | — |
+| `queue:job-normalization` | Job normalization task queue | — |
+| `queue:match-recalculation` | Match recalculation work queue | — |
+| `queue:advisor-report` | Advisor report generation request queue | — |
+
+---
+
+[◀ Previous (System Overview)](../architecture/system-overview.md) | [Next (Security Configuration) ▶](../security/security-config.md)

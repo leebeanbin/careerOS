@@ -1,38 +1,40 @@
 # Structured Log Fields
 
-CareerOS는 Logback + JSON 인코더를 사용해 구조화 로그를 출력합니다. 모든 로그는 CloudWatch Logs → Grafana Loki로 전송됩니다.
+🌐 **English** | [한국어](./logging-fields.ko.md)
+
+CareerOS outputs structured logs using Logback + JSON encoder. All logs are forwarded from CloudWatch Logs to Grafana Loki.
 
 ---
 
-## 공통 필드
+## Common Fields
 
-모든 로그에 포함되는 MDC 필드:
+MDC fields included in all logs:
 
-| 필드 | 타입 | 설명 | 예시 |
+| Field | Type | Description | Example |
 |------|------|------|------|
-| `traceId` | string | 요청 추적 ID (UUID) | `"a1b2c3d4-..."` |
-| `userId` | number | 인증된 사용자 ID (미인증 시 null) | `42` |
-| `level` | string | 로그 레벨 | `"INFO"` |
-| `logger` | string | 로거 클래스명 | `"com.careeros.domain.match.service.MatchServiceImpl"` |
-| `thread` | string | 스레드명 | `"eventExecutor-1"` |
-| `timestamp` | ISO-8601 | 로그 발생 시각 | `"2026-06-25T12:00:00.123Z"` |
+| `traceId` | string | Request trace ID (UUID) | `"a1b2c3d4-..."` |
+| `userId` | number | Authenticated user ID (null if unauthenticated) | `42` |
+| `level` | string | Log level | `"INFO"` |
+| `logger` | string | Logger class name | `"com.careeros.domain.match.service.MatchServiceImpl"` |
+| `thread` | string | Thread name | `"eventExecutor-1"` |
+| `timestamp` | ISO-8601 | Log generation time | `"2026-06-25T12:00:00.123Z"` |
 
 ---
 
-## traceId 전파 경로
+## traceId Propagation Path
 
 ```
-HTTP 요청
+HTTP Request
   └── JwtAuthenticationFilter → MDC.put("traceId", UUID)
-        └── @TransactionalEventListener (eventExecutor 스레드)
-              └── Redis Queue Worker (scheduledExecutor 스레드)
+        └── @TransactionalEventListener (eventExecutor thread)
+              └── Redis Queue Worker (scheduledExecutor thread)
 ```
 
-`@Async` 실행 시 MDC는 TaskDecorator를 통해 전파됩니다.
+When executing `@Async` operations, the MDC is propagated via a `TaskDecorator`.
 
 ---
 
-## 도메인별 주요 로그
+## Domain-Specific Key Logs
 
 ### Match Pipeline
 
@@ -64,16 +66,16 @@ HTTP 요청
 
 ---
 
-## CloudWatch Logs Insights 쿼리 예시
+## CloudWatch Logs Insights Query Examples
 
 ```
-# 특정 사용자의 매칭 실패
+# Match calculation failure for a specific user
 fields @timestamp, message, exception
 | filter userId = 42 and message like "Match calculation failed"
 | sort @timestamp desc
 | limit 20
 
-# 최근 5xx 에러 traceId 추출
+# Extract recent 5xx error traceIds
 fields @timestamp, traceId, message
 | filter level = "ERROR"
 | sort @timestamp desc
@@ -82,4 +84,4 @@ fields @timestamp, traceId, message
 
 ---
 
-> Grafana 대시보드: [grafana.md](grafana.md)
+[◀ Previous](../deployment/aws-ecs.md) | [Main Index](../../README.md) | [Next ▶](grafana.md)

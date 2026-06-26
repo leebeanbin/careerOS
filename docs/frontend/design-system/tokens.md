@@ -1,7 +1,9 @@
 # Color & Typography Tokens
 
-> **Status: WIP** — 프론트엔드는 이 레포에 함께 구현 예정입니다.  
-> 구현: Tailwind CSS v4 + CSS Custom Properties
+🌐 **English** | [한국어](./tokens.ko.md)
+
+> **Status: WIP** — The frontend client application is planned to be co-located in this repository.  
+> Implementation: Tailwind CSS v4 + CSS Custom Properties
 
 ---
 
@@ -64,13 +66,13 @@
 
 ```css
 :root {
-  --radius-sm: 0.25rem;   /* 4px  — 배지, 태그 */
-  --radius-md: 0.5rem;    /* 8px  — 버튼, 인풋 */
-  --radius-lg: 0.75rem;   /* 12px — 카드 */
-  --radius-xl: 1rem;      /* 16px — 모달 */
+  --radius-sm: 0.25rem;   /* 4px  — Badges, Tags */
+  --radius-md: 0.5rem;    /* 8px  — Buttons, Inputs */
+  --radius-lg: 0.75rem;   /* 12px — Cards */
+  --radius-xl: 1rem;      /* 16px — Modals */
 }
 ```
 
 ---
 
-> 컴포넌트: [components.md](components.md)
+[◀ Previous (State Management)](../architecture/state.md) | [Next (UI Components Spec) ▶](components.md)

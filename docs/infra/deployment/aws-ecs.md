@@ -1,10 +1,12 @@
 # AWS ECS Production Deployment
 
-CareerOS 프로덕션은 AWS ECS Fargate 기반으로 운영됩니다.
+🌐 **English** | [한국어](./aws-ecs.ko.md)
+
+CareerOS production is operated based on AWS ECS Fargate.
 
 ---
 
-## 아키텍처 개요
+## Architecture Overview
 
 ```
 Internet
@@ -19,7 +21,7 @@ ECS Fargate (Task: careeros-app)
 
 ---
 
-## ECS Task 정의 (요약)
+## ECS Task Definition (Summary)
 
 ```json
 {
@@ -53,7 +55,7 @@ ECS Fargate (Task: careeros-app)
 
 ---
 
-## CI/CD 파이프라인
+## CI/CD Pipeline
 
 ```
 GitHub Push → GitHub Actions
@@ -63,37 +65,36 @@ GitHub Push → GitHub Actions
     └── aws ecs update-service --force-new-deployment
 ```
 
-배포 전략: **Rolling update** (최소 healthy 50%, 최대 200%)
+Deployment Strategy: **Rolling update** (min healthy 50%, max 200%)
 
 ---
 
-## 환경변수 관리
+## Environment Variable Management
 
-모든 시크릿은 **AWS SSM Parameter Store (SecureString)** 로 관리합니다.
+All secrets are managed using **AWS SSM Parameter Store (SecureString)**.
 
-| 파라미터 | 설명 |
+| Parameter | Description |
 |---------|------|
-| `/careeros/db/password` | RDS 비밀번호 |
-| `/careeros/aes-key` | GitHub 토큰 암호화 키 |
-| `/careeros/jwt-secret` | JWT 서명 키 |
-| `/careeros/beanllm/api-key` | AI API 키 |
+| `/careeros/db/password` | RDS database password |
+| `/careeros/aes-key` | GitHub token encryption key |
+| `/careeros/jwt-secret` | JWT signing key |
+| `/careeros/beanllm/api-key` | AI LLM API key |
 
 ---
 
-## 헬스체크
+## Health Check
 
-ALB 헬스체크: `GET /actuator/health` → 200  
-ECS 컨테이너 헬스체크: 30s interval, 3회 실패 시 교체
-
----
-
-## 스케일링
-
-- **Desired count:** 2 (가용성)
-- **Auto Scaling:** CPU 70% 초과 시 +1, 최대 4개
-- **Worker 태스크** (`match-recalculation-worker`): 별도 ECS Service, Desired 1
+ALB Health Check: `GET /actuator/health` → 200  
+ECS Container Health Check: 30s interval, replaced after 3 consecutive failures.
 
 ---
 
-> 로컬 Docker 설정: [docker-compose.md](docker-compose.md)  
-> 모니터링: [../monitoring/grafana.md](../monitoring/grafana.md)
+## Scaling
+
+- **Desired count:** 2 (for high availability)
+- **Auto Scaling:** +1 task when CPU exceeds 70%, up to 4 tasks max
+- **Worker Task** (`match-recalculation-worker`): Dedicated ECS Service, Desired 1
+
+---
+
+[◀ Previous](atlas-vector-search-setup.md) | [Main Index](../../README.md) | [Next ▶](../monitoring/logging-fields.md)

@@ -1,5 +1,7 @@
 # Resume API Reference
 
+🌐 **English** | [한국어](./resume.ko.md)
+
 Base URL: `/api/v1`
 
 ---
@@ -8,14 +10,14 @@ Base URL: `/api/v1`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| POST | `/resumes` | 201 | USER | PDF 업로드 (multipart/form-data, max 10MB). 응답: `{resumeId, fileName, status=UPLOADED}` |
-| GET | `/resumes` | 200 | USER | 내 이력서 목록 (최신순) |
-| GET | `/resumes/{resumeId}` | 200 | USER | 이력서 상세 (파일명, 크기, 상태, 분석 여부) |
-| GET | `/resumes/{resumeId}/analysis` | 200 | USER | AI 분석 결과 (스킬, 경력, 학력, 요약) — status=ANALYZED일 때만 유효 |
-| PATCH | `/resumes/{resumeId}/active` | 200 | USER | 활성 이력서 전환. 기존 활성 → 비활성, 대상 → 활성 |
-| DELETE | `/resumes/{resumeId}` | 204 | USER | 삭제. 활성 이력서 삭제 시 400 반환 |
-| GET | `/resumes/{resumeId}/download` | 200 | USER | PDF 바이트 다운로드 (`Content-Type: application/pdf`) |
-| GET | `/resumes/{resumeId}/layout-review` | 200 | USER | AI 레이아웃 피드백 (가독성, 구조, 개선 제안) |
+| POST | `/resumes` | 201 | USER | Upload PDF (multipart/form-data, max 10MB). Response: `{resumeId, fileName, status=UPLOADED}` |
+| GET | `/resumes` | 200 | USER | List user's resumes (ordered by most recent) |
+| GET | `/resumes/{resumeId}` | 200 | USER | Get details of a specific resume (file name, size, status, parsed flag) |
+| GET | `/resumes/{resumeId}/analysis` | 200 | USER | Get AI analysis results (extracted skills, experience, education, summary) — valid only when status=ANALYZED |
+| PATCH | `/resumes/{resumeId}/active` | 200 | USER | Set primary active resume. Deactivates current active resume, activates target |
+| DELETE | `/resumes/{resumeId}` | 204 | USER | Delete specific resume. Returns 400 Bad Request if the target is active |
+| GET | `/resumes/{resumeId}/download` | 200 | USER | Download raw PDF bytes (`Content-Type: application/pdf`) |
+| GET | `/resumes/{resumeId}/layout-review` | 200 | USER | Get AI-driven layout review feedback (readability, structure, formatting improvements) |
 
 ### Resume Status Flow
 
@@ -24,10 +26,10 @@ UPLOADED → ANALYZING → ANALYZED
                     ↘ FAILED
 ```
 
-### 제약
-- 이력서 최대 10개 (초과 시 400)
-- 활성 이력서는 삭제 불가 (먼저 다른 이력서를 활성화해야 함)
+### Constraints
+- Maximum 10 resumes per user (attempts to exceed will return 400 Bad Request)
+- Currently active resume cannot be deleted directly (must set another resume as active first)
 
 ---
 
-> Full flow documentation: [wiki/backend/resume.md](../../../wiki/backend/resume.md)
+[◀ Previous (Candidate API Reference)](candidate.md) | [Next (GitHub API Reference) ▶](github.md)

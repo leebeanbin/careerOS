@@ -1,5 +1,7 @@
 # GitHub API Reference
 
+🌐 **English** | [한국어](./github.ko.md)
+
 Base URL: `/api/v1/github`
 
 ---
@@ -8,12 +10,12 @@ Base URL: `/api/v1/github`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| POST | `/connect/oauth` | 200 | USER | OAuth code로 연결. Body: `{code}`. GitHub 토큰 AES-256-GCM 암호화 저장. |
-| POST | `/connect/username` | 200 | USER | Public username으로 연결. Body: `{username}`. 토큰 없이 공개 API만 사용. |
-| DELETE | `/disconnect` | 200 | USER | 연결 해제. 토큰 파기, 레포 분석 데이터 유지. |
-| GET | `/profile` | 200 | USER | 연결된 GitHub 프로필 정보 |
+| POST | `/connect/oauth` | 200 | USER | Connect using GitHub OAuth authorization code. Body: `{code}`. Token is securely saved using AES-256-GCM encryption. |
+| POST | `/connect/username` | 200 | USER | Connect using a public username. Body: `{username}`. Relies only on public APIs, no authentication token saved. |
+| DELETE | `/disconnect` | 200 | USER | Disconnect account. Revokes stored OAuth tokens. Keeps existing repository sync metrics database records. |
+| GET | `/profile` | 200 | USER | Retrieve connected GitHub profile details |
 
-### Profile response
+### Profile Response
 
 ```json
 {
@@ -31,8 +33,8 @@ Base URL: `/api/v1/github`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| POST | `/sync` | 202 | USER | 동기화 시작. Body: `{force?: boolean}`. 분산락(30s leaseTime)으로 중복 방지. |
-| GET | `/sync/{syncId}/status` | 200 | USER | 동기화 진행 상태 조회 |
+| POST | `/sync` | 202 | USER | Start asynchronous repository sync. Body: `{force?: boolean}`. Prevent duplicated concurrent requests via a distributed Redis lock (30s leaseTime). |
+| GET | `/sync/{syncId}/status` | 200 | USER | Poll sync status and counts |
 
 ### SyncResponse
 
@@ -58,7 +60,7 @@ Base URL: `/api/v1/github`
 }
 ```
 
-**Sync status lifecycle:** `QUEUED → RUNNING → COMPLETED / FAILED`
+**Sync Status Lifecycle:** `QUEUED → RUNNING → COMPLETED / FAILED`
 
 ---
 
@@ -66,8 +68,8 @@ Base URL: `/api/v1/github`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/repositories` | 200 | USER | 분석된 레포지토리 목록 (스킬 추출 결과 포함) |
-| PATCH | `/repositories/{repositoryId}` | 200 | USER | 레포지토리 포함/제외 토글. Body: `{included: boolean}` |
+| GET | `/repositories` | 200 | USER | Retrieve list of analyzed repositories and extracted skills |
+| PATCH | `/repositories/{repositoryId}` | 200 | USER | Toggle repository inclusion/exclusion for skill evidence. Body: `{included: boolean}` |
 
 ### RepositoryItem
 
@@ -84,5 +86,4 @@ Base URL: `/api/v1/github`
 
 ---
 
-> Security note: OAuth 토큰은 AES-256-GCM으로 암호화. [security-config.md](../security/security-config.md)  
-> Full flow: [wiki/backend/github.md](../../../wiki/backend/github.md)
+[◀ Previous (Resume API Reference)](resume.md) | [Next (Job API Reference) ▶](job.md)

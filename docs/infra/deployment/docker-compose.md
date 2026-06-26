@@ -1,13 +1,15 @@
 # Docker Compose Setup
 
-로컬 개발 환경 및 통합 테스트용 컨테이너 구성입니다.
+🌐 **English** | [한국어](./docker-compose.ko.md)
+
+Container configurations for local development and integration testing.
 
 ---
 
-## 서비스 구성
+## Service Configuration
 
 ```yaml
-# docker-compose.yml (요약)
+# docker-compose.yml (Summary)
 services:
   postgres:
     image: postgres:16-alpine
@@ -43,27 +45,27 @@ services:
 
 ---
 
-## 실행
+## Execution
 
 ```bash
-# 의존 서비스만 (앱은 IDE에서 실행)
+# Run dependency services only (Run Spring Boot app inside IDE)
 docker compose up postgres mongodb redis -d
 
-# 전체 스택
+# Run the full stack locally
 docker compose up -d
 
-# 로그
+# Follow application container logs
 docker compose logs -f app
 
-# 종료 및 볼륨 삭제 (데이터 초기화)
+# Shutdown and prune volumes (resets databases)
 docker compose down -v
 ```
 
 ---
 
-## 환경변수
+## Environment Variables
 
-`.env` 파일을 루트에 생성하세요:
+Create a `.env` file at the project root:
 
 ```bash
 POSTGRES_PASSWORD=localdev
@@ -76,23 +78,23 @@ GITHUB_CLIENT_ID=your-client-id
 GITHUB_CLIENT_SECRET=your-client-secret
 ```
 
-> `.env`는 `.gitignore`에 포함됩니다. 절대 커밋하지 마세요.
+> The `.env` file is excluded via `.gitignore`. Do not commit this file to version control.
 
 ---
 
-## Flyway 마이그레이션
+## Flyway Migration
 
-앱 기동 시 자동 실행됩니다. `src/main/resources/db/migration/` 폴더의 `V*.sql` 파일 순서대로 적용됩니다.
+Runs automatically upon application startup. SQL migrations inside the `src/main/resources/db/migration/` directory are executed sequentially according to their `V*.sql` version naming schema.
 
 ```bash
-# 마이그레이션 상태 확인
+# Check migration status
 ./gradlew flywayInfo
 
-# 로컬 DB 완전 초기화 후 재적용
+# Reset local database and re-apply migrations
 docker compose down -v && docker compose up postgres -d
 ./gradlew flywayMigrate
 ```
 
 ---
 
-> 프로덕션 배포: [aws-ecs.md](aws-ecs.md)
+[◀ Previous (Infrastructure Index)](../README.md) | [Next (MongoDB Vector Search Setup) ▶](atlas-vector-search-setup.md)

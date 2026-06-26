@@ -1,5 +1,7 @@
 # Audit API Reference
 
+🌐 **English** | [한국어](./audit.ko.md)
+
 Base URL: `/api/v1/audit`
 
 ---
@@ -8,8 +10,8 @@ Base URL: `/api/v1/audit`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/ai-calls` | 200 | ADMIN | AI 호출 이력 목록 (커서). Query: `userId, provider, status, cursor, size` |
-| GET | `/ai-calls/{callId}` | 200 | ADMIN | AI 호출 단건 상세 |
+| GET | `/ai-calls` | 200 | ADMIN | Get list of AI calls (cursor-paginated). Query: `userId, provider, status, cursor, size` |
+| GET | `/ai-calls/{callId}` | 200 | ADMIN | Get specific details for an AI call |
 
 ### AiCallHistoryItem
 
@@ -34,7 +36,7 @@ Base URL: `/api/v1/audit`
 
 | Method | Endpoint | Status | Auth | Description |
 |--------|----------|--------|------|-------------|
-| GET | `/events` | 200 | ADMIN | 도메인 이벤트 감사 로그. Query: `userId, eventType, from, to, cursor, size` |
+| GET | `/events` | 200 | ADMIN | List domain event audit logs. Query: `userId, eventType, from, to, cursor, size` |
 
 ### AuditEventItem
 
@@ -49,17 +51,17 @@ Base URL: `/api/v1/audit`
 }
 ```
 
-### 기록되는 이벤트
+### Registered Events
 
-| eventType | 기록 시점 | 실패 이벤트 |
+| eventType | Log Timing | Failure Events Logged |
 |-----------|---------|---------|
 | `GITHUB_SYNCED` | AFTER_COMMIT | — |
 | `JOB_NORMALIZED` | AFTER_COMMIT | — |
 | `MATCH_CALCULATED` | AFTER_COMMIT | — |
 | `RESUME_ANALYSIS_FAILED` | AFTER_ROLLBACK | ✓ |
 
-실패 이벤트(`AFTER_ROLLBACK`)는 트랜잭션 롤백 후 별도 트랜잭션으로 기록됩니다.
+Failure events (`AFTER_ROLLBACK`) are logged in a separate database transaction after the main business transaction rolls back.
 
 ---
 
-> Full flow: [wiki/backend/audit.md](../../../wiki/backend/audit.md)
+[◀ Previous (Standard Taxonomy API Reference)](taxonomy.md) | [Next (Frontend Index Spec) ▶](../../frontend/README.md)

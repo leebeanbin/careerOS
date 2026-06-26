@@ -1,45 +1,55 @@
-# ADR-005: Spring ApplicationEvent 기반 도메인 간 결합 해소
+# ADR-005: Spring ApplicationEvent-Based Domain Decoupling
+
+🌐 **English** | [한국어](./ADR-005-spring-application-event.ko.md)
 
 * **Status:** Accepted
 * **Date:** 2025-11
 * **Author(s):** leebeanbin
 
+---
+
 ## Context & Problem Statement
 
-CareerOS는 14개 도메인이 한 애플리케이션 안에 공존한다. 이력서 업로드(resume) → AI 분석 큐잉 → 후보자 그래프 갱신(candidate) → 매칭 재계산(match)처럼 연쇄 작업이 도메인 경계를 넘어 발생한다.
+CareerOS consists of 14 domains coexisting in a single application. Chain operations, such as resume upload (resume) → AI analysis queueing → candidate graph update (candidate) → match recalculation (match), occur across domain boundaries.
 
-도메인 서비스가 다른 도메인 서비스를 직접 주입·호출하면:
-- 순환 의존이 발생하기 쉽고
-- 핵심 트랜잭션이 불필요하게 길어지며 (커넥션 점유)
-- 하나의 서비스 변경이 연쇄 도메인에 컴파일 에러를 유발한다
+If domain services inject and call each other directly:
+- Circular dependencies easily occur.
+- Core database transactions become unnecessarily long (prolonging connection holding).
+- A change in one service causes compilation errors across cascading domains.
+
+---
 
 ## Decision Drivers
 
-* 도메인 간 직접 의존 금지 (단방향 의존 방향 유지)
-* 트랜잭션 커밋 후 비동기 큐잉 — HTTP 응답 지연 최소화
-* 14개 도메인 전반에 일관된 이벤트 패턴 적용
-* 이벤트 손실 없이 at-least-once 보장 (Redis 큐와 연동)
+* Prohibit direct dependencies between domains (maintain unidirectional dependency flow).
+* Queue asynchronously after transaction commit — minimize HTTP response latency.
+* Apply a consistent event pattern across all 14 domains.
+* Guarantee at-least-once processing without event loss (in conjunction with Redis queues).
+
+---
 
 ## Considered Options
 
-1. **도메인 서비스 직접 주입** — ServiceA → ServiceB.method()
-2. **Kafka/RabbitMQ 외부 메시지 브로커** — 메시지로 도메인 분리
-3. **Spring ApplicationEvent + @TransactionalEventListener** ← 선택
+1. **Direct Domain Service Injection** — ServiceA → ServiceB.method()
+2. **External Message Broker (Kafka/RabbitMQ)** — Decouple domains via message queues.
+3. **Spring ApplicationEvent + @TransactionalEventListener** ← Selected
+
+---
 
 ## Decision Outcome
 
 Chosen Option: **Option 3**.
 
-각 도메인은 자신의 이벤트(`XxxEvent`)만 발행하고, 수신은 `XxxEventListener`가 담당한다. 리스너는 트랜잭션 커밋 **이후**에 비동기로 Redis 큐에 메시지를 넣는다.
+Each domain only publishes its own event (`XxxEvent`), and subscription is handled by `XxxEventListener`. The listener asynchronously enqueues the message to the Redis queue **after** the transaction commits.
 
-**패턴 구조:**
+**Pattern Structure:**
 ```
 domain/{domain}/event/
-  XxxEvent           ← record 타입 (traceId, userId, entityId)
+  XxxEvent           ← record type (traceId, userId, entityId)
   XxxEventListener   ← @TransactionalEventListener + @Async
 ```
 
-**실제 구현 (ResumeEventListener):**
+**Actual Implementation (ResumeEventListener):**
 ```java
 @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 @Async("eventExecutor")
@@ -50,42 +60,46 @@ public void onResumeUploaded(ResumeUploadedEvent event) {
 }
 ```
 
-**5개 이벤트 리스너:**
+**5 Event Listeners:**
 
-| 도메인 | 리스너 | 발행 주체 |
+| Domain | Listener | Publisher |
 |--------|--------|---------|
 | resume | ResumeEventListener | ResumeServiceImpl |
 | github | GithubEventListener | GithubServiceImpl |
 | job | JobEmbeddingEventListener | JobNormalizationServiceImpl |
 | candidate | CandidateEventListener | ResumeAnalysisServiceImpl, GithubAnalysisServiceImpl |
-| audit | AuditEventListener | 전 도메인 |
+| audit | AuditEventListener | All Domains |
 
-**`TransactionPhase.AFTER_COMMIT` 선택 이유:**
-- BEFORE_COMMIT 시 이벤트 처리 실패가 원 트랜잭션 롤백을 유발 (원하지 않는 동작)
-- AFTER_ROLLBACK 처리 불필요 — 롤백된 엔티티로 큐잉하지 않음
+**Reason for Choosing `TransactionPhase.AFTER_COMMIT`:**
+- In `BEFORE_COMMIT`, event processing failure would cause the original transaction to roll back (undesirable behavior).
+- No need for `AFTER_ROLLBACK` handling — do not enqueue events for rolled-back entities.
 
-**traceId 전파:** `XxxEvent`가 MDC traceId를 필드로 포함 → 큐 메시지에 직렬화 → Worker 복원.
+**traceId Propagation:** `XxxEvent` contains the MDC traceId as a field → serialized into queue message → restored by Worker.
 
 ### Consequences
 
 * **Positive:**
-  - 도메인 서비스 간 직접 의존 없음 — 14개 도메인이 이벤트로만 통신
-  - 원 트랜잭션 커밋 후 비동기 큐잉 → HTTP 응답에 영향 없음
-  - Redis 큐와 조합 시 at-least-once 보장 (ADR-003 참조)
-  - traceId로 HTTP 요청부터 Worker 처리까지 로그 추적 가능
+  - No direct dependencies between domain services — 14 domains communicate solely via events.
+  - Queueing occurs asynchronously after the original transaction commits → no impact on HTTP response.
+  - Combines with Redis queue to guarantee at-least-once processing (see ADR-003).
+  - traceId enables end-to-end log tracing from HTTP request to Worker processing.
 * **Negative/Trade-offs:**
-  - 이벤트 직렬화 실패 시 log.error만 남고 메시지 유실 (재시도 없음)
-  - @Async 예외가 상위로 전파되지 않아 별도 모니터링 필요
-  - 이벤트 흐름이 코드 탐색으로 보이지 않음 (IDE 이동 어려움)
+  - If event serialization fails, only `log.error` is logged and the message is lost (no retries).
+  - `@Async` exceptions do not propagate upward, requiring separate monitoring.
+  - Event flow is not visible through simple code traversal (makes IDE navigation harder).
 
 ---
 
 ## Options Comparison Matrix
 
-| Criteria | 직접 주입 | 외부 브로커 | Spring ApplicationEvent |
+| Criteria | Direct Injection | External Broker | Spring ApplicationEvent |
 |---|---|---|---|
-| **도메인 결합 해소** | ❌ | ✅ | ✅ |
-| **트랜잭션 격리** | ❌ 같은 TX | ✅ | ✅ AFTER_COMMIT |
-| **추가 인프라** | ❌ 없음 | ✅ 필요 | ❌ 없음 |
-| **at-least-once** | — | ✅ | ✅ (Redis 큐 연동) |
-| **구현 복잡도** | 낮음 | 높음 | 낮음 |
+| **Domain Decoupling** | ❌ | ✅ | ✅ |
+| **Transaction Isolation** | ❌ Same TX | ✅ | ✅ AFTER_COMMIT |
+| **Additional Infrastructure** | ❌ None | ✅ Required | ❌ None |
+| **at-least-once** | — | ✅ | ✅ (integrated with Redis Queue) |
+| **Implementation Complexity** | Low | High | Low |
+
+---
+
+[◀ Previous](ADR-004-ai-provider-abstraction.md) | [Main Index](../../README.md) | [Next ▶](ADR-006-modular-monolith.md)

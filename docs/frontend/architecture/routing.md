@@ -1,61 +1,62 @@
 # Page Routing
 
-> **Status: WIP** — 프론트엔드는 이 레포에 함께 구현 예정입니다.  
-> 기술 스택: Next.js 15 (App Router), TypeScript
+🌐 **English** | [한국어](./routing.ko.md)
+
+> **Status: WIP** — The frontend client application is planned to be co-located and developed in this repository.  
+> Tech Stack: Next.js 15 (App Router), TypeScript
 
 ---
 
-## 라우트 구조 (예정)
+## Route Layout (Planned)
 
 ```
 app/
 ├── (public)/
-│   ├── page.tsx              → /         (랜딩)
+│   ├── page.tsx              → /         (Landing Page)
 │   ├── login/page.tsx        → /login
 │   └── signup/page.tsx       → /signup
 │
-├── (auth)/                   → 인증 필요 (middleware 처리)
+├── (auth)/                   → Authentication Required (Middleware checks)
 │   ├── dashboard/page.tsx    → /dashboard
 │   │
 │   ├── jobs/
-│   │   ├── page.tsx          → /jobs          (공고 검색)
-│   │   └── [jobId]/page.tsx  → /jobs/:jobId   (공고 상세)
+│   │   ├── page.tsx          → /jobs          (Job Search)
+│   │   └── [jobId]/page.tsx  → /jobs/:jobId   (Job Details)
 │   │
 │   ├── matches/
-│   │   ├── page.tsx          → /matches       (매칭 목록)
+│   │   ├── page.tsx          → /matches       (Match Listings)
 │   │   └── [matchId]/page.tsx → /matches/:matchId
 │   │
 │   ├── resume/
-│   │   └── page.tsx          → /resume        (이력서 관리)
+│   │   └── page.tsx          → /resume        (Resume Management)
 │   │
 │   ├── github/
-│   │   └── page.tsx          → /github        (GitHub 연결/동기화)
+│   │   └── page.tsx          → /github        (GitHub Connect/Sync)
 │   │
 │   └── settings/
-│       └── page.tsx          → /settings      (선호도, 계정)
+│       └── page.tsx          → /settings      (Preferences, Account)
 │
-└── api/                      → Next.js API Routes (OAuth callback 등)
+└── api/                      → Next.js API Routes (OAuth callbacks, etc.)
     └── auth/callback/route.ts → /api/auth/callback
 ```
 
 ---
 
-## 인증 미들웨어
+## Authentication Middleware
 
-`middleware.ts`에서 `(auth)` 그룹 경로에 대해 JWT 쿠키 검증.  
-만료 시 `/login?redirect=<원래 경로>`로 리다이렉트.
+Verifies JWT credentials stored in HTTP cookies for all routes grouped under `(auth)` inside `middleware.ts`.  
+Redirects unauthorized or expired sessions to `/login?redirect=<original-path>`.
 
 ---
 
-## OAuth 콜백 흐름
+## OAuth Callback Flow
 
 ```
-GitHub → /api/auth/callback?code=xxx
+GitHub Authorize → /api/auth/callback?code=xxx
   └── POST /api/v1/github/connect/oauth { code }
-        └── 성공 → /github 페이지로 리다이렉트
+        └── On Success → Redirect back to the `/github` page
 ```
 
 ---
 
-> 상태 관리: [state.md](state.md)  
-> 백엔드 API: [../../backend/api/](../../backend/api/)
+[◀ Previous (Frontend Index Spec)](../README.md) | [Next (State Management) ▶](state.md)
