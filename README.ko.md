@@ -100,6 +100,30 @@ global/{common,exception,security,lock,config,aop,ai,storage}
 
 ---
 
+## 핵심 엔지니어링 도전 과제 및 해결 스토리 (Key Engineering Challenges)
+
+### 🛠️ 1. 비동기 이벤트 체인에서의 트랜잭션 경계 경합 조건 (Race Conditions) 해결
+* **배경:** 본 애플리케이션은 Spring `ApplicationEvents` 패턴을 활용하여 도메인 간의 직접 결합을 방지하고 비동기 비즈니스 흐름을 처리하는 **모듈러 모놀리스 아키텍처**를 따릅니다. 예를 들어, 사용자가 이력서를 업로드하면 `ResumeUploadedEvent`가 발행되고 백그라운드 스레드에서 AI 스킬 추출 프로세스가 구동됩니다.
+* **문제:** 초기 구현 시, HTTP 요청을 처리하는 부모 스레드의 데이터베이스 트랜잭션이 최종 커밋(Commit)되기 전에 비동기 백그라운드 스레드에서 즉시 조회를 시도했습니다. 이로 인해 타이밍 이슈가 발생하여 데이터베이스에서 신규 이력서 데이터를 찾지 못하는 조회 누락(`EntityNotFoundException` / Stale Read) 장애가 발생했습니다.
+* **해결:** 기본 `@EventListener` 대신 Spring의 `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`를 도입했습니다. 이를 통해 이벤트를 발행한 부모 트랜잭션이 완전히 성공적으로 데이터베이스에 커밋된 이후에만 비동기 스레드가 작동하도록 실행 시점을 지연시켰습니다. 추가적으로 Redis 분산 락(`lock:resume-analysis:{userId}:{resumeId}`)을 연동하여 동일 자원에 대한 다중 분석 요청의 경쟁 상태를 방지하고 스레드 간 데이터 정합성을 완벽하게 보장했습니다.
+* **관련 문서:** [ADR-005: Spring ApplicationEvents 및 스레딩 모델](./docs/adr/ADR-005-spring-application-event.ko.md) 및 [ADR-006: 모듈러 모놀리스 아키텍처 설계](./docs/adr/ADR-006-modular-monolith.ko.md)
+
+### ⚡ 2. 하이브리드 관계형-NoSQL 저장소 분산 구조에서의 논리적 데이터 무결성 보장
+* **배경:** CareerOS는 트랜잭션 안전성과 보안 계정이 요구되는 도메인에는 PostgreSQL을, 대용량 채용 정보/스킬 지식 그래프/적합도 매칭 결과와 같이 구조가 유연하고 비정형인 데이터는 MongoDB를 사용하는 하이브리드 데이터베이스 구조를 채택했습니다.
+* **문제:** 물리적인 외래 키(Foreign Key) 제약 조건이 관계형 DB(PostgreSQL)와 NoSQL(MongoDB) 사이에는 존재하지 않습니다. 따라서 사용자가 회원 탈퇴를 진행할 경우 PostgreSQL의 회원 정보는 삭제되지만, MongoDB에 분산 저장되어 있던 후보자 그래프, 이력서 파일 메타데이터, 매칭 히스토리 데이터가 고아(Orphaned) 레코드로 남아 전체 시스템의 무결성이 깨지는 위험이 있었습니다.
+* **해결:** 애플리케이션 레이어에서 트랜잭션 오케스트레이션 서비스와 비동기 데이터 정리 이벤트를 구현했습니다. 사용자가 탈퇴를 요청하면 PostgreSQL에서는 계정 상태를 `DEACTIVATED`로 변경하는 소프트 딜리트(Soft Delete) 처리를 진행합니다. 이후 `UserDeletedEvent`를 브로드캐스트하여 백그라운드 워커 큐를 통해 MongoDB에 적재되어 있던 후보자 정보 정리, 북마크 해제, AWS S3 이력서 오브젝트의 비동기 영구 삭제 처리를 순차 실행합니다. 또한 API 게이트웨이 보안 필터 단계에서 Redis 캐시 기반 분산 락을 통해 비활성화된 계정의 추가 쓰기 연산을 동적으로 차단하도록 설계했습니다.
+* **관련 문서:** [ADR-001: PostgreSQL/MongoDB 하이브리드 저장소 의사결정](./docs/adr/ADR-001-postgresql-mongodb-hybrid.ko.md) 및 [데이터베이스 ERD 명세서](./docs/backend/database/erd.ko.md)
+
+### 🧠 3. 멀티스텝 AI 에이전트의 예외 복구 및 토큰 제한(Token Budget) 관리
+* **배경:** 사용자의 이력서와 직무 요구사항을 매칭하는 워크플로우는 컨텍스트 로드, 유사 공고 검색, 배치 스코어링, AI 내러티브 생성 등 고도의 다단계 AI 파이프라인으로 구성되어 있으며, 이는 자체 구축한 하네스 엔진(Harness Engine)에 의해 오케스트레이션됩니다.
+* **문제:** 외부 LLM API 호출 과정에서 빈번하게 일어나는 네트워크 레이턴시 초과, API 호출 제한(Rate Limit), 혹은 반환된 JSON 스키마 구조의 파싱 오류로 인해 파이프라인 도중 실패가 발생하면 분석 상태가 `PROCESSING`인 채로 영구히 방치되었습니다. 또한 후보자의 상세 정보 및 대표 저장소 README의 전체 텍스트가 모델의 컨텍스트 창(Context Window)을 초과하여 토큰 예산이 낭비되는 메모리 및 비용 부하가 동반되었습니다.
+* **해결:** 
+  - 지수 백오프(Exponential Backoff)를 포함한 자동 재시도 기능을 제공하는 `AgentRetryManager`를 설계하고, 지정된 횟수 이상 AI 연산이 연속 실패할 경우 시스템이 자동으로 사전 정의된 규칙 기반 결정론적 매칭 알고리즘으로 즉시 전환되도록 하는 예외 복구 구조(Fallback Policy)를 마련했습니다.
+  - 컨텍스트 오버플로우 방지를 위해 `TokenBudgetManager` 및 앞쪽 70%와 뒤쪽 30%의 유의미한 코드 블록만 선택적으로 유지하는 슬라이싱 로직(`SmartTruncationStrategy`)을 적용했습니다. 또한 스텝이 종료되는 즉시 임시 메모리 키를 정리하는 `ContextPruner`를 가동해 가비지 컬렉션을 가속화하고 메모리 최적화를 이뤄냈습니다.
+* **관련 문서:** [ADR-004: AI 서비스 추상화 및 게이트웨이 설계](./docs/adr/ADR-004-ai-provider-abstraction.ko.md) 및 [하네스 엔진 컴포넌트 명세](./docs/backend/architecture/system-overview.ko.md#5-하네스-엔진-harness-engine)
+
+---
+
 ## 하네스 엔진 (Harness Engine)
 
 `global/ai/harness/`는 기존의 단일 프롬프트 `AiStructuredExtractorImpl` 레이어 위에 구축된 멀티스텝 AI 워크플로우 오케스트레이션 프레임워크입니다. 다음과 같은 강력한 컴포넌트를 포함합니다:
@@ -242,131 +266,17 @@ export JWT_SECRET=your-32-byte-secret-here-must-be-long-secret-key
 
 ---
 
-## API 개요 (API Overview)
+## API 레퍼런스 (API References)
 
-모든 성공적인 API 응답은 `ApiResponse<T>` 포맷을 리턴합니다:
+모든 API 응답은 통일된 래퍼 객체(`ApiResponse<T>`)로 반환됩니다. 각 도메인별 상세 엔드포인트 명세, 쿼리 필터 및 요청/응답 스펙은 아래 백엔드 API 명세서 인덱스에서 확인하실 수 있습니다:
 
-```json
-{ "status": "SUCCESS", "message": "...", "data": { ... } }
-```
+📖 **[백엔드 API 상세 명세서 전체 인덱스 ➔](./docs/backend/README.ko.md)**
 
-실패 시 응답은 `{ "status": "ERROR", "code": "에러코드", "message": "에러원인" }` 형태입니다.
-
-HTTP 상태 코드 계약: 리소스 생성 `201` · 비동기 작업 수락 `202` · 리턴 데이터 없음 `204` · 일반 성공 `200`.
-
-### 인증 관련 (Auth)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| POST | 201 | `/api/v1/auth/signup` | 사용자 회원가입 |
-| POST | 200 | `/api/v1/auth/login` | 로그인 및 액세스+리프레시 토큰 발급 |
-| POST | 200 | `/api/v1/auth/reissue` | 리프레시 토큰을 이용한 액세스 토큰 재교환 (Cookie 사용) |
-| POST | 200 | `/api/v1/auth/logout` | 토큰 폐기 및 로그아웃 |
-
-### 사용자 (User)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/users/me` | 내 프로필 정보 조회 |
-| PATCH | 200 | `/api/v1/users/me` | 프로필 업데이트 |
-| DELETE | 204 | `/api/v1/users/me` | 계정 비활성화 (Soft Delete) |
-
-### 이력서 (Resume)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| POST | 201 | `/api/v1/resumes` | 이력서 PDF 파일 업로드 (multipart/form-data) |
-| GET | 200 | `/api/v1/resumes` | 등록한 이력서 목록 |
-| GET | 200 | `/api/v1/resumes/{id}` | 특정 이력서 상세 정보 |
-| GET | 200 | `/api/v1/resumes/{id}/analysis` | AI 기반 스킬/학력 추출 분석 결과 |
-| GET | 200 | `/api/v1/resumes/{id}/layout-review` | AI 기반 이력서 레이아웃 피드백 |
-| GET | 200 | `/api/v1/resumes/{id}/download` | 업로드했던 원본 PDF 다운로드 |
-| PATCH | 200 | `/api/v1/resumes/{id}/active` | 메인 기본 분석 이력서로 설정 |
-| DELETE | 204 | `/api/v1/resumes/{id}` | 이력서 삭제 |
-
-### 후보자 정보 (Candidate)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/candidates/me/graph` | 후보자 프로필 그래프 (스킬 맵 + 연동 커밋 증거) |
-| GET | 200 | `/api/v1/candidates/me/preferences` | 직군, 국가, 원격 여부 등 취업 선호사항 조회 |
-| PATCH | 200 | `/api/v1/candidates/me/preferences` | 취업 선호사항 정보 변경 |
-
-### GitHub 연동
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| POST | 201 | `/api/v1/github/connect` | GitHub 계정 연동 (모드: `oauth` 또는 `public` 단순 아이디 조회) |
-| GET | 200 | `/api/v1/github/profile` | 연동한 GitHub 프로필 정보 |
-| DELETE | 204 | `/api/v1/github/connect` | GitHub 계정 연동 해제 |
-| POST | 202 | `/api/v1/github/sync` | 내 원격 레포지토리 커밋 기여분 동기화 분석 지시 (비동기) |
-| GET | 200 | `/api/v1/github/sync/{syncId}` | 동기화 진행률 / 상태 확인 |
-| GET | 200 | `/api/v1/github/repositories` | 기여로 분석된 리포지토리 목록 |
-| PATCH | 200 | `/api/v1/github/repositories/{id}` | 특정 리포지토리를 스킬 계산에 반영/제외하도록 설정 변경 |
-
-### 공고 검색 및 관리 (Jobs)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/jobs` | 커서 기반 채용 공고 검색 (키워드, 직군, 국가, 원격 형태, 벡터 유사도 등 필터 지원) |
-| GET | 200 | `/api/v1/jobs/{id}` | 특정 공고 상세 조회 (내 이력서 점수도 함께 조회됨) |
-| GET | 200 | `/api/v1/jobs/{id}/similar` | 현재 공고와 유사한 공고 목록 추천 (벡터 서치 연동) |
-| POST | 200 | `/api/v1/jobs/{id}/apply-click` | 사용자의 지원하기 링크 클릭 수집 및 실제 지원 URL 반환 |
-| POST | 201 | `/api/v1/jobs/{id}/save` | 채용 공고 북마크(저장) |
-| DELETE | 204 | `/api/v1/jobs/{id}/save` | 북마크 해제 |
-| GET | 200 | `/api/v1/jobs/saved` | 내가 북마크한 공고 전체 목록 |
-
-### 매칭 적합도 (Matching)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/matches` | 나에게 잘 맞는 매칭 탑 목록 (성능 최적화 위해 Redis 30분 캐시) |
-| GET | 200 | `/api/v1/matches/{id}` | 매칭 적합도 상세 (상세 가중치 점수 분해 및 맞춤형 텍스트 분석 설명) |
-| PATCH | 204 | `/api/v1/matches/{id}/hide` | 이 매칭 결과를 목록에서 숨김 처리 |
-
-### 어드바이저 (Advisor)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| POST | 202 | `/api/v1/advisor/report` | AI 이력서 분석 종합 어드바이저 리포트 생성 요청 (비동기) |
-| GET | 200 | `/api/v1/advisor/dashboard` | 최신 어드바이저 요약 캐시 대시보드 조회 (Redis 1시간 캐시) |
-| GET | 200 | `/api/v1/advisor/reports` | 이전에 생성된 리포트 전체 히스토리 (커서 페이징) |
-| GET | 200 | `/api/v1/advisor/reports/{id}` | 특정 리포트 상세 보기 |
-
-### 알림 (Notifications)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/notifications` | 수신된 시스템 알림 목록 (커서 페이징) |
-| PATCH | 204 | `/api/v1/notifications/{id}/read` | 특정 알림 읽음 처리 |
-| PATCH | 204 | `/api/v1/notifications/read-all` | 모든 알림 전체 읽음 처리 |
-| DELETE | 204 | `/api/v1/notifications/{id}` | 특정 알림 영구 삭제 |
-
-### 스킬 분류 정보 (Taxonomy)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/taxonomy/skills` | 시스템 내 등록된 전체 스킬 사전 데이터 조회 |
-| GET | 200 | `/api/v1/taxonomy/roles` | 전체 표준 채용 역할 군 카테고리 데이터 조회 |
-
-### 관리자 API (ADMIN 역할 필요)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/api/v1/users` | 가입한 사용자 관리 목록 (상태/키워드 검색 페이징) |
-| GET | 200 | `/api/v1/users/{userId}` | 사용자 상세 계정 정보 |
-| PATCH | 200 | `/api/v1/users/{userId}/role` | 사용자 권한(USER/ADMIN) 변경 |
-| PATCH | 200 | `/api/v1/users/{userId}/status` | 사용자 활동 상태(ACTIVE/DEACTIVATED) 변경 |
-| POST | 201 | `/api/v1/jobs` | 신규 채용 공고 관리자 권한 직접 등록 |
-| GET | 200 | `/api/v1/jobs/admin` | 전체 공고 관리자 필터용 조회 (수집 소스별, 상태별 조회) |
-| PATCH | 200 | `/api/v1/jobs/{id}/status` | 공고 상태 변경 (ACTIVE/EXPIRED 등) |
-
-### 내부용 API (IP 화이트리스트 접근 제한)
-
-| HTTP 메서드 | 상태코드 | 경로 | 설명 |
-|---|---|---|---|
-| GET | 200 | `/internal/api/v1/health` | 헬스 체크 상태 모니터링 |
-| POST | 200 | `/internal/api/v1/collectors/jobs/run` | 공고 수집 파이프라인 즉시 강제 수동 작동 |
+* **인증 및 사용자 API** ([인증 및 사용자 명세](./docs/backend/api/auth.ko.md)) &mdash; 회원가입, 로그인, JWT 액세스/리프레시 토큰 교환 및 계정 관리.
+* **이력서 및 후보자 그래프 API** ([이력서 명세](./docs/backend/api/resume.ko.md) / [후보자 명세](./docs/backend/api/candidate.ko.md)) &mdash; PDF 이력서 업로드, OCR 텍스트 분석, AI 스킬 지식 그래프 빌드.
+* **GitHub 동기화 및 스킬 증거 API** ([GitHub 명세](./docs/backend/api/github.ko.md)) &mdash; OAuth 대표 저장소 코드 기여도 분석 및 스킬 검증 로깅.
+* **공고 검색 및 매칭 적합도 연산 API** ([공고 명세](./docs/backend/api/job.ko.md) / [매칭 명세](./docs/backend/api/match.ko.md)) &mdash; Atlas 벡터 검색 기반 유사 공고 매칭 및 적합도 스코어 상세 내러티브 분석.
+* **AI 어드바이저 및 시스템 알림 API** ([어드바이저 명세](./docs/backend/api/advisor.ko.md) / [알림 명세](./docs/backend/api/notification.ko.md)) &mdash; 다단계 AI 기술 분석 보고서 발행, 자동 실패 대비 시스템 탑재 및 실시간 인앱 알림 발송.
 
 ---
 

@@ -100,6 +100,30 @@ global/{common,exception,security,lock,config,aop,ai,storage}
 
 ---
 
+## Key Engineering Challenges & Resolution Stories
+
+### 🛠️ 1. Transaction Boundary Race Conditions in Asynchronous Event Chains
+* **Context:** The application follows a Modular Monolith architecture where domain boundaries are kept clean by executing decoupled business logic via Spring `ApplicationEvents`. For instance, when a candidate uploads a resume, the `ResumeUploadedEvent` triggers background AI processing.
+* **Challenge:** In early runs, the asynchronous background thread would start executing AI parsing immediately. Since the parent HTTP controller thread hadn't committed its database transaction yet, the background thread attempted to query the newly uploaded resume record and encountered a DB read miss (`EntityNotFoundException` / stale read).
+* **Resolution:** Replaced `@EventListener` with Spring's `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`. This deferred the event consumption until the publishing transaction committed successfully. Combined with Redis distributed locks (`lock:resume-analysis:{userId}:{resumeId}`), this eliminated race conditions and guaranteed data consistency across asynchronous threads.
+* **Documented in:** [ADR-005: Spring ApplicationEvents and Threading Model](./docs/adr/ADR-005-spring-application-event.md) and [ADR-006: Modular Monolith System Design](./docs/adr/ADR-006-modular-monolith.md).
+
+### ⚡ 2. Logical Data Integrity in Hybrid Relational-NoSQL Storage
+* **Context:** The system utilizes a hybrid database topology: PostgreSQL for transactional security and user accounts, and MongoDB for large-scale job listings, unstructured candidate graphs, and match histories.
+* **Challenge:** There are no physical foreign key constraints at the database level between PostgreSQL and MongoDB. If a user deletes their account, relational integrity is threatened, leaving orphaned profiles, files, and match evaluations in MongoDB.
+* **Resolution:** Implemented application-level transactional orchestration and asynchronous cleanup events. PostgreSQL operates a soft-delete mechanism, marking users as `DEACTIVATED`. A `UserDeletedEvent` is then broadcast, triggering background worker jobs that clean up associated MongoDB candidate graphs, unsave jobs, and delete S3 resume objects. Distributed locks verify user status dynamically at the API gateway layer to prevent deactivated users from triggering new resource writes.
+* **Documented in:** [ADR-001: Hybrid PostgreSQL and MongoDB Storage](./docs/adr/ADR-001-postgresql-mongodb-hybrid.md) and [Database ERD Spec](./docs/backend/database/erd.md).
+
+### 🧠 3. Multi-Step LLM Flow Failures & Token Budget Management
+* **Context:** The AI resume-to-job matching flow runs complex, sequential pipelines (e.g., LoadContext → VectorSearch → BatchScore → GenerateNarrative) orchestrated by a custom-built Harness Engine.
+* **Challenge:** LLM calls are subject to rate limiting, transit timeouts, or schema structure parsing failures, which would leave processing workflows permanently hung in a `PROCESSING` state. Additionally, sending large candidate profiles and repository READMEs exceeded LLM context window token budgets.
+* **Resolution:**
+  - Designed an `AgentRetryManager` integrating an exponential backoff policy alongside an automatic rule-based fallback generator (reverts to deterministic matching logic if AI calls fail repeatedly).
+  - Integrated `TokenBudgetManager` running a `SmartTruncationStrategy` that slices large input payloads to keep the most relevant content (front 70% + back 30%) and drops temporary variables from memory immediately after step completion (`ContextPruner`).
+* **Documented in:** [ADR-004: AI Gateway & Provider Abstraction](./docs/adr/ADR-004-ai-provider-abstraction.md) and [Harness Engine Specification](./docs/backend/architecture/system-overview.md#5-harness-engine).
+
+---
+
 ## Harness Engine
 
 `global/ai/harness/` is a multi-step AI workflow orchestration layer that sits above the existing `AiStructuredExtractorImpl`. It provides:
@@ -241,131 +265,17 @@ Without a valid token → `401 {"status":"ERROR","code":"E002","message":"인증
 
 ---
 
-## API Overview
+## API References
 
-All responses use `ApiResponse<T>`:
+All API responses conform to a unified wrapper envelope (`ApiResponse<T>`). Endpoint specs, query filters, and response contracts are fully documented by domain:
 
-```json
-{ "status": "SUCCESS", "message": "...", "data": { ... } }
-```
+📖 **[Complete Backend API Reference Index ➔](./docs/backend/README.md)**
 
-Errors return `{ "status": "ERROR", "code": "Xnnn", "message": "..." }`.
-
-HTTP status codes: `201` resource created · `202` async accepted · `204` no content · `200` everything else.
-
-### Auth
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| POST | 201 | `/api/v1/auth/signup` | Register |
-| POST | 200 | `/api/v1/auth/login` | Login → access + refresh token |
-| POST | 200 | `/api/v1/auth/reissue` | Rotate tokens (refresh cookie) |
-| POST | 200 | `/api/v1/auth/logout` | Revoke tokens |
-
-### User
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/users/me` | My profile |
-| PATCH | 200 | `/api/v1/users/me` | Update profile |
-| DELETE | 204 | `/api/v1/users/me` | Deactivate account |
-
-### Resume
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| POST | 201 | `/api/v1/resumes` | Upload PDF (multipart/form-data) |
-| GET | 200 | `/api/v1/resumes` | List resumes |
-| GET | 200 | `/api/v1/resumes/{id}` | Resume detail |
-| GET | 200 | `/api/v1/resumes/{id}/analysis` | AI analysis result |
-| GET | 200 | `/api/v1/resumes/{id}/layout-review` | Layout review (AI) |
-| GET | 200 | `/api/v1/resumes/{id}/download` | Download original PDF |
-| PATCH | 200 | `/api/v1/resumes/{id}/active` | Set as active resume |
-| DELETE | 204 | `/api/v1/resumes/{id}` | Delete resume |
-
-### Candidate
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/candidates/me/graph` | Candidate graph (skills + evidence) |
-| GET | 200 | `/api/v1/candidates/me/preferences` | Get job preferences |
-| PATCH | 200 | `/api/v1/candidates/me/preferences` | Update job preferences |
-
-### GitHub
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| POST | 201 | `/api/v1/github/connect` | Connect (mode: `oauth` or `public`) |
-| GET | 200 | `/api/v1/github/profile` | GitHub profile |
-| DELETE | 204 | `/api/v1/github/connect` | Disconnect |
-| POST | 202 | `/api/v1/github/sync` | Trigger repository sync (async) |
-| GET | 200 | `/api/v1/github/sync/{syncId}` | Poll sync status |
-| GET | 200 | `/api/v1/github/repositories` | List analyzed repositories |
-| PATCH | 200 | `/api/v1/github/repositories/{id}` | Include / exclude repository |
-
-### Jobs
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/jobs` | Search — cursor paginated (keyword, country, role, type, remote, skill, semantic) |
-| GET | 200 | `/api/v1/jobs/{id}` | Job detail with match score |
-| GET | 200 | `/api/v1/jobs/{id}/similar` | Similar jobs (embedding search) |
-| POST | 200 | `/api/v1/jobs/{id}/apply-click` | Record apply click → return apply URL |
-| POST | 201 | `/api/v1/jobs/{id}/save` | Save job |
-| DELETE | 204 | `/api/v1/jobs/{id}/save` | Unsave job |
-| GET | 200 | `/api/v1/jobs/saved` | Saved job list |
-
-### Matching
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/matches` | Top matches (Redis-cached, 30 min TTL) |
-| GET | 200 | `/api/v1/matches/{id}` | Match detail — score breakdown and explanation |
-| PATCH | 204 | `/api/v1/matches/{id}/hide` | Hide match from list |
-
-### Advisor
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| POST | 202 | `/api/v1/advisor/report` | Trigger AI advisor report (async) |
-| GET | 200 | `/api/v1/advisor/dashboard` | Latest dashboard (Redis-cached) |
-| GET | 200 | `/api/v1/advisor/reports` | Report history (cursor paginated) |
-| GET | 200 | `/api/v1/advisor/reports/{id}` | Report detail |
-
-### Notifications
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/notifications` | List (cursor paginated) |
-| PATCH | 204 | `/api/v1/notifications/{id}/read` | Mark one read |
-| PATCH | 204 | `/api/v1/notifications/read-all` | Mark all read |
-| DELETE | 204 | `/api/v1/notifications/{id}` | Delete notification |
-
-### Taxonomy
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/taxonomy/skills` | All skill taxonomy entries |
-| GET | 200 | `/api/v1/taxonomy/roles` | All role taxonomy entries |
-
-### Admin — requires `ADMIN` role
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/api/v1/users` | User list (cursor paginated, keyword + status filter) |
-| GET | 200 | `/api/v1/users/{userId}` | User detail |
-| PATCH | 200 | `/api/v1/users/{userId}/role` | Change user role |
-| PATCH | 200 | `/api/v1/users/{userId}/status` | Change user status |
-| POST | 201 | `/api/v1/jobs` | Create job |
-| GET | 200 | `/api/v1/jobs/admin` | Job list (status + source filter) |
-| PATCH | 200 | `/api/v1/jobs/{id}/status` | Change job status |
-
-### Internal (IP-restricted to localhost/private)
-
-| Method | Status | Path | Description |
-|---|---|---|---|
-| GET | 200 | `/internal/api/v1/health` | Health check |
-| POST | 200 | `/internal/api/v1/collectors/jobs/run` | Trigger job collection run |
+* **Auth & User APIs** ([Auth Reference](./docs/backend/api/auth.md)) &mdash; SignUp, Login, JWT access/refresh token rotation, and profile management.
+* **Resume & Candidate Graph APIs** ([Resume Reference](./docs/backend/api/resume.md) / [Candidate Reference](./docs/backend/api/candidate.md)) &mdash; PDF OCR extraction, AI skill tagging, and candidate preferences graph.
+* **GitHub Sync & Evidence APIs** ([GitHub Reference](./docs/backend/api/github.md)) &mdash; OAuth repository analysis, code volume telemetry, and skill verification logging.
+* **Job & Matching Engines** ([Job Reference](./docs/backend/api/job.md) / [Matching Reference](./docs/backend/api/match.md)) &mdash; Atlas Vector search, semantic job search, and match fitness scoring with narrative explanations.
+* **Advisor & Notification Services** ([Advisor Reference](./docs/backend/api/advisor.md) / [Notification Reference](./docs/backend/api/notification.md)) &mdash; AI career advisor reports, rule-based fallback generators, and in-app triggers.
 
 ---
 
