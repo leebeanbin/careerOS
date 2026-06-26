@@ -100,4 +100,4 @@ If you change the embedding model, recreate the index with the correct `numDimen
 
 ---
 
-[◀ Previous (Local Docker Setup)](docker-compose.md) | [Next (AWS ECS Deployment) ▶](aws-ecs.md)
+[◀ Previous](aws-ecs.md) | [Main Index](../../README.md) | [Next ▶](docker-compose.md)

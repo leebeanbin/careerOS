@@ -81,4 +81,4 @@ db.github_sync_status.updateOne(
 
 ---
 
-[◀ 이전](match-recalculation-backlog.ko.md) | [메인 인덱스](../../README.ko.md) | 다음 ▶ 없음
+[◀ 이전](match-recalculation-backlog.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../backend/security/security-config.ko.md)

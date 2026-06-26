@@ -97,4 +97,4 @@ ECS 컨테이너 헬스체크: 30s interval, 3회 실패 시 교체
 
 ---
 
-[◀ 이전](atlas-vector-search-setup.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../monitoring/logging-fields.ko.md)
+[◀ 이전](../README.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](atlas-vector-search-setup.ko.md)

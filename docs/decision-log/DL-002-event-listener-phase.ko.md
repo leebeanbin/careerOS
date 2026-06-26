@@ -44,4 +44,4 @@ Spring 도메인 이벤트 리스너를 `@EventListener` 대신 `@TransactionalE
 
 ---
 
-[◀ 이전](DL-001-cursor-pagination.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../playbooks/high-error-rate.ko.md)
+[◀ 이전](DL-001-cursor-pagination.ko.md) | [메인 인덱스](../../README.ko.md) | 다음 ▶ 없음

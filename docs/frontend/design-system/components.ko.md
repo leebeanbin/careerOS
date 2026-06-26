@@ -92,4 +92,4 @@
 
 ---
 
-[◀ 이전 (디자인 시스템 토큰 명세)](tokens.ko.md) | [다음 (인프라 명세서 인덱스) ▶](../../infra/README.ko.md)
+[◀ 이전 (디자인 시스템 토큰 명세)](tokens.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 (결정 로그 인덱스) ▶](../../decision-log/README.ko.md)

@@ -16,4 +16,4 @@
 
 ---
 
-[◀ 이전](../adr/ADR-007-deterministic-match-scoring.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](DL-001-cursor-pagination.ko.md)
+[◀ 이전](../frontend/design-system/components.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](DL-001-cursor-pagination.ko.md)

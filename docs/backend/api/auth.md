@@ -47,4 +47,4 @@ Error responses include `errorCode` and `errors` (field-level validation details
 
 ---
 
-[◀ Previous (Security Configuration)](../security/security-config.md) | [Next (Candidate API Reference) ▶](candidate.md)
+[◀ Previous (Backend API Index)](../README.md) | [Main Index](../../README.md) | [Next (Candidate API Reference) ▶](candidate.md)

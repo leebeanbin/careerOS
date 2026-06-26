@@ -84,4 +84,4 @@ fields @timestamp, traceId, message
 
 ---
 
-[◀ Previous](../deployment/aws-ecs.md) | [Main Index](../../README.md) | [Next ▶](grafana.md)
+[◀ Previous](../deployment/docker-compose.md) | [Main Index](../../README.md) | [Next ▶](grafana.md)

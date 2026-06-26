@@ -44,4 +44,4 @@ Concise endpoint references by domain. Full flow documentation lives in [wiki/ba
 
 ---
 
-[◀ Previous (Ecosystem Architecture)](../architecture/ecosystem.md) | [Next (System Overview) ▶](architecture/system-overview.md)
+[◀ Previous (Security Configuration)](security/security-config.md) | [Main Index](../README.md) | [Next (Auth API Reference) ▶](api/auth.md)

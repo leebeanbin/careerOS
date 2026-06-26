@@ -17,4 +17,4 @@
 
 ---
 
-[◀ 이전 (공통 UI 컴포넌트 명세)](../frontend/design-system/components.ko.md) | [다음 (로컬 Docker 설정) ▶](deployment/docker-compose.ko.md)
+[◀ 이전 (아키텍처 의사결정 이력)](../adr/ADR-007-deterministic-match-scoring.ko.md) | [메인 인덱스](../README.ko.md) | [다음 (운영 AWS ECS 배포) ▶](deployment/aws-ecs.ko.md)

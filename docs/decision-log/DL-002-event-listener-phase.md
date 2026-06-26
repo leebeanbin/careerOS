@@ -44,4 +44,4 @@ If `AFTER_COMMIT` was used, the event handler itself would not execute upon roll
 
 ---
 
-[◀ Previous](DL-001-cursor-pagination.md) | [Main Index](../../README.md) | [Next ▶](../playbooks/high-error-rate.md)
+[◀ Previous](DL-001-cursor-pagination.md) | [Main Index](../../README.md) | Next ▶ None

@@ -115,4 +115,4 @@ GCM 모드: CBC와 달리 인증 태그가 포함되어 **변조 감지** 가능
 
 ---
 
-[◀ 이전 (ERD 명세서)](../database/erd.ko.md) | [다음 (인증 API 레퍼런스) ▶](../api/auth.ko.md)
+[◀ 이전](../../playbooks/github-sync-stuck.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 (백엔드 API 인덱스) ▶](../README.ko.md)

@@ -115,4 +115,4 @@ GCM Mode: Unlike CBC mode, GCM includes an authentication tag which provides **t
 
 ---
 
-[◀ Previous (ERD Specification)](../database/erd.md) | [Next (Auth API Reference) ▶](../api/auth.md)
+[◀ Previous](../../playbooks/github-sync-stuck.md) | [Main Index](../../README.md) | [Next (Backend API Index) ▶](../README.md)

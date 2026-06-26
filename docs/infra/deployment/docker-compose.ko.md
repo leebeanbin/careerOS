@@ -97,4 +97,4 @@ docker compose down -v && docker compose up postgres -d
 
 ---
 
-[◀ 이전 (인프라 명세서 인덱스)](../README.ko.md) | [다음 (MongoDB Vector Search 설정) ▶](atlas-vector-search-setup.ko.md)
+[◀ 이전](atlas-vector-search-setup.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../monitoring/logging-fields.ko.md)

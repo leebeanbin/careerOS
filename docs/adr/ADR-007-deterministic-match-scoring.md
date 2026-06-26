@@ -103,4 +103,4 @@ totalScore = skillScore  × 0.45
 
 ---
 
-[◀ Previous](ADR-006-modular-monolith.md) | [Main Index](../../README.md) | [Next ▶](../decision-log/README.md)
+[◀ Previous](ADR-006-modular-monolith.md) | [Main Index](../../README.md) | [Next ▶](../infra/README.md)

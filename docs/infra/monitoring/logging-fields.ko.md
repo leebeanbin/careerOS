@@ -84,4 +84,4 @@ fields @timestamp, traceId, message
 
 ---
 
-[◀ 이전](../deployment/aws-ecs.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](grafana.ko.md)
+[◀ 이전](../deployment/docker-compose.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](grafana.ko.md)

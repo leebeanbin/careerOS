@@ -100,4 +100,4 @@ app:
 
 ---
 
-[◀ 이전 (로컬 Docker 설정)](docker-compose.ko.md) | [다음 (AWS ECS 배포 명세) ▶](aws-ecs.ko.md)
+[◀ 이전](aws-ecs.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](docker-compose.ko.md)

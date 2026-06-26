@@ -71,4 +71,4 @@ Chosen Option: **Option 3 (혼용)**.
 
 ---
 
-[◀ 이전](../infra/monitoring/grafana.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](ADR-002-jwt-redis-token.ko.md)
+[◀ 이전](../backend/database/erd.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](ADR-002-jwt-redis-token.ko.md)

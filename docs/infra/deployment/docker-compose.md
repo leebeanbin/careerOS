@@ -97,4 +97,4 @@ docker compose down -v && docker compose up postgres -d
 
 ---
 
-[◀ Previous (Infrastructure Index)](../README.md) | [Next (MongoDB Vector Search Setup) ▶](atlas-vector-search-setup.md)
+[◀ Previous](atlas-vector-search-setup.md) | [Main Index](../../README.md) | [Next ▶](../monitoring/logging-fields.md)

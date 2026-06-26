@@ -67,4 +67,4 @@ Dashboard JSON: Import from the `infra/grafana/dashboards/` folder.
 
 ---
 
-[◀ Previous](logging-fields.md) | [Main Index](../../README.md) | [Next ▶](../../adr/ADR-001-postgresql-mongodb-hybrid.md)
+[◀ Previous](logging-fields.md) | [Main Index](../../README.md) | [Next ▶](../../playbooks/high-error-rate.md)

@@ -47,4 +47,4 @@
 
 ---
 
-[◀ 이전 (보안 정책)](../security/security-config.ko.md) | [다음 (후보자 API 레퍼런스) ▶](candidate.ko.md)
+[◀ 이전 (백엔드 API 인덱스)](../README.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 (후보자 API 레퍼런스) ▶](candidate.ko.md)

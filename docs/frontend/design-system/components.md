@@ -92,4 +92,4 @@ Drag-and-drop uploader for PDF resume files.
 
 ---
 
-[◀ Previous (Design System Tokens)](tokens.md) | [Next (Infrastructure Index Spec) ▶](../../infra/README.md)
+[◀ Previous (Design System Tokens)](tokens.md) | [Main Index](../../README.md) | [Next (Decision Log Index) ▶](../../decision-log/README.md)

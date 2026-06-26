@@ -44,4 +44,4 @@
 
 ---
 
-[◀ 이전 (에코시스템 아키텍처)](../architecture/ecosystem.ko.md) | [다음 (아키텍처 개요) ▶](architecture/system-overview.ko.md)
+[◀ 이전 (보안 정책)](security/security-config.ko.md) | [메인 인덱스](../README.ko.md) | [다음 (인증 API 레퍼런스) ▶](api/auth.ko.md)

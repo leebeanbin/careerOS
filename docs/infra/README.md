@@ -17,4 +17,4 @@ This directory holds configuration blueprints and manuals regarding deployment t
 
 ---
 
-[◀ Previous (UI Components Spec)](../frontend/design-system/components.md) | [Next (Local Docker Setup) ▶](deployment/docker-compose.md)
+[◀ Previous (Architecture Decision Records)](../adr/ADR-007-deterministic-match-scoring.md) | [Main Index](../README.md) | [Next (AWS ECS Deployment) ▶](deployment/aws-ecs.md)

@@ -97,4 +97,4 @@ ECS Container Health Check: 30s interval, replaced after 3 consecutive failures.
 
 ---
 
-[◀ Previous](atlas-vector-search-setup.md) | [Main Index](../../README.md) | [Next ▶](../monitoring/logging-fields.md)
+[◀ Previous](../README.md) | [Main Index](../../README.md) | [Next ▶](atlas-vector-search-setup.md)

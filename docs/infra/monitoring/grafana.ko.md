@@ -67,4 +67,4 @@ docker compose up grafana prometheus -d
 
 ---
 
-[◀ 이전](logging-fields.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../../adr/ADR-001-postgresql-mongodb-hybrid.ko.md)
+[◀ 이전](logging-fields.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../../playbooks/high-error-rate.ko.md)

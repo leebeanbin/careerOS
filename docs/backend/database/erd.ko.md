@@ -605,4 +605,4 @@ updatedAt         DateTime
 
 ---
 
-[◀ 이전 (아키텍처 개요)](../architecture/system-overview.ko.md) | [다음 (보안 정책) ▶](../security/security-config.ko.md)
+[◀ 이전 (시스템 아키텍처 개요)](../architecture/system-overview.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 (아키텍처 의사결정 이력) ▶](../../adr/ADR-001-postgresql-mongodb-hybrid.ko.md)

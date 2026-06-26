@@ -15,4 +15,4 @@ This directory records **implementation-level technical decisions** rather than 
 
 ---
 
-[◀ Previous](../adr/ADR-007-deterministic-match-scoring.md) | [Main Index](../../README.md) | [Next ▶](DL-001-cursor-pagination.md)
+[◀ Previous](../frontend/design-system/components.md) | [Main Index](../../README.md) | [Next ▶](DL-001-cursor-pagination.md)

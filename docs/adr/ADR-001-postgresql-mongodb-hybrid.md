@@ -71,4 +71,4 @@ References between domains are linked using only `userId` (Long, PostgreSQL PK) 
 
 ---
 
-[◀ Previous](../infra/monitoring/grafana.md) | [Main Index](../../README.md) | [Next ▶](ADR-002-jwt-redis-token.md)
+[◀ Previous](../backend/database/erd.md) | [Main Index](../../README.md) | [Next ▶](ADR-002-jwt-redis-token.md)

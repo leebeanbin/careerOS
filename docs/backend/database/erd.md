@@ -605,4 +605,4 @@ Indexes:
 
 ---
 
-[◀ Previous (System Overview)](../architecture/system-overview.md) | [Next (Security Configuration) ▶](../security/security-config.md)
+[◀ Previous (System Overview)](../architecture/system-overview.md) | [Main Index](../../README.md) | [Next (Architecture Decision Records) ▶](../../adr/ADR-001-postgresql-mongodb-hybrid.md)

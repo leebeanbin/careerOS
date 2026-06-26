@@ -103,4 +103,4 @@ totalScore = skillScore  × 0.45
 
 ---
 
-[◀ 이전](ADR-006-modular-monolith.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../decision-log/README.ko.md)
+[◀ 이전](ADR-006-modular-monolith.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](../infra/README.ko.md)
