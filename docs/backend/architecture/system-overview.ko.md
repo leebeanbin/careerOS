@@ -4,8 +4,6 @@
 
 ## 1. 전체 시스템 구성
 
-![System Architecture Diagram](../../assets/system-architecture.png)
-
 CareerOS는 **Spring Boot 3.3 기반 모듈러 모놀리스**입니다.  
 단일 애플리케이션 프로세스 안에서 도메인을 패키지로 분리하고, 도메인 간 결합을 **Spring ApplicationEvent**로 느슨하게 연결합니다.
 

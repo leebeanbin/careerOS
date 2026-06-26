@@ -9,13 +9,119 @@ This directory contains specifications, diagrams, and decisions relating directl
 ## 🗺️ Architecture Specs
 
 * [System Overview](architecture/system-overview.md) — Domain packages layout, layered port-adapter pattern, and full class diagrams.
-* ![System Architecture Diagram](../assets/system-architecture.png)
-* ![Async Event Flow](../assets/event-flow.png)
-  * **Async Event Flow** — Full event chain: `ResumeUploadedEvent` → Analysis → Candidate Graph → Matching → Advisor Report.
-* ![Queue + Worker Architecture](../assets/queue-architecture.png)
-  * **Queue & Worker Architecture** — Redis LPUSH/RPOP worker pipeline with MDC context propagation.
-* ![Match Score Breakdown](../assets/match-score-breakdown.png)
-  * **Match Score Breakdown** — Weights and formulas for candidate-to-job fitness calculation.
+
+```mermaid
+graph TB
+    subgraph Client["Client"]
+        WEB[Web Frontend<br/>:5173]
+        DINOBOT[dinobot<br/>Discord Bot<br/>:8001]
+    end
+
+    subgraph CareerOS["CareerOS :8080"]
+        direction TB
+        subgraph API["REST API Layer"]
+            AUTH_C[AuthController]
+            USER_C[UserController]
+            RESUME_C[ResumeController]
+            GITHUB_C[GithubController]
+            JOB_C[JobController]
+            MATCH_C[MatchController]
+            ADVISOR_C[AdvisorController]
+            NOTIF_C[NotificationController]
+            CAND_C[CandidateController]
+        end
+
+        subgraph GLOBAL["global/"]
+            SEC[Security<br/>JwtAuthFilter]
+            AOP[LoggingAspect<br/>PII Masking]
+            AI_HARNESS[AI Harness Engine<br/>AgentPlanner/WorkflowEngine]
+            OUTBOUND[NotificationChannelRouter<br/>Discord / Telegram]
+        end
+
+        subgraph WORKERS["Async Workers (@Scheduled)"]
+            W1[ResumeAnalysisWorker]
+            W2[GithubSyncWorker]
+            W3[JobNormalizationWorker]
+            W4[MatchRecalculationWorker]
+            W5[AdvisorReportWorker]
+        end
+    end
+
+    subgraph INFRA["Infrastructure"]
+        PG[(PostgreSQL 15<br/>users)]
+        MONGO[(MongoDB 7.0<br/>22 Collections)]
+        REDIS[(Redis 7.2<br/>Cache / Queue / Lock)]
+        S3[(AWS S3<br/>Resume PDFs)]
+        BEANLLM[beanllm<br/>AI Proxy :8002]
+    end
+
+    WEB -- "HTTPS / REST" --> CareerOS
+    DINOBOT -- "Webhook POST" --> CareerOS
+    CareerOS -- "POST /ai/complete<br/>POST /ai/embed" --> BEANLLM
+    BEANLLM -- "OpenAI API" --> OPENAI[(OpenAI)]
+    CareerOS --> PG
+    CareerOS --> MONGO
+    CareerOS --> REDIS
+    CareerOS --> S3
+    CareerOS -- "POST /careeros/jobs/daily" --> DINOBOT
+```
+
+**Async Event Flow** — Full event chain: `ResumeUploadedEvent` → Analysis → Candidate Graph → Matching → Advisor Report.
+
+```mermaid
+flowchart TD
+    SIGNUP[Sign-up] -->|UserCreatedEvent| CG_INIT[Initialize CandidateGraph]
+
+    RESUME_UP[Upload Resume] -->|ResumeUploadedEvent| ANALYSIS_Q[Analysis Queue]
+    ANALYSIS_Q --> RESUME_AI[AI Analysis]
+    RESUME_AI -->|ResumeAnalyzedEvent| REBUILD1[Rebuild CandidateGraph]
+
+    GITHUB_CON[Connect GitHub] -->|GithubConnectedEvent| SYNC_Q[Sync Queue]
+    GITHUB_SYNC[GitHub Sync] -->|GithubSyncedEvent| REBUILD2[Rebuild CandidateGraph]
+
+    REBUILD1 -->|CandidateGraphUpdatedEvent| MATCH_STALE[Mark Match STALE]
+    REBUILD2 -->|CandidateGraphUpdatedEvent| MATCH_STALE
+    MATCH_STALE --> MATCH_Q[Recalculation Queue]
+
+    JOB_COLLECT[Collect Jobs] -->|RawJobCollectedEvent| NORM_Q[Normalization Queue]
+    NORM_Q --> JOB_AI[AI Normalization + Embedding]
+    JOB_AI -->|JobNormalizedEvent| MATCH_STALE2[Mark Related Matches STALE]
+    MATCH_STALE2 --> MATCH_Q
+
+    MATCH_Q --> CALC[Calculate Score<br/>MatchCalculator]
+    CALC -->|MatchCalculatedEvent| CACHE_EVICT[Evict Match Cache]
+    CALC -->|StrongMatchFoundEvent| NOTIF[Create In-app Notification]
+    CALC -->|AdvisorReportRequestedEvent| ADVISOR_Q[Advisor Queue]
+
+    ADVISOR_Q --> ADVISOR_AI[AI Advisor Report<br/>+ Rule-based Fallback]
+    ADVISOR_AI -->|AdvisorReportGeneratedEvent| ADVISOR_CACHE[Update Advisor Cache]
+    ADVISOR_AI -->|AdvisorReportGeneratedEvent| NOTIF2[Weekly Report Notification]
+```
+
+**Queue & Worker Architecture** — Redis LPUSH/RPOP worker pipeline with MDC context propagation.
+
+```mermaid
+graph LR
+    subgraph "Event Listeners (AFTER_COMMIT)"
+        EL1[ResumeEventListener] -->|LPUSH| Q1[queue:resume-analysis]
+        EL2[GithubEventListener] -->|LPUSH| Q2[queue:github-sync]
+        EL3[JobEventListener] -->|LPUSH| Q3[queue:job-normalization]
+        EL4[MatchEventListener] -->|LPUSH| Q4[queue:match-recalculation]
+        EL5[AdvisorEventListener] -->|LPUSH| Q5[queue:advisor-report]
+    end
+
+    subgraph "Workers (@Scheduled fixedDelay)"
+        Q1 -->|RPOP| W1[ResumeAnalysisWorker<br/>1000ms]
+        Q2 -->|RPOP| W2[GithubSyncWorker<br/>1000ms]
+        Q3 -->|RPOP| W3[JobNormalizationWorker<br/>500ms]
+        Q4 -->|RPOP| W4[MatchRecalculationWorker<br/>2000ms]
+        Q5 -->|RPOP| W5[AdvisorReportWorker]
+    end
+```
+
+**Match Score Breakdown** — Weights and formulas for candidate-to-job fitness calculation.
+
+![Match Score Breakdown](../assets/match-score-breakdown.png)
 
 ---
 

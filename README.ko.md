@@ -49,16 +49,118 @@ CareerOS는 동일한 개발자가 처음부터 끝까지 구축한 3개 프로�
 
 ## 아키텍처 (Architecture)
 
-도메인 주도 설계(DDD)를 따르며, [openFinance](https://github.com/leebeanbin/openFinance) 프로젝트 구조를 모델로 합니다.
+도메인 주도 설계(DDD) 기반 모듈러 모놀리스 — 14개 도메인이 Spring ApplicationEvent로 분리됩니다.
 
 ### 🗺️ 시스템 아키텍처
-![System Architecture Diagram](docs/assets/system-architecture.png)
+
+```mermaid
+graph TB
+    subgraph Client["클라이언트"]
+        WEB[Web Frontend<br/>:5173]
+        DINOBOT[dinobot<br/>Discord Bot<br/>:8001]
+    end
+
+    subgraph CareerOS["CareerOS :8080"]
+        direction TB
+        subgraph API["REST API 레이어"]
+            AUTH_C[AuthController]
+            USER_C[UserController]
+            RESUME_C[ResumeController]
+            GITHUB_C[GithubController]
+            JOB_C[JobController]
+            MATCH_C[MatchController]
+            ADVISOR_C[AdvisorController]
+            NOTIF_C[NotificationController]
+            CAND_C[CandidateController]
+        end
+
+        subgraph GLOBAL["global/"]
+            SEC[Security<br/>JwtAuthFilter]
+            AOP[LoggingAspect<br/>PII 마스킹]
+            AI_HARNESS[AI Harness Engine<br/>AgentPlanner/WorkflowEngine]
+            OUTBOUND[NotificationChannelRouter<br/>Discord / Telegram]
+        end
+
+        subgraph WORKERS["비동기 워커 (@Scheduled)"]
+            W1[ResumeAnalysisWorker]
+            W2[GithubSyncWorker]
+            W3[JobNormalizationWorker]
+            W4[MatchRecalculationWorker]
+            W5[AdvisorReportWorker]
+        end
+    end
+
+    subgraph INFRA["인프라"]
+        PG[(PostgreSQL 15<br/>users)]
+        MONGO[(MongoDB 7.0<br/>22 Collections)]
+        REDIS[(Redis 7.2<br/>Cache / Queue / Lock)]
+        S3[(AWS S3<br/>이력서 PDF)]
+        BEANLLM[beanllm<br/>AI Proxy :8002]
+    end
+
+    WEB -- "HTTPS / REST" --> CareerOS
+    DINOBOT -- "Webhook POST" --> CareerOS
+    CareerOS -- "POST /ai/complete<br/>POST /ai/embed" --> BEANLLM
+    BEANLLM -- "OpenAI API" --> OPENAI[(OpenAI)]
+    CareerOS --> PG
+    CareerOS --> MONGO
+    CareerOS --> REDIS
+    CareerOS --> S3
+    CareerOS -- "POST /careeros/jobs/daily" --> DINOBOT
+```
 
 ### 🔄 비동기 이벤트 흐름
-![Async Event Flow](docs/assets/event-flow.png)
+
+```mermaid
+flowchart TD
+    SIGNUP[회원가입] -->|UserCreatedEvent| CG_INIT[CandidateGraph 초기화]
+
+    RESUME_UP[이력서 업로드] -->|ResumeUploadedEvent| ANALYSIS_Q[분석 큐]
+    ANALYSIS_Q --> RESUME_AI[AI 분석]
+    RESUME_AI -->|ResumeAnalyzedEvent| REBUILD1[CandidateGraph 재빌드]
+
+    GITHUB_CON[GitHub 연동] -->|GithubConnectedEvent| SYNC_Q[동기화 큐]
+    GITHUB_SYNC[GitHub 동기화] -->|GithubSyncedEvent| REBUILD2[CandidateGraph 재빌드]
+
+    REBUILD1 -->|CandidateGraphUpdatedEvent| MATCH_STALE[매칭 STALE 표시]
+    REBUILD2 -->|CandidateGraphUpdatedEvent| MATCH_STALE
+    MATCH_STALE --> MATCH_Q[재계산 큐]
+
+    JOB_COLLECT[공고 수집] -->|RawJobCollectedEvent| NORM_Q[정규화 큐]
+    NORM_Q --> JOB_AI[AI 정규화 + 임베딩]
+    JOB_AI -->|JobNormalizedEvent| MATCH_STALE2[관련 매칭 STALE 표시]
+    MATCH_STALE2 --> MATCH_Q
+
+    MATCH_Q --> CALC[점수 계산<br/>MatchCalculator]
+    CALC -->|MatchCalculatedEvent| CACHE_EVICT[매칭 캐시 삭제]
+    CALC -->|StrongMatchFoundEvent| NOTIF[인앱 알림 생성]
+    CALC -->|AdvisorReportRequestedEvent| ADVISOR_Q[어드바이저 큐]
+
+    ADVISOR_Q --> ADVISOR_AI[AI 어드바이저 보고서<br/>+ 규칙 기반 폴백]
+    ADVISOR_AI -->|AdvisorReportGeneratedEvent| ADVISOR_CACHE[어드바이저 캐시 갱신]
+    ADVISOR_AI -->|AdvisorReportGeneratedEvent| NOTIF2[주간 보고서 알림]
+```
 
 ### ⚙️ 큐 & 워커 아키텍처
-![Queue + Worker Architecture](docs/assets/queue-architecture.png)
+
+```mermaid
+graph LR
+    subgraph "이벤트 리스너 (AFTER_COMMIT)"
+        EL1[ResumeEventListener] -->|LPUSH| Q1[queue:resume-analysis]
+        EL2[GithubEventListener] -->|LPUSH| Q2[queue:github-sync]
+        EL3[JobEventListener] -->|LPUSH| Q3[queue:job-normalization]
+        EL4[MatchEventListener] -->|LPUSH| Q4[queue:match-recalculation]
+        EL5[AdvisorEventListener] -->|LPUSH| Q5[queue:advisor-report]
+    end
+
+    subgraph "워커 (@Scheduled fixedDelay)"
+        Q1 -->|RPOP| W1[ResumeAnalysisWorker<br/>1000ms]
+        Q2 -->|RPOP| W2[GithubSyncWorker<br/>1000ms]
+        Q3 -->|RPOP| W3[JobNormalizationWorker<br/>500ms]
+        Q4 -->|RPOP| W4[MatchRecalculationWorker<br/>2000ms]
+        Q5 -->|RPOP| W5[AdvisorReportWorker]
+    end
+```
 
 ### 📁 코드 패키지 구조
 ```

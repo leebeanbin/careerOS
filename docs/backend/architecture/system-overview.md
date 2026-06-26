@@ -4,8 +4,6 @@
 
 ## 1. Overall System Configuration
 
-![System Architecture Diagram](../../assets/system-architecture.png)
-
 CareerOS is a **Modular Monolith based on Spring Boot 3.3**.  
 It separates domains into packages inside a single application process and loosely couples domains via **Spring ApplicationEvents**.
 

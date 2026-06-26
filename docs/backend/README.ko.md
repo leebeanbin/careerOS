@@ -9,13 +9,105 @@
 ## 🗺️ 아키텍처 상세 설계 사양서
 
 * [아키텍처 개요 (System Overview)](architecture/system-overview.ko.md) — 도메인 레이아웃 구성, 포트-어댑터 레이어 규칙 및 전체 클래스 명세.
-* ![System Architecture Diagram](../assets/system-architecture.png)
-* ![Async Event Flow](../assets/event-flow.png)
-  * **비동기 이벤트 흐름 (Async Event Flow)** — 전체 이벤트 체인: `ResumeUploadedEvent` → 이력서 분석 → 프로필 그래프 빌드 → 매칭 점수 환산 → 어드바이저 보고서 생성.
-* ![Queue + Worker Architecture](../assets/queue-architecture.png)
-  * **큐 / Worker 아키텍처 (Queue & Worker)** — Redis LPUSH/RPOP 작업 처리 큐 및 MDC 로깅 컨텍스트 전파 구조.
-* ![Match Score Breakdown](../assets/match-score-breakdown.png)
-  * **매칭 공식 구조 (Match Score)** — 후보자와 채용 공고 간 적합도 환산 가중치와 세부 스코어 연산 정책.
+
+```mermaid
+graph TB
+    subgraph Client["클라이언트"]
+        WEB[Web Frontend<br/>:5173]
+        DINOBOT[dinobot<br/>Discord Bot<br/>:8001]
+    end
+
+    subgraph CareerOS["CareerOS :8080"]
+        direction TB
+        subgraph API["REST API 레이어"]
+            AUTH_C[AuthController]
+            USER_C[UserController]
+            RESUME_C[ResumeController]
+            GITHUB_C[GithubController]
+            JOB_C[JobController]
+            MATCH_C[MatchController]
+            ADVISOR_C[AdvisorController]
+            NOTIF_C[NotificationController]
+            CAND_C[CandidateController]
+        end
+
+        subgraph GLOBAL["global/"]
+            SEC[Security<br/>JwtAuthFilter]
+            AOP[LoggingAspect<br/>PII 마스킹]
+            AI_HARNESS[AI Harness Engine]
+            OUTBOUND[NotificationChannelRouter]
+        end
+
+        subgraph WORKERS["비동기 워커 (@Scheduled)"]
+            W1[ResumeAnalysisWorker]
+            W2[GithubSyncWorker]
+            W3[JobNormalizationWorker]
+            W4[MatchRecalculationWorker]
+            W5[AdvisorReportWorker]
+        end
+    end
+
+    subgraph INFRA["인프라"]
+        PG[(PostgreSQL 15<br/>users)]
+        MONGO[(MongoDB 7.0<br/>22 Collections)]
+        REDIS[(Redis 7.2<br/>Cache / Queue / Lock)]
+        S3[(AWS S3<br/>이력서 PDF)]
+        BEANLLM[beanllm<br/>AI Proxy :8002]
+    end
+
+    WEB -- "HTTPS / REST" --> CareerOS
+    DINOBOT -- "Webhook POST" --> CareerOS
+    CareerOS -- "POST /ai/complete" --> BEANLLM
+    BEANLLM --> OPENAI[(OpenAI)]
+    CareerOS --> PG
+    CareerOS --> MONGO
+    CareerOS --> REDIS
+    CareerOS --> S3
+```
+
+**비동기 이벤트 흐름 (Async Event Flow)** — 전체 이벤트 체인: `ResumeUploadedEvent` → 이력서 분석 → 프로필 그래프 빌드 → 매칭 점수 환산 → 어드바이저 보고서 생성.
+
+```mermaid
+flowchart TD
+    RESUME_UP[이력서 업로드] -->|ResumeUploadedEvent| ANALYSIS_Q[분석 큐]
+    ANALYSIS_Q --> RESUME_AI[AI 분석]
+    RESUME_AI -->|ResumeAnalyzedEvent| REBUILD1[CandidateGraph 재빌드]
+
+    GITHUB_SYNC[GitHub 동기화] -->|GithubSyncedEvent| REBUILD2[CandidateGraph 재빌드]
+
+    REBUILD1 -->|CandidateGraphUpdatedEvent| MATCH_STALE[매칭 STALE 표시]
+    REBUILD2 -->|CandidateGraphUpdatedEvent| MATCH_STALE
+    MATCH_STALE --> MATCH_Q[재계산 큐]
+
+    MATCH_Q --> CALC[점수 계산]
+    CALC -->|AdvisorReportRequestedEvent| ADVISOR_Q[어드바이저 큐]
+    ADVISOR_Q --> ADVISOR_AI[AI 어드바이저 보고서]
+```
+
+**큐 / Worker 아키텍처 (Queue & Worker)** — Redis LPUSH/RPOP 작업 처리 큐 및 MDC 로깅 컨텍스트 전파 구조.
+
+```mermaid
+graph LR
+    subgraph "이벤트 리스너 (AFTER_COMMIT)"
+        EL1[ResumeEventListener] -->|LPUSH| Q1[queue:resume-analysis]
+        EL2[GithubEventListener] -->|LPUSH| Q2[queue:github-sync]
+        EL3[JobEventListener] -->|LPUSH| Q3[queue:job-normalization]
+        EL4[MatchEventListener] -->|LPUSH| Q4[queue:match-recalculation]
+        EL5[AdvisorEventListener] -->|LPUSH| Q5[queue:advisor-report]
+    end
+
+    subgraph "워커 (@Scheduled fixedDelay)"
+        Q1 -->|RPOP| W1[ResumeAnalysisWorker]
+        Q2 -->|RPOP| W2[GithubSyncWorker]
+        Q3 -->|RPOP| W3[JobNormalizationWorker]
+        Q4 -->|RPOP| W4[MatchRecalculationWorker]
+        Q5 -->|RPOP| W5[AdvisorReportWorker]
+    end
+```
+
+**매칭 공식 구조 (Match Score)** — 후보자와 채용 공고 간 적합도 환산 가중치와 세부 스코어 연산 정책.
+
+![Match Score Breakdown](../assets/match-score-breakdown.png)
 
 ---
 
