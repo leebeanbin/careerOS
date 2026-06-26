@@ -53,8 +53,8 @@ Candidate Graph + Jobs
 - [backend/digest.md](backend/digest.md) — daily job digest pipeline and webhook delivery
 - [backend/audit.md](backend/audit.md) — domain event audit log
 
-## Related Specs
+## Diagrams & Specs
 
-- [../docs/specs/07_OpenFinance_Aligned_System_Structure.md](../docs/specs/07_OpenFinance_Aligned_System_Structure.md)
-- [../docs/specs/08_Backend_Class_Blueprint.md](../docs/specs/08_Backend_Class_Blueprint.md)
-- [../docs/specs/09_OpenFinance_Code_Quality_Analysis.md](../docs/specs/09_OpenFinance_Code_Quality_Analysis.md)
+- [docs/backend/README.md](../docs/backend/README.md) — backend docs index (architecture, API, DB, security)
+- [docs/backend/architecture/system-overview.md](../docs/backend/architecture/system-overview.md) — full system spec with flows
+- [docs/backend/database/erd.md](../docs/backend/database/erd.md) — complete ERD with all 22 entities

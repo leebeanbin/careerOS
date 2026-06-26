@@ -20,23 +20,23 @@ Before starting a task, read the matching wiki pages.
 | Event listener / cache invalidation | [architecture.md](architecture.md) |
 | Repository port / getByIdOrThrow | [architecture.md](architecture.md) |
 | ErrorCode definition | [architecture.md](architecture.md) |
-| Error logging / monitoring / metrics | [../docs/specs/15_Observability_And_Logging_Spec.md](../docs/specs/15_Observability_And_Logging_Spec.md) |
-| LoggingAspect / MDC / traceId | [../docs/specs/15_Observability_And_Logging_Spec.md](../docs/specs/15_Observability_And_Logging_Spec.md) |
-| Structural log fields / MDC key addition | [../docs/specs/15_Observability_And_Logging_Spec.md](../docs/specs/15_Observability_And_Logging_Spec.md) |
-| JWT / security / auth | [../docs/specs/16_Security_And_JWT_Spec.md](../docs/specs/16_Security_And_JWT_Spec.md) |
-| Token reissue / refresh rotation | [../docs/specs/16_Security_And_JWT_Spec.md](../docs/specs/16_Security_And_JWT_Spec.md) |
-| Security test pattern / auth slice test | [../docs/specs/16_Security_And_JWT_Spec.md](../docs/specs/16_Security_And_JWT_Spec.md) |
-| GlobalExceptionHandler / ApiResponse | [../docs/specs/16_Security_And_JWT_Spec.md](../docs/specs/16_Security_And_JWT_Spec.md) |
-| Enum serialization / DomainException | [../docs/specs/16_Security_And_JWT_Spec.md](../docs/specs/16_Security_And_JWT_Spec.md) |
-| DistributedLockAspect / @DistributedLock | [../docs/specs/16_Security_And_JWT_Spec.md](../docs/specs/16_Security_And_JWT_Spec.md) |
+| Error logging / monitoring / metrics | [../docs/infra/monitoring/logging-fields.md](../docs/infra/monitoring/logging-fields.md) |
+| LoggingAspect / MDC / traceId | [../docs/infra/monitoring/logging-fields.md](../docs/infra/monitoring/logging-fields.md) |
+| Structural log fields / MDC key addition | [../docs/infra/monitoring/logging-fields.md](../docs/infra/monitoring/logging-fields.md) |
+| JWT / security / auth | [../docs/backend/security/security-config.md](../docs/backend/security/security-config.md) |
+| Token reissue / refresh rotation | [../docs/backend/security/security-config.md](../docs/backend/security/security-config.md) |
+| Security test pattern / auth slice test | [../docs/backend/security/security-config.md](../docs/backend/security/security-config.md) |
+| GlobalExceptionHandler / ApiResponse | [../docs/backend/security/security-config.md](../docs/backend/security/security-config.md) |
+| Enum serialization / DomainException | [../docs/backend/security/security-config.md](../docs/backend/security/security-config.md) |
+| DistributedLockAspect / @DistributedLock | [../docs/backend/security/security-config.md](../docs/backend/security/security-config.md) |
 | Taxonomy / skill normalization / seed data | [backend/taxonomy.md](backend/taxonomy.md) |
 | Notification delivery / NotificationEventListener | [backend/notification.md](backend/notification.md) |
-| Worker class / Redis queue consumer | [../docs/specs/08_Backend_Class_Blueprint.md](../docs/specs/08_Backend_Class_Blueprint.md) section 15 |
-| Notification domain | [../docs/specs/08_Backend_Class_Blueprint.md](../docs/specs/08_Backend_Class_Blueprint.md) section 14 |
-| application.yml properties | [../docs/specs/03_Backend_Architecture.md](../docs/specs/03_Backend_Architecture.md) section 24 |
-| File storage / file key rules | [../docs/specs/03_Backend_Architecture.md](../docs/specs/03_Backend_Architecture.md) section 25 |
-| Test slice setup / Testcontainers | [../docs/specs/03_Backend_Architecture.md](../docs/specs/03_Backend_Architecture.md) section 26 |
-| Cursor pagination encoding | [../docs/specs/03_Backend_Architecture.md](../docs/specs/03_Backend_Architecture.md) section 6 |
+| Worker class / Redis queue consumer | [../docs/backend/architecture/system-overview.md](../docs/backend/architecture/system-overview.md) |
+| Notification domain | [backend/notification.md](backend/notification.md) |
+| application.yml properties | [../docs/backend/architecture/system-overview.md](../docs/backend/architecture/system-overview.md) |
+| File storage / file key rules | [../docs/backend/architecture/system-overview.md](../docs/backend/architecture/system-overview.md) |
+| Test slice setup / Testcontainers | [conventions.md](conventions.md) |
+| Cursor pagination encoding | [../docs/decision-log/DL-001-cursor-pagination.md](../docs/decision-log/DL-001-cursor-pagination.md) |
 | AI provider or prompt | [backend/ai.md](backend/ai.md) |
 | New backend domain | [extending.md](extending.md), [architecture.md](architecture.md) |
 | Code style uncertainty | [conventions.md](conventions.md) |
