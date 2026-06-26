@@ -4,12 +4,11 @@ This repository uses a wiki-first workflow inspired by Andrej Karpathy-style con
 
 Before writing any code, modifying documentation, or running tests, you MUST load and follow the central conventions index:
 
-- **Conventions & Rules Index:** [wiki/conventions.md](file:///Users/leebeanbin/Downloads/careerOS/wiki/conventions.md)
-- **Agent Task Routing Table:** [wiki/agent-tasks.md](file:///Users/leebeanbin/Downloads/careerOS/wiki/agent-tasks.md)
+- **Conventions & Rules Index:** [wiki/conventions.md](wiki/conventions.md)
+- **Agent Task Routing Table:** [wiki/agent-tasks.md](wiki/agent-tasks.md)
+- **Architecture Overview:** [wiki/architecture.md](wiki/architecture.md)
 
-## Architectural Source of Truth
-
-CareerOS follows the structure of `/Users/leebeanbin/Downloads/openFinance`:
+## Package Structure
 
 ```text
 domain/{domain}/controller
