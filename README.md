@@ -19,46 +19,9 @@ AI Career Advisor for developers. CareerOS analyzes your resume and GitHub, moni
 
 ## Portfolio Ecosystem
 
-CareerOS is the backend hub of a three-project portfolio built end-to-end by the same author:
+CareerOS is the backend hub of a three-project portfolio (beanllm, careerOS, dinobot) built end-to-end by the same author to provide an AI-driven career search experience.
 
-| Project | Role | Stack | Tests |
-|---------|------|-------|-------|
-| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI Infrastructure — Unified library for 8 LLM providers (PyPI distribution) | Python · Clean Architecture | 6,340 · 80% coverage |
-| **careerOS** ← (this repo) | Career AI Platform Backend | Spring Boot 3.3 · 14 domains | 415 · 0 failures |
-| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord Career Bot — Onboarding & daily job notifications | Python · FastAPI · Discord.py | — |
-
-```mermaid
-graph TB
-    subgraph beanllm ["🧠 beanllm (Python · PyPI)"]
-        BL["Unified LLM Client\n8 providers\nClean Architecture"]
-    end
-
-    subgraph careeros ["🚀 careerOS (Spring Boot 3.3)"]
-        direction TB
-        AIC["AiClient / EmbeddingClient\nInterface"]
-        BC["BeanllmAiClient\nBeanllmEmbeddingClient"]
-        DOM["14 Domains\nresume · job · match\nadvisor · candidate · …"]
-        NCR["NotificationChannelRouter\nDiscordWebhookChannel"]
-        AIC --> BC
-        DOM --> AIC
-        DOM --> NCR
-    end
-
-    subgraph dinobot ["🤖 dinobot (Python · FastAPI · Discord.py)"]
-        WH["POST /careeros/jobs/daily\n(Verify X-Webhook-Secret)"]
-        EMB["Discord Embed Builder\ncareeros_embed.py"]
-        DC["Discord Channel\nDaily Digest"]
-        OB["Onboarding State Machine\nCAREER_GOAL → RESUME\n→ GITHUB → COMPLETE"]
-        WH --> EMB --> DC
-    end
-
-    BC -->|"POST /ai/complete\nmodel, system, content"| BL
-    BC -->|"POST /ai/embed\ntext → List[Double] 1536d"| BL
-    NCR -->|"POST /careeros/jobs/daily\nDaily 08:00 UTC"| WH
-    OB -->|"Upload Resume PDF\nRequest GitHub Connection"| DOM
-```
-
-→ [Portfolio Ecosystem Architecture Details](docs/architecture/ecosystem.md)
+For the system connection diagram, detailed data contracts, and integration specifications, see the [Portfolio Ecosystem Architecture Specification](./docs/architecture/ecosystem.md).
 
 ---
 

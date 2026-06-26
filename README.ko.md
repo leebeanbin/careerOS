@@ -19,46 +19,9 @@
 
 ## 포트폴리오 에코시스템 (Portfolio Ecosystem)
 
-CareerOS는 동일한 개발자가 처음부터 끝까지 구축한 3개 프로젝트 포트폴리오의 백엔드 허브입니다:
+CareerOS는 동일한 개발자가 처음부터 끝까지 구축한 3개 프로젝트 포트폴리오(beanllm, careerOS, dinobot)의 백엔드 허브로, AI 기반의 커리어 탐색 여정을 제공합니다.
 
-| 프로젝트 | 역할 | 기술 스택 | 테스트 |
-|---------|------|---------|-------|
-| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI 인프라 — 8개 LLM 프로바이더 통합 라이브러리 (PyPI 배포) | Python · Clean Architecture | 6,340 · 80% 커버리지 |
-| **careerOS** ← (이 레포) | 커리어 AI 플랫폼 백엔드 | Spring Boot 3.3 · 14개 도메인 | 415 · 0개 실패 |
-| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord 커리어 봇 — 온보딩 · 일일 공고 알림 | Python · FastAPI · Discord.py | — |
-
-```mermaid
-graph TB
-    subgraph beanllm ["🧠 beanllm (Python · PyPI)"]
-        BL["Unified LLM Client\n8 providers\nClean Architecture"]
-    end
-
-    subgraph careeros ["🚀 careerOS (Spring Boot 3.3)"]
-        direction TB
-        AIC["AiClient / EmbeddingClient\n인터페이스"]
-        BC["BeanllmAiClient\nBeanllmEmbeddingClient"]
-        DOM["14개 도메인\nresume · job · match\nadvisor · candidate · …"]
-        NCR["NotificationChannelRouter\nDiscordWebhookChannel"]
-        AIC --> BC
-        DOM --> AIC
-        DOM --> NCR
-    end
-
-    subgraph dinobot ["🤖 dinobot (Python · FastAPI · Discord.py)"]
-        WH["POST /careeros/jobs/daily\n(X-Webhook-Secret 검증)"]
-        EMB["Discord Embed 빌더\ncareeros_embed.py"]
-        DC["Discord 채널\n일일 다이제스트"]
-        OB["온보딩 대화 상태 머신\nCAREER_GOAL → RESUME\n→ GITHUB → COMPLETE"]
-        WH --> EMB --> DC
-    end
-
-    BC -->|"POST /ai/complete\nmodel, system, content"| BL
-    BC -->|"POST /ai/embed\ntext → List[Double] 1536d"| BL
-    NCR -->|"POST /careeros/jobs/daily\n매일 08:00 UTC"| WH
-    OB -->|"이력서 PDF 업로드\nGitHub 연동 요청"| DOM
-```
-
-→ [에코시스템 전체 아키텍처 상세 문서](docs/architecture/ecosystem.md)
+시스템 연결 다이어그램, 상세 데이터 규격 및 연동 인터페이스 명세는 [포트폴리오 에코시스템 아키텍처 상세 문서](./docs/architecture/ecosystem.ko.md)를 참고하십시오.
 
 ---
 
