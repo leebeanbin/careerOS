@@ -11,6 +11,8 @@
 
 🌐 **English** | [한국어](./README.ko.md)
 
+📖 **[Start Reading the Documentation (Book Format) ➔](./docs/README.md)**
+
 AI Career Advisor for developers. CareerOS analyzes your resume and GitHub, monitors the job market, scores job matches with explainable breakdowns, and surfaces personalized skill gaps and next actions.
 
 ---
@@ -458,3 +460,7 @@ Configure `http/http-client.env.json` with your `baseUrl` and `accessToken`.
 ## License
 
 Private — all rights reserved.
+
+---
+
+📖 **[Start Reading the Documentation (Book Format) ➔](./docs/README.md)**
