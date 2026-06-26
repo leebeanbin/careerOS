@@ -6,61 +6,7 @@ CareerOS 백엔드 도메인 문서 진입점.
 
 ## 시스템 아키텍처
 
-```mermaid
-graph TB
-    subgraph Client["Client"]
-        WEB[Web Frontend<br/>:5173]
-        DINOBOT[dinobot<br/>Discord Bot<br/>:8001]
-    end
-
-    subgraph CareerOS["CareerOS :8080"]
-        direction TB
-        subgraph API["REST API Layer"]
-            AUTH_C[AuthController]
-            USER_C[UserController]
-            RESUME_C[ResumeController]
-            GITHUB_C[GithubController]
-            JOB_C[JobController]
-            MATCH_C[MatchController]
-            ADVISOR_C[AdvisorController]
-            NOTIF_C[NotificationController]
-            CAND_C[CandidateController]
-        end
-
-        subgraph GLOBAL["global/"]
-            SEC[Security<br/>JwtAuthFilter]
-            AOP[LoggingAspect<br/>PII Masking]
-            AI_HARNESS[AI Harness Engine<br/>AgentPlanner/WorkflowEngine]
-            OUTBOUND[NotificationChannelRouter<br/>Discord / Telegram]
-        end
-
-        subgraph WORKERS["Async Workers (@Scheduled)"]
-            W1[ResumeAnalysisWorker]
-            W2[GithubSyncWorker]
-            W3[JobNormalizationWorker]
-            W4[MatchRecalculationWorker]
-            W5[AdvisorReportWorker]
-        end
-    end
-
-    subgraph INFRA["Infrastructure"]
-        PG[(PostgreSQL 15<br/>users)]
-        MONGO[(MongoDB 7.0<br/>22 Collections)]
-        REDIS[(Redis 7.2<br/>Cache / Queue / Lock)]
-        S3[(AWS S3<br/>Resume PDFs)]
-        BEANLLM[beanllm<br/>AI Proxy :8002]
-    end
-
-    WEB -- "HTTPS / REST" --> CareerOS
-    DINOBOT -- "Webhook POST" --> CareerOS
-    CareerOS -- "POST /ai/complete<br/>POST /ai/embed" --> BEANLLM
-    BEANLLM -- "OpenAI API" --> OPENAI[(OpenAI)]
-    CareerOS --> PG
-    CareerOS --> MONGO
-    CareerOS --> REDIS
-    CareerOS --> S3
-    CareerOS -- "POST /careeros/jobs/daily" --> DINOBOT
-```
+전체 아키텍처 다이어그램(시스템 구성 · 이벤트 흐름 · 큐/워커): [docs/backend/architecture/system-overview.md](../../docs/backend/architecture/system-overview.md)
 
 ---
 
