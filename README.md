@@ -27,15 +27,15 @@ For the system connection diagram, detailed data contracts, and integration spec
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Runtime | Java 17, Spring Boot 3.3 |
-| Primary DB | PostgreSQL 15 (user/auth via JPA + Flyway) |
-| Document DB | MongoDB 7.0 (jobs, matches, graphs, notifications) |
-| Cache / Queue | Redis 7.2 (JWT rotation, match cache, async queues) |
-| AI | **[beanllm](https://github.com/leebeanbin/beanllm)** (Custom-built LLM proxy) — Routing to GPT-4o / GPT-4o-mini or Claude |
-| File storage | Local (dev) / AWS S3 (production) |
-| Observability | Micrometer + Prometheus, MDC trace IDs, structured JSON logging |
+| Layer | Technology & Badges | Detail |
+|---|---|---|
+| **Runtime** | ![Java 17](https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot 3.3](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white) | Java 17, Spring Boot 3.3 |
+| **Primary DB** | ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white) | user/auth via JPA + Flyway migrations |
+| **Document DB** | ![MongoDB 7.0](https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white) | jobs, matches, graphs, notifications |
+| **Cache & Queue** | ![Redis 7.2](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white) | JWT rotation, match cache, async event queues |
+| **AI Infrastructure** | **[beanllm](https://github.com/leebeanbin/beanllm)** (LLM Proxy) <br> ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o-412991?style=flat-square&logo=openai&logoColor=white) ![Anthropic](https://img.shields.io/badge/Anthropic_Claude-D10A34?style=flat-square&logo=anthropic&logoColor=white) | Routing to GPT-4o / GPT-4o-mini / Claude |
+| **File Storage** | ![Local Storage](https://img.shields.io/badge/Local_Storage-grey?style=flat-square) ![AWS S3](https://img.shields.io/badge/AWS_S3-FF9900?style=flat-square&logo=amazons3&logoColor=white) | Local storage (dev) / AWS S3 (production) |
+| **Observability** | ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) | Micrometer, MDC trace IDs, structured JSON logs |
 
 ---
 

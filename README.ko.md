@@ -27,15 +27,15 @@ CareerOS는 동일한 개발자가 처음부터 끝까지 구축한 3개 프로�
 
 ## 기술 스택 (Tech Stack)
 
-| 레이어 | 기술 |
-|---|---|
-| 런타임 | Java 17, Spring Boot 3.3 |
-| 기본 DB | PostgreSQL 15 (JPA + Flyway를 통한 user/auth 관리) |
-| 도큐먼트 DB | MongoDB 7.0 (jobs, matches, graphs, notifications) |
-| 캐시 / 큐 | Redis 7.2 (JWT 토큰 로테이션, 매치 캐시, 비동기 작업 큐) |
-| AI | **[beanllm](https://github.com/leebeanbin/beanllm)** (자체 제작 LLM 프록시) — GPT-4o / GPT-4o-mini 또는 Claude 라우팅 |
-| 파일 저장소 | 로컬 (개발) / AWS S3 (운영) |
-| 관찰 가능성 | Micrometer + Prometheus, MDC trace ID 전파, 구조화된 JSON 로깅 |
+| 레이어 | 기술 스택 및 뱃지 | 상세 및 활용 범위 |
+|---|---|---|
+| **런타임** | ![Java 17](https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot 3.3](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white) | Java 17, Spring Boot 3.3 |
+| **주 데이터베이스** | ![PostgreSQL 15](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white) | JPA 및 Flyway를 통한 사용자/권한 데이터 관리 및 마이그레이션 |
+| **도큐먼트 DB** | ![MongoDB 7.0](https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white) | 대용량 채용 공고, 매칭 결과, 지식 그래프, 알림 히스토리 관리 |
+| **캐시 및 메시지 큐** | ![Redis 7.2](https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white) | JWT 화이트리스트 관리, 매칭 데이터 캐시, 비동기 이벤트 큐 |
+| **AI 인프라** | **[beanllm](https://github.com/leebeanbin/beanllm)** (자체 프록시) <br> ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o-412991?style=flat-square&logo=openai&logoColor=white) ![Anthropic](https://img.shields.io/badge/Anthropic_Claude-D10A34?style=flat-square&logo=anthropic&logoColor=white) | 자체 구축 LLM 게이트웨이 라이브러리를 경유하여 GPT-4o / GPT-4o-mini / Claude 활용 |
+| **파일 저장소** | ![Local Storage](https://img.shields.io/badge/Local_Storage-grey?style=flat-square) ![AWS S3](https://img.shields.io/badge/AWS_S3-FF9900?style=flat-square&logo=amazons3&logoColor=white) | 로컬 파일 스토리지 (개발 환경) / AWS S3 (운영 환경) 연동 |
+| **관찰 가능성** | ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) | Micrometer 메트릭 수집, MDC Trace ID 연동을 통한 분산 트레이싱 및 JSON 정형 로깅 |
 
 ---
 
