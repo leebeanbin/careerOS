@@ -29,7 +29,7 @@
 - `StrongMatch` 임계값: **score > 70**
 - 점수는 결정론적(Deterministic) — AI는 설명만, 점수 계산에 관여 없음
 
-![Match Score Breakdown](../../docs/backend/architecture/match-score-breakdown.png)
+![Match Score Breakdown](../../docs/assets/match-score-breakdown.png)
 
 ---
 

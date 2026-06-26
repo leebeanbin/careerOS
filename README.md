@@ -1,4 +1,15 @@
-# CareerOS
+# 🚀 CareerOS
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17" />
+  <img src="https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white" alt="Spring Boot 3.3" />
+  <img src="https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 15" />
+  <img src="https://img.shields.io/badge/MongoDB-7.0-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB 7.0" />
+  <img src="https://img.shields.io/badge/Redis-7.2-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis 7.2" />
+  <img src="https://img.shields.io/badge/Python-3.10-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10" />
+</p>
+
+🌐 **English** | [한국어](./README.ko.md)
 
 AI Career Advisor for developers. CareerOS analyzes your resume and GitHub, monitors the job market, scores job matches with explainable breakdowns, and surfaces personalized skill gaps and next actions.
 
@@ -10,15 +21,42 @@ CareerOS is the backend hub of a three-project portfolio built end-to-end by the
 
 | Project | Role | Stack | Tests |
 |---------|------|-------|-------|
-| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI 인프라 — 8개 LLM 프로바이더 통합 라이브러리 (PyPI 배포) | Python · Clean Architecture | 6,340 · 80% coverage |
-| **careerOS** ← (this repo) | 커리어 AI 플랫폼 백엔드 | Spring Boot 3.3 · 14 domains | 415 · 0 failures |
-| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord 커리어 봇 — 온보딩 · 일일 공고 알림 | Python · FastAPI · Discord.py | — |
+| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI Infrastructure — Unified library for 8 LLM providers (PyPI distribution) | Python · Clean Architecture | 6,340 · 80% coverage |
+| **careerOS** ← (this repo) | Career AI Platform Backend | Spring Boot 3.3 · 14 domains | 415 · 0 failures |
+| **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord Career Bot — Onboarding & daily job notifications | Python · FastAPI · Discord.py | — |
 
-```
-beanllm  ←──  POST /ai/complete, /ai/embed  ──  careerOS  ──  POST /careeros/jobs/daily  ──→  dinobot → Discord
+```mermaid
+graph TB
+    subgraph beanllm ["🧠 beanllm (Python · PyPI)"]
+        BL["Unified LLM Client\n8 providers\nClean Architecture"]
+    end
+
+    subgraph careeros ["🚀 careerOS (Spring Boot 3.3)"]
+        direction TB
+        AIC["AiClient / EmbeddingClient\nInterface"]
+        BC["BeanllmAiClient\nBeanllmEmbeddingClient"]
+        DOM["14 Domains\nresume · job · match\nadvisor · candidate · …"]
+        NCR["NotificationChannelRouter\nDiscordWebhookChannel"]
+        AIC --> BC
+        DOM --> AIC
+        DOM --> NCR
+    end
+
+    subgraph dinobot ["🤖 dinobot (Python · FastAPI · Discord.py)"]
+        WH["POST /careeros/jobs/daily\n(Verify X-Webhook-Secret)"]
+        EMB["Discord Embed Builder\ncareeros_embed.py"]
+        DC["Discord Channel\nDaily Digest"]
+        OB["Onboarding State Machine\nCAREER_GOAL → RESUME\n→ GITHUB → COMPLETE"]
+        WH --> EMB --> DC
+    end
+
+    BC -->|"POST /ai/complete\nmodel, system, content"| BL
+    BC -->|"POST /ai/embed\ntext → List[Double] 1536d"| BL
+    NCR -->|"POST /careeros/jobs/daily\nDaily 08:00 UTC"| WH
+    OB -->|"Upload Resume PDF\nRequest GitHub Connection"| DOM
 ```
 
-→ [에코시스템 전체 아키텍처 다이어그램](docs/architecture/ecosystem.md)
+→ [Portfolio Ecosystem Architecture Details](docs/architecture/ecosystem.md)
 
 ---
 
@@ -30,7 +68,7 @@ beanllm  ←──  POST /ai/complete, /ai/embed  ──  careerOS  ──  POST
 | Primary DB | PostgreSQL 15 (user/auth via JPA + Flyway) |
 | Document DB | MongoDB 7.0 (jobs, matches, graphs, notifications) |
 | Cache / Queue | Redis 7.2 (JWT rotation, match cache, async queues) |
-| AI | **[beanllm](https://github.com/leebeanbin/beanllm)** (자체 제작 LLM 프록시) — GPT-4o / GPT-4o-mini 또는 Claude 라우팅 |
+| AI | **[beanllm](https://github.com/leebeanbin/beanllm)** (Custom-built LLM proxy) — Routing to GPT-4o / GPT-4o-mini or Claude |
 | File storage | Local (dev) / AWS S3 (production) |
 | Observability | Micrometer + Prometheus, MDC trace IDs, structured JSON logging |
 
@@ -40,13 +78,23 @@ beanllm  ←──  POST /ai/complete, /ai/embed  ──  careerOS  ──  POST
 
 Domain-driven, following the [openFinance](https://github.com/leebeanbin/openFinance) project structure.
 
+### 🗺️ System Architecture
+![System Architecture Diagram](docs/assets/system-architecture.png)
+
+### 🔄 Async Event Flow
+![Async Event Flow](docs/assets/event-flow.png)
+
+### ⚙️ Queue & Worker Architecture
+![Queue + Worker Architecture](docs/assets/queue-architecture.png)
+
+### 📁 Code Structure
 ```
-domain/{domain}/controller
-domain/{domain}/service
-domain/{domain}/repository
-domain/{domain}/entity
-domain/{domain}/dto
-domain/{domain}/event
+domain/{domain}/controller   — HTTP endpoints & payload mappings
+domain/{domain}/service      — Business logic boundaries
+domain/{domain}/repository   — Persistence adapters (PostgreSQL/MongoDB)
+domain/{domain}/entity       — Database models (@Entity/@Document)
+domain/{domain}/dto          — Data transfer objects (Java records)
+domain/{domain}/event        — Spring ApplicationEvents
 global/{common,exception,security,lock,config,aop,ai,storage}
 ```
 
@@ -371,7 +419,9 @@ AI calls have retry logic, JSON schema validation, and automatic fallback (rule-
 
 ## Match Scoring
 
-Scores are 0–100, calculated deterministically:
+Scores are 0–100, calculated deterministically. The breakdown and logic of each component is described below:
+
+![Match Score Breakdown](docs/assets/match-score-breakdown.png)
 
 | Component | Weight | Source |
 |---|---|---|

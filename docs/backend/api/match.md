@@ -73,5 +73,5 @@ PENDING → CALCULATING → CALCULATED
 
 ---
 
-> Score algorithm: [docs/backend/architecture/match-score-breakdown.png](../architecture/match-score-breakdown.png)  
+> Score algorithm: ![Match Score Breakdown](../../assets/match-score-breakdown.png)  
 > Full flow: [wiki/backend/matching.md](../../../wiki/backend/matching.md)

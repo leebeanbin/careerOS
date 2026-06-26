@@ -1,5 +1,7 @@
 # CareerOS ERD (Entity Relationship Document)
 
+![ERD Diagram](../../assets/erd-visual.png)
+
 ## 발견 목록 요약
 
 ### PostgreSQL Tables (JPA + Flyway)

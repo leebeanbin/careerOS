@@ -2,17 +2,17 @@
 
 CareerOS follows the `openFinance` modular monolith style.
 
-![System Architecture](../docs/backend/architecture/system-architecture.png)
+![System Architecture](../docs/assets/system-architecture.png)
 
-![ERD](../docs/backend/database/erd-visual.png)
+![ERD](../docs/assets/erd-visual.png)
 
 ## Async Event Flow
 
-![Async Event Flow](../docs/backend/architecture/event-flow.png)
+![Async Event Flow](../docs/assets/event-flow.png)
 
 ## Queue + Worker Architecture
 
-![Queue + Worker Architecture](../docs/backend/architecture/queue-architecture.png)
+![Queue + Worker Architecture](../docs/assets/queue-architecture.png)
 
 ## Backend Layout
 

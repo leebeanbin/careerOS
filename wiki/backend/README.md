@@ -6,13 +6,13 @@ CareerOS 백엔드 도메인 문서 진입점.
 
 ## 시스템 아키텍처
 
-![System Architecture](../../docs/backend/architecture/system-architecture.png)
+![System Architecture](../../docs/assets/system-architecture.png)
 
 ---
 
 ## ERD
 
-![ERD](../../docs/backend/database/erd-visual.png)
+![ERD](../../docs/assets/erd-visual.png)
 
 ---
 
@@ -40,11 +40,11 @@ CareerOS 백엔드 도메인 문서 진입점.
 
 ## 이벤트 흐름
 
-![Async Event Flow](../../docs/backend/architecture/event-flow.png)
+![Async Event Flow](../../docs/assets/event-flow.png)
 
 ## 큐 / Worker 아키텍처
 
-![Queue + Worker Architecture](../../docs/backend/architecture/queue-architecture.png)
+![Queue + Worker Architecture](../../docs/assets/queue-architecture.png)
 
 ## 데이터 흐름 요약
 
