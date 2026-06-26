@@ -37,26 +37,30 @@ Additionally, calling the OpenAI API directly from all domain services scatters 
 
 Chosen Option: **Option 3**.
 
-We define an `AiClient` interface, with the actual implementation routed through **beanllm** (an internal AI proxy server).
-In test environments, `StubAiStructuredExtractor` returns hardcoded mock results.
+Define the `AiClient` interface, with the actual implementation routing requests through **beanllm** (an internal AI proxy server).
+
+> [!TIP]
+> **Testing Isolation Design**: Setting `app.ai.provider: mock` runs all 400+ unit and integration tests offline without paying for AI tokens or experiencing network latency.
+
+In testing environments, `StubAiStructuredExtractor` returns hardcoded mock results.
 
 ```
 global/ai/
   AiClient              ← Interface (call, callWithImage)
   EmbeddingClient       ← Interface (embed)
-  BeanllmAiClient       ← Real Implementation (provider != mock)
-  BeanllmEmbeddingClient ← Real Implementation
-  StubAiStructuredExtractor ← Mock (provider = mock, for testing)
+  BeanllmAiClient       ← Actual implementation (provider != mock)
+  BeanllmEmbeddingClient ← Actual implementation
+  StubAiStructuredExtractor ← Mock (provider = mock, for tests)
   StubEmbeddingClient   ← Mock (provider = mock)
 ```
 
-**provider configuration:**
+**provider Configuration:**
 ```yaml
-app.ai.provider: openai   # Enables BeanllmAiClient
-app.ai.provider: mock     # Enables StubAiStructuredExtractor
+app.ai.provider: openai   # Activates BeanllmAiClient
+app.ai.provider: mock     # Activates StubAiStructuredExtractor
 ```
 
-**beanllm communication:**
+**beanllm Communication:**
 ```
 POST {beanllm-url}/ai/complete
   Request:  { model, system, content, image_base64? }
@@ -67,11 +71,11 @@ POST {beanllm-url}/ai/embed
   Response: { embedding: List<Double>, dimensions: int }
 ```
 
-**Model Routing by Use Case:**
+**Model Routing by Use-case:**
 ```yaml
 app.ai.model:
-  extraction: gpt-4o-mini   # Resume/job extraction (high volume, low cost)
-  advisor: gpt-4o           # AI Advisor (requires high quality)
+  extraction: gpt-4o-mini   # Resume/Job extraction (High frequency, low cost)
+  advisor: gpt-4o           # Advisor (Needs high quality)
   embedding: text-embedding-3-small
 app.harness.model-map:
   generate-narrative: gpt-4o  # Digest narrative
@@ -80,14 +84,17 @@ app.harness.model-map:
 ### Consequences
 
 * **Positive:**
-  - Domain services depend only on the `AiClient` interface → swap models by changing implementation.
-  - Switch to `provider: mock` to run all tests without actual AI calls.
-  - Centralize request logging, cost tracking, and rate limiting in beanllm.
-  - Adjust model sizes per use case via configuration files.
+  - Domain services depend only on `AiClient` interface → implementations can be swapped without touching domain code.
+  - Switching to `provider: mock` runs the test suite fully offline.
+  - Request logging, cost tracking, and rate limits are centralized in beanllm.
+  - Model sizes can be adjusted per use-case in configuration files.
 * **Negative/Trade-offs:**
-  - beanllm is a single point of failure (SPOF) — if it goes down, all AI functionality fails.
-  - No timeouts set on `EmbeddingClient` in beanllm (uses defaults, needs improvement).
-  - An additional network hop is introduced (CareerOS -> beanllm -> OpenAI).
+  - beanllm is a Single Point of Failure (SPOF) — if it goes down, all AI functionality is unavailable.
+  - beanllm timeout is not configured in `EmbeddingClient` (uses defaults, needs improvement).
+  - Introduces one additional network hop (CareerOS → beanllm → OpenAI).
+
+> [!WARNING]
+> **Additional Network Hop and Outage Propagation**: Since beanllm acts as a proxy, any outage in beanllm freezes all AI operations in the backend. To mitigate this risk, `AiFallbackPolicy` and rule-based fallbacks are implemented in domain services.
 
 ---
 

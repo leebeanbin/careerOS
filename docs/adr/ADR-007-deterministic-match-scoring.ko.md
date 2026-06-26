@@ -76,6 +76,9 @@ totalScore = skillScore  × 0.45
 - 점수 계산: ❌ AI 미사용
 - 점수 설명 텍스트 생성: ✅ AI 사용 (어드바이저 리포트, MatchCalculatorTool via Harness)
 
+> [!NOTE]
+> AI는 점수 연산(가중합 등)에는 관여하지 않으며, 최종 산출된 수치 지표와 증거를 기반으로 사용자에게 "왜 이 점수가 책정되었고 어떻게 보완해야 하는지" 친절하게 해설하는 영역(설명 생성)에만 의도적으로 국한시켜 활용합니다.
+
 ### Consequences
 
 * **Positive:**
@@ -87,6 +90,9 @@ totalScore = skillScore  × 0.45
   - 스킬명 정규화 없이 문자열 비교 → "Python" vs "python3" 불일치 가능
   - 가중치(0.45/0.25/0.15/0.10/0.05)가 주관적 — 사용자 데이터 기반 검증 필요
   - 임베딩 벡터(1536차원)는 유사 공고 검색(Atlas Vector Search)에만 사용, 매칭 점수에 미반영
+
+> [!WARNING]
+> **스킬 정규화 유의사항**: 단순 문자열 매칭 시 대소문자나 유의어(ex. `Spring` vs `Spring Boot`, `React` vs `ReactJS`) 문제로 오차가 발생할 수 있습니다. 이를 극복하기 위해 `domain/taxonomy/`의 스킬 정규화 모듈을 통해 표준 스킬명으로 치환하여 비교를 수행합니다.
 
 ---
 

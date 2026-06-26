@@ -10,25 +10,28 @@
 
 ## Context & Problem Statement
 
-Resume AI analysis, GitHub synchronization, job posting AI normalization, match score recalculation, and AI advisor report generation are all tasks that take anywhere from a few seconds to a few minutes. We need to process them asynchronously without blocking API request threads and without message loss.
+Resume AI analysis, GitHub synchronization, job AI normalization, match score recalculation, and advisor report generation are all tasks that take several seconds to minutes. They must be processed asynchronously, without blocking the API request threads, and without message loss.
 
-We need to implement these 5 independent asynchronous pipelines in a consistent manner.
+> [!NOTE]
+> Synchronous (blocking) handling for long-running workflows causes client connection timeouts and thread pool starvation. Decoupling the client response from the actual domain work via asynchronous queueing is critical for service reliability.
+
+Five independent asynchronous pipelines need to be implemented in a consistent manner.
 
 ---
 
 ## Decision Drivers
 
-* Asynchronous processing required to avoid API response delay.
-* Redis is already included in the infrastructure for caching/locking — minimizes infrastructure addition cost.
-* MVP stage — avoid operational overhead of Kafka cluster.
-* Prevention of message loss when instances restart during processing (at-least-once).
-* Independent consumption speed adjustment required per Worker (as tasks have varying processing times).
+* Process asynchronously without introducing API response latency.
+* Redis is already included in the infrastructure for caching and locking — minimizes additional infrastructure adoption costs.
+* MVP stage — Avoid operational overhead of running a Kafka cluster.
+* Prevent message loss if an instance restarts during processing (at-least-once).
+* Need to adjust consumption rates independently per Worker (processing times vary by task).
 
 ---
 
 ## Considered Options
 
-1. **Spring @Async + Memory Queue** — ThreadPoolTaskExecutor-based.
+1. **Spring @Async + In-Memory Queue** — ThreadPoolTaskExecutor based.
 2. **Kafka** — Distributed message streaming.
 3. **RabbitMQ** — AMQP message broker.
 4. **Redis RPOPLPUSH + @Scheduled Worker** ← Selected
@@ -39,22 +42,25 @@ We need to implement these 5 independent asynchronous pipelines in a consistent 
 
 Chosen Option: **Option 4**.
 
-For each asynchronous task, configure one Redis List queue and one `@Scheduled` Worker as a pair.
+For each asynchronous task, configure one Redis List queue paired with one `@Scheduled` Worker.
 
 ```
 Event Listener (AFTER_COMMIT)
   → LPUSH queue:{domain} {payload, traceId, userId}
 
 @Scheduled Worker (fixedDelay)
-  → RPOPLPUSH queue:{domain} queue:{domain}:inflight  ← guarantees at-least-once
+  → RPOPLPUSH queue:{domain} queue:{domain}:inflight  ← Guarantees at-least-once
   → Success: LREM :inflight (ack)
   → Failure: LREM :inflight + LPUSH queue:{domain}:dlq (nack)
 ```
 
 **Actual Implementation (`RedisQueueConsumer`):**
-- `poll()`: `RPOPLPUSH` — atomically moves message to inflight list and returns it.
-- `ack()`: removes message from inflight list.
-- `nack()`: removes from inflight and appends to DLQ (`queue:{domain}:dlq`).
+- `poll()`: `RPOPLPUSH` — Atomically moves the message to the inflight list and returns it.
+- `ack()`: Removes the message from the inflight list.
+- `nack()`: Removes from inflight and adds to DLQ (`queue:{domain}:dlq`).
+
+> [!IMPORTANT]
+> **In-flight Message Stuck Detection**: If a consumer crashes during execution, messages can get stuck indefinitely in the `inflight` list. Queue length alerts should be set up, and operations should refer to the [GitHub Sync Stuck Runbook](../playbooks/github-sync-stuck.md) for manual reconciliation instructions.
 
 **5 Pipelines:**
 

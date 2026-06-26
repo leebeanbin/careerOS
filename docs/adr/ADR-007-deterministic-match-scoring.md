@@ -76,6 +76,9 @@ totalScore = skillScore  × 0.45
 - Score Calculation: ❌ AI not used.
 - Score Explanation Text Generation: ✅ AI used (AI Advisor Report, MatchCalculatorTool via Harness).
 
+> [!NOTE]
+> AI is not involved in calculating the raw scores. Its role is strictly focused on post-calculation narrative generation, explaining to the user in natural language why a specific score was awarded and what steps they can take to improve it.
+
 ### Consequences
 
 * **Positive:**
@@ -87,6 +90,9 @@ totalScore = skillScore  × 0.45
   - String comparison without skill name normalization → potential mismatch of "Python" vs "python3".
   - Weights are subjective — needs validation against user interaction data.
   - Embedding vectors (1536-dim) are only used for similar job search (Atlas Vector Search), not in match scoring.
+
+> [!WARNING]
+> **Skill Name Normalization Risk**: Simple exact string matching can fail due to letter casing or abbreviation differences (e.g. `Spring` vs `Spring Boot` or `React` vs `ReactJS`). To bypass this, standard name lookup mapping via the `domain/taxonomy/` module is used.
 
 ---
 

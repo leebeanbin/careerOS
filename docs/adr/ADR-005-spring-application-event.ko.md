@@ -74,6 +74,9 @@ public void onResumeUploaded(ResumeUploadedEvent event) {
 - BEFORE_COMMIT 시 이벤트 처리 실패가 원 트랜잭션 롤백을 유발 (원하지 않는 동작)
 - AFTER_ROLLBACK 처리 불필요 — 롤백된 엔티티로 큐잉하지 않음
 
+> [!IMPORTANT]
+> **트랜잭션 페이즈 설계 (AFTER_COMMIT)**: `TransactionPhase.AFTER_COMMIT`을 지정하여 주 비즈니스 로직(DB 저장 등)이 데이터베이스에 완전히 커밋된 후에만 후행 비동기 이벤트가 실행되도록 제어합니다. 만약 데이터가 정상 커밋되지 않고 롤백되었을 경우, 비동기 분석 큐가 도는 불필요한 현상을 차단합니다.
+
 **traceId 전파:** `XxxEvent`가 MDC traceId를 필드로 포함 → 큐 메시지에 직렬화 → Worker 복원.
 
 ### Consequences
@@ -87,6 +90,9 @@ public void onResumeUploaded(ResumeUploadedEvent event) {
   - 이벤트 직렬화 실패 시 log.error만 남고 메시지 유실 (재시도 없음)
   - @Async 예외가 상위로 전파되지 않아 별도 모니터링 필요
   - 이벤트 흐름이 코드 탐색으로 보이지 않음 (IDE 이동 어려움)
+
+> [!WARNING]
+> **@Async 사용 시 트랜잭션 전파 유의**: `@Async` 어노테이션이 붙은 비동기 메서드는 기존 트랜잭션과 독립된 새로운 스레드에서 돌기 때문에 기존 트랜잭션 컨텍스트를 공유하지 못합니다. 따라서 리스너 단에서 DB 쓰기나 읽기 작업을 트랜잭션 하에서 다시 돌리려면 `@Transactional` 등을 명시해주어야 합니다.
 
 ---
 

@@ -38,6 +38,10 @@ CareerOS는 이력서 분석, 공고 정규화, 매칭 설명, 어드바이저 �
 Chosen Option: **Option 3**.
 
 `AiClient` 인터페이스를 정의하고, 실제 구현체는 **beanllm**(내부 AI 프록시 서버)을 경유한다.  
+
+> [!TIP]
+> **테스트 격리 설계**: `app.ai.provider: mock` 설정을 사용하면, AI 비용 지불이나 네트워크 지연 없이 400개가 넘는 단위 및 통합 테스트를 매우 빠르게 로컬/CI 환경에서 수행할 수 있습니다.
+
 테스트 환경에서는 `StubAiStructuredExtractor`가 하드코딩된 결과를 반환한다.
 
 ```
@@ -88,6 +92,9 @@ app.harness.model-map:
   - beanllm이 단일 장애점 (SPOF) — 다운 시 모든 AI 기능 불가
   - beanllm 타임아웃이 EmbeddingClient에 미설정 (기본값 사용, 개선 필요)
   - 추가 네트워크 홉 1개 발생 (CareerOS → beanllm → OpenAI)
+
+> [!WARNING]
+> **추가적인 네트워크 홉과 장애 전파**: beanllm이 중간 프록시 역할을 하기 때문에 beanllm 장애 시 모든 AI 기능이 마비됩니다. 이에 대비하여 `AiFallbackPolicy` 및 규칙 기반 Fallback 기능을 백엔드에 반드시 구성해야 합니다.
 
 ---
 

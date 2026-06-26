@@ -4,6 +4,9 @@
 
 **증상:** 매칭 점수가 수분~수십분째 갱신되지 않음. `careeros_queue_depth{queue="match-recalculation"}` 가 지속 상승.
 
+> [!WARNING]
+> **매칭 점수 재계산 지연 상황 (Match Score Recalculation Delay)**: 사용자 이력서 수정이나 대형 채용공고 동기화가 급증하면 Redis 큐 깊이가 올라갈 수 있습니다. 큐가 막히면 점수 매칭 알림이 작동하지 않으므로, Worker가 정상적으로 메인 스레드나 Redis에 붙어 작동 중인지 ECS와 Redis 상태를 먼저 빠르게 점검해야 합니다.
+
 ---
 
 ## 1. 상황 파악

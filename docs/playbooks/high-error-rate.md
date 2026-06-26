@@ -4,6 +4,9 @@
 
 **Symptoms:** Grafana Alert — `HighErrorRate` triggered. 5xx error rate > 5% (based on a 5-minute window).
 
+> [!WARNING]
+> **5xx Error Rate Outage**: This runbook is used to quickly diagnose and recover from high 5xx error rate conditions on production servers. Before terminating active database queries, verify active connections and database CPU utilization.
+
 ---
 
 ## 1. Situation Assessment
@@ -84,6 +87,9 @@ aws logs filter-log-events \
 ---
 
 ## 4. Rollback
+
+> [!CAUTION]
+> **Data Loss Risk**: Before forcing an ECS service rollback, confirm entity schema backward compatibility and Flyway DDL migrations. If non-backwards-compatible schema changes have been committed to PostgreSQL/MongoDB, forcing a rollback may cause immediate application crashes or data corruption.
 
 ```bash
 # Rollback ECS service to previous healthy task definition revision

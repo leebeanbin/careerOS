@@ -55,13 +55,17 @@ redis-cli KEYS "lock:github-sync:*"
 redis-cli DEL "lock:github-sync:<userId>"
 ```
 
+> [!WARNING]
+> **Distributed Lock Deletion Hazards**: Deleasing a lock while a worker is still running can result in duplicate sync workflows executing simultaneously for the same user. This will corrupt candidate graphs and exhaust GitHub API limits. Always verify ECS logs to confirm that the previous sync thread has terminated before deleting the lock.
+
 Guide the user to request synchronization again after releasing the lock.
 
 ---
 
 ## 4. Force Failure Status on RUNNING syncStatus
 
-> Update the status to `FAILED` so that the user can trigger a retry.
+> [!IMPORTANT]
+> **User UX Status Reconciliation**: When a sync status stays `RUNNING` indefinitely, the frontend UI keeps rendering a loading spinner, blocking the user. Manually updating the status to `FAILED` is required so that the "Retry" button is enabled on their dashboard.
 
 ```js
 // MongoDB

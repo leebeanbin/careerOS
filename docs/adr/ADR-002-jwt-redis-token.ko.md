@@ -17,6 +17,9 @@ API 서버는 무상태(stateless)를 유지하면서도 다음 두 요구사항
 
 순수 JWT(서명 검증만)는 만료 전 무효화가 불가능하다.
 
+> [!NOTE]
+> 일단 클라이언트에 발급된 JWT는 유효 기간이 만료되기 전까지 서버가 직접 무효화할 수 없습니다. 따라서 즉각적인 차단(탈퇴, 강제 로그아웃 등)을 구현하기 위해서는 서버 측 상태 관리가 반드시 병행되어야 합니다.
+
 ---
 
 ## Decision Drivers
@@ -55,6 +58,9 @@ refreshToken: UUID (7d TTL)  → Redis key: refresh:{token} = userId
 **검증 순서:**
 1. JWT 서명 + 만료 검증
 2. Redis `access:{userId}` 존재 여부 검증 → 없으면 401 (로그아웃된 토큰)
+
+> [!IMPORTANT]
+> **Redis 조회 부하 및 장애 전파**: 모든 API 호출에 대해 Redis 1회 조회가 수반됩니다. Redis 클러스터 장애 시 전체 시스템의 인증 기능이 정지(SPOF)될 수 있으므로, Redis 고가용성(HA) 구성(Sentinel 혹은 Cluster)이 필수로 요구됩니다.
 
 ### Consequences
 

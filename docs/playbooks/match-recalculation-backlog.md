@@ -4,6 +4,9 @@
 
 **Symptoms:** Match scores are not updating for minutes or tens of minutes. `careeros_queue_depth{queue="match-recalculation"}` continues to rise.
 
+> [!WARNING]
+> **Match Recalculation Delay Outage**: Large-scale resume updates or job synchronization bursts can block the recalculation queue. Since delayed processing halts match notification delivery, check ECS task states and Redis memory usage to confirm the consumer is operational.
+
 ---
 
 ## 1. Situation Assessment

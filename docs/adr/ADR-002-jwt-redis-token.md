@@ -15,23 +15,26 @@ The API server must remain stateless while simultaneously meeting the following 
 1. **Immediate Token Invalidation** — Upon logout or account deletion, the existing `accessToken` must be rendered invalid immediately.
 2. **Prevention of refreshToken Theft** — Detection of refreshToken reuse (Replay Attack) and Rotation.
 
-Pure JWT (relying solely on signature verification) cannot be invalidated before expiration.
+Pure JWT (relying solelyPure JWT (signature validation only) cannot be invalidated before expiration.
+
+> [!NOTE]
+> Once a JWT is issued to a client, it remains valid until its expiration time unless there is a mechanism to actively check its validity status server-side. For immediate revocation (e.g. logout or account deletion), server-side state tracking is required.
 
 ---
 
 ## Decision Drivers
 
-* Spring Security Stateless configuration (no session).
-* Detection of refreshToken theft — Attempting two reissues with the same token → 401.
-* Immediate blocking required upon logout/account deletion.
-* Redis is already included in the infrastructure for queueing, caching, and distributed locking — no additional dependencies required.
+* Spring Security Stateless configuration (no sessions).
+* Prevent refreshToken theft — Reissue attempt with the same token twice → 401.
+* Need for immediate block on logout/account deletion.
+* Redis is already part of the infrastructure for queues, caching, and locks — no extra dependencies.
 
 ---
 
 ## Considered Options
 
-1. **Pure JWT (Signature Validation Only)** — Verify tokens without Redis.
-2. **Session-based Authentication** — Spring Security session + DB/Redis session store.
+1. **Pure JWT (signature validation only)** — Verify tokens independently without Redis.
+2. **Session-based Authentication** — Spring Security Session + DB/Redis Session store.
 3. **JWT + Redis Denylist** — Store invalidated token IDs in Redis.
 4. **JWT + Redis Full Storage (Rotation)** ← Selected
 
@@ -49,12 +52,15 @@ refreshToken: UUID (7d TTL)  → Redis key: refresh:{token} = userId
 ```
 
 **Token Rotation:**
-- On reissue requests, delete the old refreshToken and issue a new one (atomic swap).
-- On logout, perform `deleteAll(userId)` — deleting both access and refresh tokens.
+- Reissue request: Delete existing refreshToken + issue new one (atomic swap).
+- Logout request: `deleteAll(userId)` — deletes both access and refresh keys.
 
-**Validation Sequence:**
-1. Verify JWT signature + expiration.
-2. Verify existence in Redis `access:{userId}` -> if missing, return 401 (logged-out token).
+**Verification Order:**
+1. Validate JWT signature + expiration.
+2. Verify existence of Redis `access:{userId}` → If missing, return 401 (logged-out token).
+
+> [!IMPORTANT]
+> **Redis Query Overhead & SPOF Risk**: Every API request incurs a Redis look-up to verify the token status. A Redis cluster outage would freeze all authentication services. Setting up Redis High Availability (HA) using Sentinel or Clustering is highly recommended.
 
 ### Consequences
 

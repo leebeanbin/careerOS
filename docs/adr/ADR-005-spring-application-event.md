@@ -74,6 +74,9 @@ public void onResumeUploaded(ResumeUploadedEvent event) {
 - In `BEFORE_COMMIT`, event processing failure would cause the original transaction to roll back (undesirable behavior).
 - No need for `AFTER_ROLLBACK` handling — do not enqueue events for rolled-back entities.
 
+> [!IMPORTANT]
+> **Transaction Phase Selection (AFTER_COMMIT)**: Specifying `TransactionPhase.AFTER_COMMIT` ensures that subsequent asynchronous tasks are only queued after database persistence is fully finalized. This stops background processing loops for transactions that were ultimately rolled back.
+
 **traceId Propagation:** `XxxEvent` contains the MDC traceId as a field → serialized into queue message → restored by Worker.
 
 ### Consequences
@@ -87,6 +90,9 @@ public void onResumeUploaded(ResumeUploadedEvent event) {
   - If event serialization fails, only `log.error` is logged and the message is lost (no retries).
   - `@Async` exceptions do not propagate upward, requiring separate monitoring.
   - Event flow is not visible through simple code traversal (makes IDE navigation harder).
+
+> [!WARNING]
+> **Transaction Context Loss in @Async listeners**: Methods annotated with `@Async` execute in a separate thread pool. This means the listener does not inherit the transaction context of the publisher. To query or update databases within a listener, mark the method with `@Transactional` explicitly.
 
 ---
 

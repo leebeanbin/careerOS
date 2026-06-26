@@ -69,22 +69,28 @@ global/
   storage/      S3StorageClient
 ```
 
-**MSA Transition Preparations:**
-- Domain-to-domain communication relies solely on Spring ApplicationEvent (no direct service injection) — ADR-005.
-- Each domain's `entity` does not import other domains' `entity` classes (references them using `userId` / `jobId` String).
-- By changing only Redis queue key names, Workers can easily be relocated to independent services.
+**MSA Transition Readiness:**
+- Communication between domains uses only Spring ApplicationEvents (direct service injection forbidden) — ADR-005.
+- Each domain's `entity` does not import another domain's `entity` (referenced by `userId`/`jobId` String).
+- Changing only the Redis queue key names allows workers to be moved to independent services.
+
+> [!IMPORTANT]
+> **Modular Decoupling Rule**: Direct injection of services belonging to other domains is strictly forbidden. Domain communication must occur solely through `ApplicationEvent` triggers. Entities must not declare JPA relationships (`@ManyToOne`, etc.) across domain boundaries; link them using raw IDs instead.
 
 ### Consequences
 
 * **Positive:**
-  - Single JVM — cross-domain calls are method calls (no network hop, low latency).
-  - 1 Docker Compose, 1 Spring Boot — simple operation.
-  - Clean domain boundaries → minimizes future MSA separation costs.
+  - Single JVM — calls between domains are simple method calls (no network latency).
+  - 1 Docker Compose, 1 Spring Boot app — simple operations.
+  - Clear domain boundaries → minimizes the cost of future MSA decomposition.
   - Easy test isolation — load the entire context in a single ApplicationContext.
 * **Negative/Trade-offs:**
-  - Independent deployment per domain is not possible — requires full redeployment.
-  - Cannot scale out a specific domain independently when its traffic spikes.
-  - Compile-time package boundary enforcement is not automatically enforced (relies on convention).
+  - No independent deployment per domain — full redeployment required.
+  - Cannot scale out a specific domain independently under traffic spikes.
+  - No compile-time enforcement of domain boundaries (package rules kept as a convention).
+
+> [!TIP]
+> **Enforcing Boundaries via Code**: Standardizing package structure conventions manually can be error-prone. It is recommended to implement ArchUnit tests to programmatically enforce domain boundary check rules during the build stage.
 
 ---
 

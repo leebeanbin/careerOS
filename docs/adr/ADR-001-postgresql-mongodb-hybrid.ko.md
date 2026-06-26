@@ -17,6 +17,9 @@ CareerOS는 다음 두 가지 성격이 다른 데이터를 저장해야 한다:
 
 단일 DB 선택 시 어느 쪽이든 트레이드오프가 생긴다.
 
+> [!NOTE]
+> 단일 데이터베이스(RDB만 혹은 NoSQL만)를 강제할 경우, 유니크 제약 및 관계형 트랜잭션이 요구되는 인증 시스템과 계층형 임베딩/유연한 스키마가 필요한 AI 도메인이 서로 충돌하게 됩니다.
+
 ---
 
 ## Decision Drivers
@@ -43,7 +46,10 @@ Chosen Option: **Option 3 (혼용)**.
 `users` 테이블만 PostgreSQL에 두고 JPA + Flyway 로 관리한다.  
 나머지 21개 컬렉션(채용 공고, 이력서, 매칭, 그래프 등)은 모두 MongoDB에 저장한다.
 
-도메인 간 참조는 `userId(Long, PostgreSQL PK)` 와 `jobId(String, MongoDB ObjectId)` 로만 연결한다. DB 레벨 Foreign Key 없음 — 애플리케이션 레벨에서 정합성 관리.
+도메인 간 참조는 `userId(Long, PostgreSQL PK)` 와 `jobId(String, MongoDB ObjectId)` 로만 연결한다.
+
+> [!IMPORTANT]
+> **애플리케이션 레벨 데이터 정합성**: 두 DB 간에 물리적인 Foreign Key 제약 조건이 존재하지 않습니다. 이에 따라 영속성 쓰기/삭제 시 연쇄 삭제(Cascade Delete) 등 데이터 무결성은 백엔드 애플리케이션 레벨에서 이벤트나 트랜잭션 수단을 통해 직접 보장해야 합니다.
 
 ### Consequences
 

@@ -17,6 +17,9 @@ CareerOS needs to store two types of data with distinct characteristics:
 
 Choosing a single database solution would introduce major trade-offs for either side.
 
+> [!NOTE]
+> Forcing a single database model (RDB-only or NoSQL-only) causes a direct conflict between the transactional/uniqueness constraints of the authentication module and the hierarchical/flexible schema requirements of the AI domain.
+
 ---
 
 ## Decision Drivers
@@ -43,7 +46,10 @@ Chosen Option: **Option 3 (Hybrid)**.
 Only the `users` table is kept in PostgreSQL and managed with JPA + Flyway.
 The remaining 21 collections (job postings, resumes, matchings, graphs, etc.) are all stored in MongoDB.
 
-References between domains are linked using only `userId` (Long, PostgreSQL PK) and `jobId` (String, MongoDB ObjectId). No DB-level Foreign Keys — integrity is managed at the application level.
+References between domains are linked using only `userId` (Long, PostgreSQL PK) and `jobId` (String, MongoDB ObjectId).
+
+> [!IMPORTANT]
+> **Application-Level Data Integrity**: There are no physical database-level Foreign Key constraints between PostgreSQL and MongoDB. Therefore, domain boundary data integrity (e.g., Cascade Delete) must be managed programmatically at the application level via events or transactions.
 
 ### Consequences
 
