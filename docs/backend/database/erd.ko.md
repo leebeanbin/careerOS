@@ -2,7 +2,259 @@
 
 🌐 [English](./erd.md) | **한국어**
 
-![ERD Diagram](../../assets/erd-visual.png)
+```mermaid
+erDiagram
+    users {
+        bigint id PK
+        varchar email UK
+        varchar password_hash
+        varchar name
+        varchar status
+        varchar role
+        timestamp created_at
+        timestamp updated_at
+    }
+    resumes {
+        objectId id PK
+        long userId FK
+        string fileName
+        string storagePath
+        long fileSizeBytes
+        string status
+        boolean active
+        datetime createdAt
+        datetime updatedAt
+    }
+    candidate_graphs {
+        objectId id PK
+        long userId FK
+        int version
+        string status
+        string primaryRoleCategory
+        double_array embedding
+        datetime updatedAt
+    }
+    candidate_preferences {
+        objectId id PK
+        long userId FK
+        string_array countries
+        string_array employmentTypes
+        string_array remoteTypes
+        string_array roleCategories
+        datetime updatedAt
+    }
+    github_profiles {
+        objectId id PK
+        long userId FK
+        string username
+        string encryptedToken
+        boolean connectedByOAuth
+        datetime connectedAt
+        datetime lastSyncedAt
+    }
+    github_repository_analyses {
+        objectId id PK
+        long userId FK
+        string githubRepositoryId
+        string name
+        string fullName
+        boolean included
+        string analysisStatus
+        string_array skills
+        string contentHash
+        datetime analyzedAt
+    }
+    github_sync_statuses {
+        objectId id PK
+        long userId FK
+        string status
+        int analyzedCount
+        int skippedCount
+        int failedCount
+        int excludedCount
+        datetime startedAt
+        datetime completedAt
+        string errorMessage
+    }
+    jobs {
+        objectId id PK
+        string rawJobId FK
+        string source
+        string sourceJobId
+        string sourceUrl
+        string applyUrl
+        string title
+        string companyName
+        string description
+        string roleCategory
+        string country
+        string remoteType
+        string employmentType
+        string experienceLevel
+        string status
+        string lastSeenRunId
+        int consecutiveMissingRuns
+        double_array embedding
+        datetime postedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+    raw_jobs {
+        objectId id PK
+        string source
+        string sourceJobId
+        string title
+        string companyName
+        string description
+        string country
+        string remoteType
+        string employmentType
+        string sourceUrl
+        string applyUrl
+        string rawPayload
+        string contentHash
+        datetime postedAt
+        datetime closedAt
+        string normalizationStatus
+        datetime createdAt
+        datetime updatedAt
+    }
+    saved_jobs {
+        objectId id PK
+        long userId FK
+        string jobId FK
+        datetime savedAt
+    }
+    apply_clicks {
+        objectId id PK
+        long userId FK
+        string jobId FK
+        string applyUrl
+        datetime clickedAt
+    }
+    job_source_configs {
+        objectId id PK
+        string source
+        string companyName
+        string boardToken
+        boolean enabled
+        string countryHint
+    }
+    collection_runs {
+        objectId id PK
+        string source FK
+        string status
+        int collectedCount
+        int upsertedCount
+        int failedCount
+        string_array warnings
+        string errorMessage
+        datetime startedAt
+        datetime completedAt
+    }
+    matches {
+        objectId id PK
+        long userId FK
+        string jobId FK
+        int candidateGraphVersion
+        string status
+        double score
+        boolean hidden
+        datetime calculatedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+    advisor_reports {
+        objectId id PK
+        long userId FK
+        string headline
+        string summary
+        string reportType
+        string status
+        string triggerReason
+        datetime createdAt
+        datetime updatedAt
+    }
+    notifications {
+        objectId id PK
+        long userId FK
+        string type
+        string message
+        boolean read
+        datetime createdAt
+    }
+    skill_taxonomy {
+        string skillId PK
+        string name
+        string_array aliases
+        string category
+        string_array relatedSkills
+        double marketDemand
+    }
+    role_taxonomy {
+        string roleCategoryId PK
+        string name
+        string_array coreSkills
+        string_array commonSkills
+        string_array relatedRoles
+    }
+    ai_call_history {
+        objectId id PK
+        string useCase
+        string model
+        boolean success
+        string failureType
+        int tokensUsed
+        long durationMs
+        datetime calledAt
+    }
+    activity_logs {
+        objectId id PK
+        long userId FK
+        string action
+        string resourceType
+        string resourceId
+        datetime createdAt
+    }
+    job_digest_records {
+        objectId id PK
+        string jobId FK
+        date digestDate
+        datetime createdAt
+    }
+    onboarding_sessions {
+        objectId id PK
+        long userId FK
+        string channelType
+        string channelUserId
+        string state
+        string careerGoalText
+        string resumeId FK
+        string githubUsername
+        string_array designatedRepos
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    users ||--o{ resumes : "1:N (logical)"
+    users ||--o| candidate_graphs : "1:1 (logical)"
+    users ||--o| candidate_preferences : "1:1 (logical)"
+    users ||--o| github_profiles : "1:1 (logical)"
+    users ||--o{ github_repository_analyses : "1:N (logical)"
+    users ||--o{ github_sync_statuses : "1:N (logical)"
+    users ||--o{ matches : "1:N (logical)"
+    users ||--o{ advisor_reports : "1:N (logical)"
+    users ||--o{ notifications : "1:N (logical)"
+    users ||--o{ saved_jobs : "1:N (logical)"
+    users ||--o{ apply_clicks : "1:N (logical)"
+    users ||--o| onboarding_sessions : "1:1 (logical)"
+    jobs ||--o{ matches : "1:N (logical)"
+    jobs ||--o{ saved_jobs : "1:N (logical)"
+    jobs ||--o{ apply_clicks : "1:N (logical)"
+    jobs ||--o{ job_digest_records : "1:N (logical)"
+    raw_jobs ||--o{ jobs : "1:1 (logical)"
+    job_source_configs ||--o{ collection_runs : "1:N (logical)"
+```
 
 ## 발견 목록 요약
 
@@ -83,34 +335,6 @@ erDiagram
 ---
 
 ## MongoDB 컬렉션 스키마
-
-### 관계 개요
-
-```mermaid
-erDiagram
-    USERS ||--o{ RESUMES : "1:N"
-    USERS ||--o| CANDIDATE_GRAPHS : "1:1"
-    USERS ||--o| CANDIDATE_PREFERENCES : "1:1"
-    USERS ||--o| GITHUB_PROFILES : "1:1"
-    USERS ||--o{ GITHUB_REPOSITORY_ANALYSES : "1:N"
-    USERS ||--o{ GITHUB_SYNC_STATUSES : "1:N"
-    USERS ||--o{ MATCHES : "1:N"
-    USERS ||--o{ ADVISOR_REPORTS : "1:N"
-    USERS ||--o{ NOTIFICATIONS : "1:N"
-    USERS ||--o{ SAVED_JOBS : "1:N"
-    USERS ||--o{ APPLY_CLICKS : "1:N"
-    USERS ||--o| ONBOARDING_SESSIONS : "1:1"
-    JOBS ||--o{ MATCHES : "1:N"
-    JOBS ||--o{ SAVED_JOBS : "1:N"
-    JOBS ||--o{ APPLY_CLICKS : "1:N"
-    JOBS ||--o{ JOB_DIGEST_RECORDS : "1:N"
-    RAW_JOBS ||--o{ JOBS : "1:1(정규화)"
-    JOB_SOURCE_CONFIGS ||--o{ COLLECTION_RUNS : "1:N"
-    SKILL_TAXONOMY }o--o{ CANDIDATE_GRAPHS : "alias 매핑(논리)"
-    ROLE_TAXONOMY }o--o{ CANDIDATE_GRAPHS : "roleCategory 참조(논리)"
-```
-
----
 
 ### `resumes`
 
