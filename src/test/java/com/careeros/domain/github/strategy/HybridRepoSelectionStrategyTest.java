@@ -31,8 +31,8 @@ class HybridRepoSelectionStrategyTest {
 
     @Test
     void select_withDesignatedRepos_designatedComesFirst() {
-        List<RepositorySnapshot> allRepos = List.of(repo("careerOS"), repo("openFinance"), repo("dinobot"));
-        when(pinnedRepoStrategy.select(any(), any())).thenReturn(List.of(repo("openFinance")));
+        List<RepositorySnapshot> allRepos = List.of(repo("careerOS"), repo("beanllm"), repo("dinobot"));
+        when(pinnedRepoStrategy.select(any(), any())).thenReturn(List.of(repo("beanllm")));
         when(heuristicRepoStrategy.select(any(), any())).thenReturn(List.of(repo("dinobot")));
 
         List<RepositorySnapshot> result = strategy.select(allRepos, "leebeanbin", List.of("careerOS"));

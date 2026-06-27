@@ -34,9 +34,9 @@
 ## Pick the Nearest Pattern
 
 ```text
-Relational consistency -> openFinance User/Budget pattern
-Document persistence -> openFinance Expense/Audit pattern
-External AI -> openFinance Insight pattern
-Extensible parsers/connectors -> openFinance SmsParser strategy pattern
-Side effects after write -> openFinance event listener pattern
+Relational consistency       -> User/Auth domain (JPA + PostgreSQL)
+Document persistence         -> Resume/Candidate domain (MongoDB)
+External AI                  -> global/ai harness, AiStructuredExtractorImpl
+Extensible parsers/connectors -> Collector strategy pattern (domain/collector/)
+Side effects after write      -> @TransactionalEventListener + Redis queue worker
 ```

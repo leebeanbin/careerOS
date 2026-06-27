@@ -6,7 +6,7 @@ This guide establishes the coding standards, patterns, and quality requirements 
 
 ## 1. Backend Architecture & Components
 
-We follow the `openFinance` style. The backend is structured cleanly into domain packages.
+The backend is structured cleanly into domain packages.
 
 ### Controller Rules
 - **Dependencies:** Controllers depend on service interfaces only. Never inject repositories, database templates, or AI clients directly.

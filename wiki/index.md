@@ -30,7 +30,7 @@ Candidate Graph + Jobs
 
 ## Core Wiki Pages
 
-- [architecture.md](architecture.md) — system architecture and openFinance-aligned structure
+- [architecture.md](architecture.md) — system architecture and domain package structure
 - [conventions.md](conventions.md) — coding, testing, and commit conventions
 - [extending.md](extending.md) — new domain and feature checklist
 - [agent-tasks.md](agent-tasks.md) — task-to-context routing table

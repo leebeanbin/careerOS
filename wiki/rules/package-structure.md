@@ -1,6 +1,6 @@
 # CareerOS Package & Project Structure
 
-We follow the openFinance project layout structure. All code files must reside under their appropriate package directories.
+All code files must reside under their appropriate package directories.
 
 ---
 
