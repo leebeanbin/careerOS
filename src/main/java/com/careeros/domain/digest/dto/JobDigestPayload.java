@@ -1,8 +1,8 @@
-package com.careeros.global.outbound.dto;
+package com.careeros.domain.digest.dto;
 
 import java.util.List;
 
-public record DinoJobDigestPayload(
+public record JobDigestPayload(
         String digestDate,
         List<UserDigestSection> sections
 ) {

@@ -8,8 +8,8 @@ import com.careeros.domain.job.entity.*;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentIntent;
 import com.careeros.global.ai.harness.tool.GenerateNarrativeTool;
-import com.careeros.global.outbound.dto.DinoJobDigestPayload;
-import com.careeros.global.outbound.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobDigestPayload;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,7 +39,7 @@ class AiEnrichDigestStepTest {
 
         AgentContext result = step.execute(ctxWith(1L, "job-1", "job description"));
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         assertThat(payload.sections()).hasSize(1);
         assertThat(payload.sections().get(0).topJobs().get(0).narrative())
                 .isEqualTo("Great match for backend role.");
@@ -53,7 +53,7 @@ class AiEnrichDigestStepTest {
 
         AgentContext result = step.execute(ctxWith(1L, "job-1", "job description"));
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         assertThat(payload.sections().get(0).topJobs().get(0).narrative()).isNull();
     }
 
@@ -64,21 +64,21 @@ class AiEnrichDigestStepTest {
 
         AgentContext result = step.execute(ctxWith(1L, "job-1", "job description"));
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         assertThat(payload.sections().get(0).topJobs().get(0).narrative())
                 .isEqualTo("Matches your profile.");
     }
 
     @Test
     void execute_emptyPayload_returnsContextUnchanged() {
-        DinoJobDigestPayload empty = new DinoJobDigestPayload("2026-06-24", List.of());
+        JobDigestPayload empty = new JobDigestPayload("2026-06-24", List.of());
         AgentContext ctx = AgentContext.of(AgentIntent.DAILY_DIGEST, null)
                 .with("dedupedScores", Map.of(1L, List.of()))
                 .with("digestPayload", empty);
 
         AgentContext result = step.execute(ctx);
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         assertThat(payload.sections()).isEmpty();
     }
 
@@ -102,8 +102,8 @@ class AiEnrichDigestStepTest {
         ScoreJobsForAllUsersStep.ScoredJob scored = new ScoreJobsForAllUsersStep.ScoredJob(job, 85.0);
         JobCardDto card = new JobCardDto(jobId, "Engineer", "Company", "http://apply",
                 85.0, List.of(), List.of(), null);
-        DinoJobDigestPayload payload = new DinoJobDigestPayload("2026-06-24",
-                List.of(new DinoJobDigestPayload.UserDigestSection(userId, List.of(card))));
+        JobDigestPayload payload = new JobDigestPayload("2026-06-24",
+                List.of(new JobDigestPayload.UserDigestSection(userId, List.of(card))));
 
         return AgentContext.of(AgentIntent.DAILY_DIGEST, null)
                 .with("dedupedScores", Map.of(userId, List.of(scored)))

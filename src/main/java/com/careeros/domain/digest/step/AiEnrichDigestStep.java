@@ -5,8 +5,8 @@ import com.careeros.domain.candidate.repository.CandidateGraphRepository;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentStep;
 import com.careeros.global.ai.harness.tool.GenerateNarrativeTool;
-import com.careeros.global.outbound.dto.DinoJobDigestPayload;
-import com.careeros.global.outbound.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobDigestPayload;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -32,21 +32,21 @@ public class AiEnrichDigestStep implements AgentStep {
     @SuppressWarnings("unchecked")
     public AgentContext execute(AgentContext ctx) {
         Map<Long, List<ScoreJobsForAllUsersStep.ScoredJob>> dedupedScores = ctx.get("dedupedScores");
-        DinoJobDigestPayload payload = ctx.get("digestPayload");
+        JobDigestPayload payload = ctx.get("digestPayload");
 
         if (payload == null || payload.sections().isEmpty() || dedupedScores == null) {
             return ctx;
         }
 
-        List<DinoJobDigestPayload.UserDigestSection> enriched = payload.sections().stream()
+        List<JobDigestPayload.UserDigestSection> enriched = payload.sections().stream()
                 .map(section -> enrichSection(section, dedupedScores.get(section.userId())))
                 .collect(Collectors.toList());
 
-        return ctx.with("digestPayload", new DinoJobDigestPayload(payload.digestDate(), enriched));
+        return ctx.with("digestPayload", new JobDigestPayload(payload.digestDate(), enriched));
     }
 
-    private DinoJobDigestPayload.UserDigestSection enrichSection(
-            DinoJobDigestPayload.UserDigestSection section,
+    private JobDigestPayload.UserDigestSection enrichSection(
+            JobDigestPayload.UserDigestSection section,
             List<ScoreJobsForAllUsersStep.ScoredJob> scoredJobs) {
 
         if (scoredJobs == null || scoredJobs.isEmpty()) {
@@ -63,7 +63,7 @@ public class AiEnrichDigestStep implements AgentStep {
                 .map(card -> enrichCard(card, byJobId.get(card.jobId()), candidateSummary))
                 .collect(Collectors.toList());
 
-        return new DinoJobDigestPayload.UserDigestSection(section.userId(), enrichedCards);
+        return new JobDigestPayload.UserDigestSection(section.userId(), enrichedCards);
     }
 
     private JobCardDto enrichCard(JobCardDto card, ScoreJobsForAllUsersStep.ScoredJob scoredJob, String candidateSummary) {

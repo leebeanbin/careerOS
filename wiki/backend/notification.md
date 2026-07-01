@@ -5,6 +5,9 @@
 도메인 이벤트를 구독하여 사용자에게 인앱 알림을 저장·조회·관리.  
 현재 인앱(MongoDB) 전용. Push/Email 연동은 추후 단계.
 
+> **2026-07 변경**: Discord dinobot 및 Telegram 외부 채널 연동이 완전 제거됨.  
+> `DiscordWebhookChannel`, `TelegramNotificationChannel`, `NotificationChannelRouter`, `DiscordNotifyStep`이 삭제되었으며 채용 다이제스트/매치 알림은 이 인앱 알림 도메인을 통해 전달되어야 한다 (TODO #5 참조).
+
 ---
 
 ## API 표면

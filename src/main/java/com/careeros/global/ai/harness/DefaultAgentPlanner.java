@@ -1,7 +1,6 @@
 package com.careeros.global.ai.harness;
 
 import com.careeros.domain.agent.step.BatchScoreJobsStep;
-import com.careeros.domain.agent.step.DiscordNotifyStep;
 import com.careeros.domain.agent.step.FindSimilarJobsStep;
 import com.careeros.domain.agent.step.GenerateMatchNarrativeStep;
 import com.careeros.domain.agent.step.LoadCandidateContextStep;
@@ -29,7 +28,6 @@ public class DefaultAgentPlanner implements AgentPlanner {
     private final FindSimilarJobsStep findSimilarJobsStep;
     private final BatchScoreJobsStep batchScoreJobsStep;
     private final GenerateMatchNarrativeStep generateMatchNarrativeStep;
-    private final DiscordNotifyStep discordNotifyStep;
 
     private final ValidateCareerGoalStep validateCareerGoalStep;
     private final ProcessResumeUploadStep processResumeUploadStep;
@@ -51,8 +49,7 @@ public class DefaultAgentPlanner implements AgentPlanner {
                     loadCandidateContextStep,
                     findSimilarJobsStep,
                     batchScoreJobsStep,
-                    generateMatchNarrativeStep,
-                    discordNotifyStep
+                    generateMatchNarrativeStep
             ));
             case ONBOARDING -> new AgentPlan(intent, List.of(
                     validateCareerGoalStep,

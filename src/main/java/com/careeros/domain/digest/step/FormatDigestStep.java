@@ -7,8 +7,8 @@ import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.entity.JobSkill;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentStep;
-import com.careeros.global.outbound.dto.DinoJobDigestPayload;
-import com.careeros.global.outbound.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobDigestPayload;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -34,10 +34,10 @@ public class FormatDigestStep implements AgentStep {
     public AgentContext execute(AgentContext ctx) {
         Map<Long, List<ScoreJobsForAllUsersStep.ScoredJob>> dedupedScores = ctx.get("dedupedScores");
         if (dedupedScores == null || dedupedScores.isEmpty()) {
-            return ctx.with("digestPayload", new DinoJobDigestPayload(LocalDate.now().toString(), List.of()));
+            return ctx.with("digestPayload", new JobDigestPayload(LocalDate.now().toString(), List.of()));
         }
 
-        List<DinoJobDigestPayload.UserDigestSection> sections = new ArrayList<>();
+        List<JobDigestPayload.UserDigestSection> sections = new ArrayList<>();
         for (Map.Entry<Long, List<ScoreJobsForAllUsersStep.ScoredJob>> entry : dedupedScores.entrySet()) {
             Long userId = entry.getKey();
             CandidateGraph graph = candidateGraphRepository.findByUserId(userId).orElse(null);
@@ -50,10 +50,10 @@ public class FormatDigestStep implements AgentStep {
                     .map(sj -> toCard(sj, candidateSkills))
                     .collect(Collectors.toList());
 
-            sections.add(new DinoJobDigestPayload.UserDigestSection(userId, cards));
+            sections.add(new JobDigestPayload.UserDigestSection(userId, cards));
         }
 
-        DinoJobDigestPayload payload = new DinoJobDigestPayload(LocalDate.now().toString(), sections);
+        JobDigestPayload payload = new JobDigestPayload(LocalDate.now().toString(), sections);
         log.info("[digest] formatted payload for {} sections", sections.size());
         return ctx.with("digestPayload", payload);
     }

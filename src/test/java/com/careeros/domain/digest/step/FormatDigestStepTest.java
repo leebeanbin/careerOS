@@ -5,8 +5,8 @@ import com.careeros.domain.candidate.repository.CandidateGraphRepository;
 import com.careeros.domain.job.entity.*;
 import com.careeros.global.ai.harness.AgentContext;
 import com.careeros.global.ai.harness.AgentIntent;
-import com.careeros.global.outbound.dto.DinoJobDigestPayload;
-import com.careeros.global.outbound.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobCardDto;
+import com.careeros.domain.digest.dto.JobDigestPayload;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -33,7 +33,7 @@ class FormatDigestStepTest {
 
         AgentContext result = step.execute(ctx);
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         assertThat(payload.sections()).isEmpty();
     }
 
@@ -48,7 +48,7 @@ class FormatDigestStepTest {
 
         AgentContext result = step.execute(ctx);
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         JobCardDto card = payload.sections().get(0).topJobs().get(0);
         assertThat(card.matchedSkills()).isEmpty();
         assertThat(card.missingSkills()).containsExactlyInAnyOrder("Java", "Kotlin");
@@ -67,7 +67,7 @@ class FormatDigestStepTest {
 
         AgentContext result = step.execute(ctx);
 
-        DinoJobDigestPayload payload = result.get("digestPayload");
+        JobDigestPayload payload = result.get("digestPayload");
         JobCardDto card = payload.sections().get(0).topJobs().get(0);
         // empty graph has no skills → everything is missing
         assertThat(card.matchedSkills()).isEmpty();

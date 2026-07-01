@@ -1,4 +1,4 @@
-package com.careeros.global.outbound.dto;
+package com.careeros.domain.digest.dto;
 
 import java.util.List;
 
