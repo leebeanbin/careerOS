@@ -1,7 +1,9 @@
 package com.careeros.domain.resume.controller;
 
 import com.careeros.domain.resume.dto.ResumeDto;
+import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.entity.ResumeStatus;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.careeros.domain.resume.service.ResumeLayoutReviewService;
 import com.careeros.domain.resume.service.ResumeService;
 import com.careeros.global.config.SecurityConfig;
@@ -41,8 +43,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = "app.security.enabled=false")
 class ResumeControllerTest {
 
-    @Autowired
-    MockMvc mockMvc;
+    @Autowired MockMvc mockMvc;
+    @Autowired ObjectMapper objectMapper;
 
     @MockBean
     ResumeService resumeService;
@@ -178,7 +180,7 @@ class ResumeControllerTest {
     void getAnalysis_returns200() throws Exception {
         when(resumeService.getAnalysis(1L, "r1"))
                 .thenReturn(new ResumeDto.AnalysisResponse("r1", ResumeStatus.ANALYZED,
-                        List.of("Java", "Spring"), List.of(), List.of(), List.of(), List.of()));
+                        null, List.of("Java", "Spring"), List.of(), List.of(), List.of(), List.of()));
 
         mockMvc.perform(get("/api/v1/resumes/r1/analysis")
                         .with(SecurityTestSupport.withUser(1L)))
@@ -223,6 +225,56 @@ class ResumeControllerTest {
                 .when(resumeService).deleteResume(1L, "r1");
 
         mockMvc.perform(delete("/api/v1/resumes/r1")
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("C003"));
+    }
+
+    @Test
+    void confirmProfile_200_returns_updated_analysis() throws Exception {
+        var basics = new ResumeAnalysisResult.Basics("홍길동", "hong@test.com", null, null, null, null);
+        var req = new ResumeDto.ProfileUpdateRequest(basics, List.of(), List.of(), List.of());
+
+        when(resumeService.confirmProfile(eq(1L), eq("r1"), any()))
+                .thenReturn(new ResumeDto.AnalysisResponse(
+                        "r1", ResumeStatus.ANALYZED, basics,
+                        List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        mockMvc.perform(patch("/api/v1/resumes/r1/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req))
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ANALYZED"))
+                .andExpect(jsonPath("$.data.basics.name").value("홍길동"));
+    }
+
+    @Test
+    void confirmProfile_403_wrong_owner() throws Exception {
+        var basics = new ResumeAnalysisResult.Basics("홍길동", "hong@test.com", null, null, null, null);
+        var req = new ResumeDto.ProfileUpdateRequest(basics, List.of(), List.of(), List.of());
+
+        when(resumeService.confirmProfile(eq(1L), eq("r1"), any()))
+                .thenThrow(new DomainException(ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(patch("/api/v1/resumes/r1/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req))
+                        .with(SecurityTestSupport.withUser(1L)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void confirmProfile_422_not_NEEDS_REVIEW_status() throws Exception {
+        var basics = new ResumeAnalysisResult.Basics("홍길동", "hong@test.com", null, null, null, null);
+        var req = new ResumeDto.ProfileUpdateRequest(basics, List.of(), List.of(), List.of());
+
+        when(resumeService.confirmProfile(eq(1L), eq("r1"), any()))
+                .thenThrow(new DomainException(ErrorCode.INVALID_RESUME_STATUS, "NEEDS_REVIEW 상태 필요"));
+
+        mockMvc.perform(patch("/api/v1/resumes/r1/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req))
                         .with(SecurityTestSupport.withUser(1L)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("C003"));

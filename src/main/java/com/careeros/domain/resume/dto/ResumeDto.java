@@ -50,6 +50,7 @@ public class ResumeDto {
     public record AnalysisResponse(
             String resumeId,
             ResumeStatus status,
+            ResumeAnalysisResult.Basics basics,
             List<String> skills,
             List<ResumeAnalysisResult.WorkExperience> workExperiences,
             List<ResumeAnalysisResult.Education> educations,
@@ -60,9 +61,10 @@ public class ResumeDto {
             ResumeAnalysisResult result = r.getAnalysisResult();
             if (result == null) {
                 return new AnalysisResponse(r.getId(), r.getStatus(),
-                        List.of(), List.of(), List.of(), List.of(), List.of());
+                        null, List.of(), List.of(), List.of(), List.of(), List.of());
             }
             return new AnalysisResponse(r.getId(), r.getStatus(),
+                    result.getBasics(),
                     result.getExtractedSkillNames(),
                     result.getWorkExperiences(),
                     result.getEducations(),
@@ -70,6 +72,13 @@ public class ResumeDto {
                     result.getWarnings());
         }
     }
+
+    public record ProfileUpdateRequest(
+            ResumeAnalysisResult.Basics basics,
+            List<ResumeAnalysisResult.WorkExperience> workExperiences,
+            List<ResumeAnalysisResult.Education> educations,
+            List<ResumeAnalysisResult.ProjectSummary> projects
+    ) {}
 
     public record SetActiveResponse(String resumeId, boolean active) {
         public static SetActiveResponse from(Resume r) {

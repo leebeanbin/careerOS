@@ -3,6 +3,8 @@ package com.careeros.domain.resume.service;
 import com.careeros.domain.resume.entity.Resume;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.entity.ResumeStatus;
+import com.careeros.domain.resume.dto.ResumeDto;
+import com.careeros.domain.resume.event.ResumeAnalyzedEvent;
 import com.careeros.domain.resume.event.ResumeUploadedEvent;
 import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.global.exception.DomainException;
@@ -111,6 +113,62 @@ class ResumeServiceTest {
 
         assertThat(result.active()).isTrue();
         verify(resumeRepository).deactivateAllByUserIdExcept(1L, "r-new");
+    }
+
+    @Test
+    void confirmProfile_valid_saves_and_publishes_ResumeAnalyzedEvent() {
+        Resume resume = Resume.create(1L, "cv.pdf", "path/cv.pdf", 100L);
+        resume.markNeedsReview(ResumeAnalysisResult.stub());
+        setId(resume, "r1");
+
+        when(resumeRepository.getByIdOrThrow("r1")).thenReturn(resume);
+        doAnswer(inv -> inv.getArgument(0)).when(resumeRepository).save(any());
+
+        var basics = new ResumeAnalysisResult.Basics("홍길동", "hong@test.com", null, null, null, null);
+        var req = new ResumeDto.ProfileUpdateRequest(basics, List.of(), List.of(), List.of());
+
+        var result = resumeService.confirmProfile(1L, "r1", req);
+
+        assertThat(result.status()).isEqualTo(ResumeStatus.ANALYZED);
+        assertThat(result.basics()).isNotNull();
+        assertThat(result.basics().name()).isEqualTo("홍길동");
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        assertThat(captor.getAllValues()).anyMatch(e -> e instanceof ResumeAnalyzedEvent);
+    }
+
+    @Test
+    void confirmProfile_wrong_owner_throws_FORBIDDEN() {
+        Resume resume = Resume.create(1L, "cv.pdf", "path/cv.pdf", 100L);
+        resume.markNeedsReview(ResumeAnalysisResult.stub());
+        setId(resume, "r1");
+
+        when(resumeRepository.getByIdOrThrow("r1")).thenReturn(resume);
+
+        var basics = new ResumeAnalysisResult.Basics("홍길동", "hong@test.com", null, null, null, null);
+        var req = new ResumeDto.ProfileUpdateRequest(basics, List.of(), List.of(), List.of());
+
+        assertThatThrownBy(() -> resumeService.confirmProfile(999L, "r1", req))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.FORBIDDEN));
+    }
+
+    @Test
+    void confirmProfile_not_NEEDS_REVIEW_throws_INVALID_RESUME_STATUS() {
+        Resume resume = Resume.create(1L, "cv.pdf", "path/cv.pdf", 100L);
+        setId(resume, "r1");
+
+        when(resumeRepository.getByIdOrThrow("r1")).thenReturn(resume);
+
+        var basics = new ResumeAnalysisResult.Basics("홍길동", "hong@test.com", null, null, null, null);
+        var req = new ResumeDto.ProfileUpdateRequest(basics, List.of(), List.of(), List.of());
+
+        assertThatThrownBy(() -> resumeService.confirmProfile(1L, "r1", req))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.INVALID_RESUME_STATUS));
     }
 
     private void setId(Resume r, String id) {

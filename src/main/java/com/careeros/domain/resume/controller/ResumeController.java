@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import jakarta.validation.Valid;
 
 import java.nio.charset.StandardCharsets;
 
@@ -49,6 +50,15 @@ public class ResumeController {
             @CurrentUser Long userId,
             @PathVariable String resumeId) {
         return ApiResponse.success(resumeService.getAnalysis(userId, resumeId), "이력서 분석 결과를 조회했습니다.");
+    }
+
+    @PatchMapping("/{resumeId}/profile")
+    public ApiResponse<ResumeDto.AnalysisResponse> confirmProfile(
+            @CurrentUser Long userId,
+            @PathVariable String resumeId,
+            @RequestBody @Valid ResumeDto.ProfileUpdateRequest request) {
+        return ApiResponse.success(
+                resumeService.confirmProfile(userId, resumeId, request), "이력서가 확정되었습니다.");
     }
 
     @PatchMapping("/{resumeId}/active")

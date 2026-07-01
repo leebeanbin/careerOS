@@ -26,9 +26,17 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             You are an expert resume parser. Extract structured information from the given resume text.
             Return ONLY a JSON object with exactly this structure (no markdown, no code blocks, no explanation):
             {
+              "basics": {
+                "name": "Full Name",
+                "email": "email@example.com",
+                "phone": "010-0000-0000",
+                "summary": "2-3 sentence professional summary",
+                "targetRole": "Backend Engineer",
+                "links": ["https://github.com/user", "https://linkedin.com/in/user"]
+              },
               "skills": ["skill1", "skill2"],
               "workExperiences": [
-                {"companyName": "Company", "title": "Title", "startDate": "YYYY-MM", "endDate": "YYYY-MM", "skills": ["skill"]}
+                {"companyName": "Company", "title": "Title", "startDate": "YYYY-MM", "endDate": "YYYY-MM", "description": "Key responsibilities and achievements", "skills": ["skill"]}
               ],
               "educations": [
                 {"institution": "University", "degree": "Bachelor", "major": "Computer Science", "graduationDate": "YYYY-MM"}
@@ -38,7 +46,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
               ],
               "warnings": []
             }
-            Use empty arrays for missing sections. Use "present" for endDate if still employed.
+            basics.name and basics.email are required. Use empty arrays for missing sections. Use "present" for endDate if still employed.
             """;
 
     private final AiClient aiClient;
@@ -87,6 +95,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
 
     private ResumeAnalysisResult toResult(AiResumeResponse dto) {
         return ResumeAnalysisResult.of(
+                dto.basics(),
                 dto.skills() != null ? dto.skills() : List.of(),
                 dto.workExperiences() != null ? dto.workExperiences() : List.of(),
                 dto.educations() != null ? dto.educations() : List.of(),
@@ -108,6 +117,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
     }
 
     private record AiResumeResponse(
+            ResumeAnalysisResult.Basics basics,
             List<String> skills,
             List<ResumeAnalysisResult.WorkExperience> workExperiences,
             List<ResumeAnalysisResult.Education> educations,

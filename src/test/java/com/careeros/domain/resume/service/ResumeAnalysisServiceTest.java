@@ -38,7 +38,7 @@ class ResumeAnalysisServiceTest {
     @InjectMocks ResumeAnalysisServiceImpl analysisService;
 
     @Test
-    void analyze_success_publishesAnalyzedEvent() {
+    void analyze_success_sets_status_to_NEEDS_REVIEW() {
         Resume resume = Resume.create(1L, "cv.pdf", "path/cv.pdf", 100L);
         setId(resume, "r1");
 
@@ -50,13 +50,10 @@ class ResumeAnalysisServiceTest {
 
         analysisService.analyze(1L, "r1");
 
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
-
-        boolean hasAnalyzedEvent = captor.getAllValues().stream()
-                .anyMatch(e -> e instanceof ResumeAnalyzedEvent);
-        assertThat(hasAnalyzedEvent).isTrue();
-        assertThat(resume.getStatus()).isEqualTo(ResumeStatus.ANALYZED);
+        assertThat(resume.getStatus()).isEqualTo(ResumeStatus.NEEDS_REVIEW);
+        assertThat(resume.getAnalysisResult()).isNotNull();
+        assertThat(resume.getAnalysisResult().getBasics()).isNotNull();
+        verify(eventPublisher, never()).publishEvent(any(ResumeAnalyzedEvent.class));
     }
 
     @Test

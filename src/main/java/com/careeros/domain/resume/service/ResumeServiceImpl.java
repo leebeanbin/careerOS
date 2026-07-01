@@ -2,7 +2,9 @@ package com.careeros.domain.resume.service;
 
 import com.careeros.domain.resume.dto.ResumeDto;
 import com.careeros.domain.resume.entity.Resume;
+import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.event.ResumeActivatedEvent;
+import com.careeros.domain.resume.event.ResumeAnalyzedEvent;
 import com.careeros.domain.resume.event.ResumeUploadedEvent;
 import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.global.exception.DomainException;
@@ -81,6 +83,27 @@ public class ResumeServiceImpl implements ResumeService {
     public ResumeDto.AnalysisResponse getAnalysis(Long userId, String resumeId) {
         Resume resume = resumeRepository.getByIdOrThrow(resumeId);
         resume.assertOwnership(userId);
+        return ResumeDto.AnalysisResponse.from(resume);
+    }
+
+    @Override
+    public ResumeDto.AnalysisResponse confirmProfile(Long userId, String resumeId,
+                                                      ResumeDto.ProfileUpdateRequest req) {
+        Resume resume = resumeRepository.getByIdOrThrow(resumeId);
+        resume.assertOwnership(userId);
+        List<String> skills = req.workExperiences() == null ? List.of()
+                : req.workExperiences().stream()
+                        .flatMap(we -> we.skills() == null ? java.util.stream.Stream.empty() : we.skills().stream())
+                        .distinct().toList();
+        ResumeAnalysisResult updated = ResumeAnalysisResult.of(
+                req.basics(), skills,
+                req.workExperiences() != null ? req.workExperiences() : List.of(),
+                req.educations() != null ? req.educations() : List.of(),
+                req.projects() != null ? req.projects() : List.of(),
+                List.of());
+        resume.confirm(updated);
+        resumeRepository.save(resume);
+        eventPublisher.publishEvent(new ResumeAnalyzedEvent(userId, resumeId));
         return ResumeDto.AnalysisResponse.from(resume);
     }
 

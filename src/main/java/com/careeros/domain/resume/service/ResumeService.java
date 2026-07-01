@@ -8,6 +8,7 @@ public interface ResumeService {
     ResumeDto.ListResponse list(Long userId);
     ResumeDto.DetailResponse getDetail(Long userId, String resumeId);
     ResumeDto.AnalysisResponse getAnalysis(Long userId, String resumeId);
+    ResumeDto.AnalysisResponse confirmProfile(Long userId, String resumeId, ResumeDto.ProfileUpdateRequest request);
     ResumeDto.SetActiveResponse setActive(Long userId, String resumeId);
     void deleteResume(Long userId, String resumeId);
     ResumeDto.DownloadData downloadResume(Long userId, String resumeId);

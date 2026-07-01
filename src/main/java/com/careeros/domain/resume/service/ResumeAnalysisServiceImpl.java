@@ -3,7 +3,6 @@ package com.careeros.domain.resume.service;
 import com.careeros.domain.resume.entity.Resume;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.resume.event.ResumeAnalysisFailedEvent;
-import com.careeros.domain.resume.event.ResumeAnalyzedEvent;
 import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.global.ai.AiStructuredExtractor;
 import com.careeros.global.exception.DomainException;
@@ -44,10 +43,9 @@ public class ResumeAnalysisServiceImpl implements ResumeAnalysisService {
             String text = extractText(resume.getStoragePath());
             ResumeAnalysisResult result = aiExtractor.analyzeResume(text);
             validator.validate(result);
-            resume.markAnalyzed(result);
+            resume.markNeedsReview(result);
             resumeRepository.save(resume);
-            eventPublisher.publishEvent(new ResumeAnalyzedEvent(userId, resumeId));
-            log.info("Resume analysis succeeded: resumeId={}", resumeId);
+            log.info("Resume extraction complete, awaiting user review: resumeId={}", resumeId);
         } catch (DomainException e) {
             log.warn("Resume analysis failed (domain): resumeId={} code={}", resumeId, e.getErrorCode());
             resume.markFailed(e.getMessage());

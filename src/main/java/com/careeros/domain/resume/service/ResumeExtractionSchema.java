@@ -15,8 +15,20 @@ public final class ResumeExtractionSchema {
             {
               "$schema": "http://json-schema.org/draft-07/schema#",
               "type": "object",
-              "required": ["extractedSkillNames", "workExperiences"],
+              "required": ["basics", "extractedSkillNames", "workExperiences"],
               "properties": {
+                "basics": {
+                  "type": "object",
+                  "required": ["name", "email"],
+                  "properties": {
+                    "name":       { "type": "string", "minLength": 1 },
+                    "email":      { "type": "string" },
+                    "phone":      { "type": "string" },
+                    "summary":    { "type": "string" },
+                    "targetRole": { "type": "string" },
+                    "links":      { "type": "array", "items": { "type": "string" } }
+                  }
+                },
                 "extractedSkillNames": {
                   "type": "array",
                   "items": { "type": "string" },
@@ -69,5 +81,5 @@ public final class ResumeExtractionSchema {
 
     /** Required top-level JSON keys that must be present in AI output. */
     public static final List<String> REQUIRED_KEYS =
-            List.of("extractedSkillNames", "workExperiences");
+            List.of("basics", "extractedSkillNames", "workExperiences");
 }

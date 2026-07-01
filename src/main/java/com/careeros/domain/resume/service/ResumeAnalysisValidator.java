@@ -52,6 +52,12 @@ public class ResumeAnalysisValidator {
         if (result == null) {
             throw new DomainException(ErrorCode.RESUME_ANALYSIS_FAILED, "AI 추출 결과가 없습니다.");
         }
+        if (result.getBasics() == null) {
+            throw new DomainException(ErrorCode.RESUME_ANALYSIS_FAILED, "기본 정보(이름/이메일)를 추출할 수 없습니다.");
+        }
+        if (result.getBasics().name() == null || result.getBasics().name().isBlank()) {
+            throw new DomainException(ErrorCode.RESUME_ANALYSIS_FAILED, "이력서에서 이름을 추출할 수 없습니다.");
+        }
         if (result.getExtractedSkillNames() == null || result.getExtractedSkillNames().isEmpty()) {
             throw new DomainException(ErrorCode.RESUME_ANALYSIS_FAILED, "스킬 정보를 추출할 수 없습니다.");
         }

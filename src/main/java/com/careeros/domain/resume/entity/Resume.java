@@ -57,6 +57,22 @@ public class Resume {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void markNeedsReview(ResumeAnalysisResult draft) {
+        this.analysisResult = draft;
+        this.status = ResumeStatus.NEEDS_REVIEW;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void confirm(ResumeAnalysisResult updated) {
+        if (!status.isNeedsReview()) {
+            throw new DomainException(ErrorCode.INVALID_RESUME_STATUS,
+                    "NEEDS_REVIEW 상태인 이력서만 확정할 수 있습니다. 현재 상태: " + status);
+        }
+        this.analysisResult = updated;
+        this.status = ResumeStatus.ANALYZED;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public void markFailed(String reason) {
         this.status = ResumeStatus.FAILED;
         this.updatedAt = LocalDateTime.now();
