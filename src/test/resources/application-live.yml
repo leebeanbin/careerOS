@@ -1,0 +1,29 @@
+app:
+  ai:
+    provider: openai          # non-mock: activates BeanllmAiClient + BeanllmEmbeddingClient
+    beanllm-url: ${BEANLLM_URL:http://localhost:8002}
+    model:
+      extraction: ${AI_MODEL_EXTRACTION:qwen3:7b}
+      advisor: ${AI_MODEL_ADVISOR:deepseek-r1:32b}
+      embedding: ${AI_EMBED_MODEL:qwen3-embedding:8b}
+      vision: ${AI_MODEL_VISION:qwen2.5vl:7b}
+    timeout-seconds: 60
+    local-timeout-seconds: 180
+    auto-select-local: false   # explicit control in live tests
+    max-retries: 1
+  resume:
+    ocr:
+      provider: beanllm
+      language: kor+eng
+  security:
+    enabled: false
+
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration
+      - org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration

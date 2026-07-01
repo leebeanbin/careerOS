@@ -94,7 +94,15 @@ dependencyManagement {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // exclude @Tag("live") tests — they require beanllm + Ollama running locally
+        // run them with: ./gradlew test -Pgroups=live
+        if (!project.hasProperty('groups') || project.groups != 'live') {
+            excludeTags 'live'
+        } else {
+            includeTags 'live'
+        }
+    }
     // Docker Desktop 4.57+ rejects API versions < 1.44; TC shaded docker-java defaults to 1.32
     // Setting api.version here in case ~/.testcontainers.properties is not in the expected location
     systemProperty 'api.version', '1.44'
