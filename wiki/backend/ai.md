@@ -10,13 +10,14 @@ This is the Karpathy-style rule for this project: prompts, assumptions, examples
 app:
   ai:
     provider: ${AI_PROVIDER:openai}      # openai (or any non-mock value) | mock
-    beanllm-url: ${BEANLLM_URL:http://localhost:8002}   # internal beanllm proxy URL
+    beanllm-url: ${BEANLLM_URL:http://localhost:8002}
     model:
-      extraction: gpt-4o-mini
-      advisor: gpt-4o
+      extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}   # or airllm/mistral-7b for local
+      advisor: ${AI_MODEL_ADVISOR:gpt-4o}
       embedding: text-embedding-3-small
       vision: gpt-4o
     timeout-seconds: 30
+    local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}     # AirLLM layer-loading overhead
     max-retries: 2
 ```
 
@@ -29,7 +30,9 @@ Both connect to the internal **beanllm** proxy service at `app.ai.beanllm-url`.
 `StubAiStructuredExtractor` (always returns hardcoded stub data) and `StubEmbeddingClient` (returns zero vector) take over.  
 Used in all test profiles (`application-test.yml`).
 
-### BeanllmAiClient
+---
+
+## BeanllmAiClient
 
 `global/ai/BeanllmAiClient.java` — single active `AiClient` implementation.
 
@@ -37,9 +40,15 @@ Used in all test profiles (`application-test.yml`).
 POST {beanllm-url}/ai/complete
   Request: { model, system, content, image_base64 }
   Response: { content, tokens_used }
+```
 
-Timeout: app.ai.timeout-seconds × 1000 ms (connect + read)
+**Timeout behavior:**
+- Default models → `timeout-seconds` (30s)
+- Models with `airllm/` prefix → `local-timeout-seconds` (120s default)
 
+Two separate `RestClient` instances handle the split — no per-request overhead.
+
+```
 Error mapping:
   HTTP 429 → AiCallException(RATE_LIMIT)
   HTTP 4xx → AiCallException(PROVIDER_ERROR)
@@ -48,7 +57,54 @@ Error mapping:
   JSON parse failure → AiCallException(INVALID_JSON)
 ```
 
-### BeanllmEmbeddingClient
+---
+
+## 로컬 LLM — Ollama via beanllm
+
+beanllm의 로컬 LLM 백엔드는 **Ollama**. 설치된 모델은 beanllm이 Ollama daemon에 질의해 확인한다.
+
+### CareerOS 설정
+
+```bash
+AI_MODEL_EXTRACTION=phi3:latest   # Ollama에 설치된 모델 이름 그대로
+AI_LOCAL_TIMEOUT=120              # 첫 실행 시 모델 로딩 여유
+```
+
+`BeanllmAiClient`는 모델 이름이 `airllm/` prefix를 가지면 `local-timeout-seconds`(120s)를 사용한다.  
+그 외 모든 모델(Ollama 포함)은 `timeout-seconds`(30s)를 사용한다.
+
+### 모델 디스커버리
+
+`GET /api/v1/admin/ai/models` — beanllm에서 설치된 Ollama 모델을 조회하고 use case별 추천을 반환.
+
+```json
+{
+  "beanllmReachable": true,
+  "installedLocalModels": ["phi3:latest", "llama3:8b", "nomic-embed-text"],
+  "availableCloudProviders": ["openai"],
+  "recommendations": [
+    { "useCase": "extraction", "recommendedModel": "phi3:latest", "source": "local", "reason": "...", "alternatives": ["llama3:8b"] },
+    { "useCase": "advisor",    "recommendedModel": "gpt-4o",      "source": "cloud", "reason": "No large local model" },
+    { "useCase": "embedding",  "recommendedModel": "nomic-embed-text", "source": "local", "reason": "Local embedding, no API cost" }
+  ],
+  "currentConfig": { "extraction": "gpt-4o-mini", "advisor": "gpt-4o", "embedding": "text-embedding-3-small", "vision": "gpt-4o" }
+}
+```
+
+beanllm 엔드포인트: `GET /api/config/models` — active provider별 모델 목록 (Ollama는 실제 설치된 모델만 포함).
+
+추천 우선순위:
+
+| use case | 로컬 우선 순위 | 클라우드 fallback |
+|---|---|---|
+| extraction | phi3 > qwen2.5 > mistral > llama3:8b | gpt-4o-mini |
+| advisor | llama3:70b > mixtral > qwen2.5:72b | gpt-4o |
+| vision | qwen2vl > llava > moondream | gpt-4o |
+| embedding | nomic-embed-text > mxbai-embed > bge-m3 | text-embedding-3-small |
+
+---
+
+## BeanllmEmbeddingClient
 
 `global/ai/BeanllmEmbeddingClient.java` — single active `EmbeddingClient` implementation.
 
@@ -61,6 +117,56 @@ Error: any exception → AiCallException(PROVIDER_ERROR, "embedding", ...)
 ```
 
 No timeout configured (uses RestClient default) ⚠️ — large text inputs may hang indefinitely.
+
+---
+
+## OCR Integration (unlimited-ocr via beanllm)
+
+이미지 기반 PDF(스캔본)에서 텍스트 추출 시 OCR이 필요하다.  
+기존 Tesseract/AWS Textract 대신 beanllm이 unlimited-ocr을 래핑해 제공한다.
+
+### CareerOS 설정
+
+```yaml
+app:
+  resume:
+    ocr:
+      provider: ${OCR_PROVIDER:beanllm}   # beanllm | tesseract | textract
+      language: ${OCR_LANGUAGE:kor+eng}
+```
+
+`beanllm`이 기본값이다. Tesseract/Textract는 fallback으로 보존되어 있으며 환경변수로 전환 가능하다.
+
+### beanllm OCR 엔드포인트 계약
+
+beanllm OCR는 **이미지 파일** 업로드 방식. PDF는 CareerOS에서 PDFBox로 페이지별 PNG로 렌더링 후 전송.
+
+```
+POST /api/ocr/recognize?engine=paddleocr&language=auto
+Content-Type: multipart/form-data
+
+Request: file (image/png — 200 DPI PNG of one PDF page)
+
+Response:
+{
+  "text": "추출된 텍스트...",
+  "confidence": 0.95,
+  "word_count": 250
+}
+```
+
+PDF 한 페이지 = 한 번의 HTTP 요청. `OcrTextExtractor.extractWithBeanllm()`이 페이지 순서대로 concatenate.  
+개별 페이지 실패는 warn 로그만 남기고 empty 처리 (다음 페이지 계속).
+
+### OcrTextExtractor provider 전환
+
+| `OCR_PROVIDER` | 동작 |
+|---|---|
+| `beanllm` (기본) | PDF→PNG per page → `/api/ocr/recognize` |
+| `tesseract` | 로컬 Tesseract binary (tess4j) |
+| `textract` | AWS Textract SDK |
+
+---
 
 ## AiStructuredExtractorImpl — Retry Logic
 
@@ -83,6 +189,7 @@ Strips markdown code fences (```json … ```) before parsing. Uses a permissive 
 - Match explanation.
 - Advisor summary.
 - Digest narrative generation (per job card).
+- OCR text extraction (via beanllm unlimited-ocr).
 
 ## Rules
 
@@ -94,17 +201,16 @@ Strips markdown code fences (```json … ```) before parsing. Uses a permissive 
 
 ## Model Routing (per use case)
 
-| Use Case | Model size | Notes |
-|---|---|---|
-| Resume extraction | small/medium (gpt-4o-mini) | structured JSON, cheap |
-| GitHub evidence extraction | small/medium | per-repo, high volume |
-| Job normalization | small/medium | high volume, batch |
-| Match explanation | small/medium | deterministic template preferred |
-| Advisor summary | medium/large | context-rich, user-visible |
-| Digest narrative | small/medium | `app.harness.model-map.generate-narrative` — per job card, high volume |
-| Candidate embedding | text-embedding-3-small | 1536 dims |
-| Job embedding | text-embedding-3-small | 1536 dims, stored in Job.embedding |
-| Vision (README screenshots) | deferred Phase 2 | — |
+| Use Case | Model 설정 키 | Default | 로컬 대체 |
+|---|---|---|---|
+| Resume extraction | `AI_MODEL_EXTRACTION` | gpt-4o-mini | airllm/mistral-7b |
+| GitHub evidence extraction | `AI_MODEL_GITHUB` | gpt-4o-mini | airllm/phi-3-mini |
+| Job normalization | `AI_MODEL_EXTRACTION` | gpt-4o-mini | airllm/mistral-7b |
+| Match explanation | `AI_MODEL_ADVISOR` | gpt-4o | — (품질 중요) |
+| Advisor summary | `AI_MODEL_ADVISOR` | gpt-4o | — (품질 중요) |
+| Digest narrative | `AI_MODEL_NARRATIVE` | gpt-4o | airllm/mistral-7b |
+| Candidate embedding | fixed | text-embedding-3-small | — |
+| Job embedding | fixed | text-embedding-3-small | — |
 
 Always use the smallest model that produces acceptable quality. Upgrade only when output quality is measurably insufficient.
 
@@ -189,6 +295,7 @@ After max retries exhausted: throw `AiCallException` → service catches → use
 | Match explanation | deterministic template |
 | Advisor report | rule-based summary (`RuleBasedAdvisorFallback`) |
 | Digest narrative | return original card with `narrative=null` (no exception propagation) |
+| OCR extraction | return empty string, warn log — analysis proceeds with empty text |
 
 ## Prompt Style
 
