@@ -49,7 +49,19 @@ class LocalModelRecommenderTest {
     }
 
     @Test
-    void recommend_deepseekR1_preferredForAdvisor() {
+    void recommend_qwen3_32b_preferredOverDeepseekForAdvisor() {
+        var available = Map.of(
+                "ollama", List.of("qwen3:32b", "deepseek-r1:32b", "qwen3:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var advisor = findRec(result, "advisor");
+        assertThat(advisor.recommendedModel()).isEqualTo("qwen3:32b");
+        assertThat(advisor.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_deepseekR1_usedWhenQwen3_32bAbsent() {
         var available = Map.of(
                 "ollama", List.of("deepseek-r1:32b", "qwen3:7b")
         );
@@ -72,7 +84,19 @@ class LocalModelRecommenderTest {
     }
 
     @Test
-    void recommend_qwen25vl_preferredForVision() {
+    void recommend_qwen3vl_preferredOverQwen25vlForVision() {
+        var available = Map.of(
+                "ollama", List.of("qwen3-vl:8b", "qwen2.5vl:7b", "llava:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var vision = findRec(result, "vision");
+        assertThat(vision.recommendedModel()).contains("qwen3-vl");
+        assertThat(vision.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_qwen25vl_usedWhenQwen3vlAbsent() {
         var available = Map.of(
                 "ollama", List.of("qwen2.5vl:7b", "llava:7b")
         );
@@ -119,6 +143,51 @@ class LocalModelRecommenderTest {
         var extraction = findRec(result, "extraction");
         assertThat(extraction.source()).isEqualTo("cloud");
         assertThat(extraction.recommendedModel()).isEqualTo("gpt-4o-mini");
+    }
+
+    @Test
+    void recommend_glmOcr_preferredForOcr() {
+        var available = Map.of(
+                "ollama", List.of("glm-ocr:latest", "qwen3:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var ocr = findRec(result, "ocr");
+        assertThat(ocr.recommendedModel()).contains("glm-ocr");
+        assertThat(ocr.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_deepseekOcr_usedWhenGlmAbsent() {
+        var available = Map.of(
+                "ollama", List.of("deepseek-ocr:latest", "qwen3:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var ocr = findRec(result, "ocr");
+        assertThat(ocr.recommendedModel()).contains("deepseek-ocr");
+        assertThat(ocr.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_noOcrModel_fallsBackToCurrent() {
+        var available = Map.of(
+                "ollama", List.of("qwen3:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var ocr = findRec(result, "ocr");
+        assertThat(ocr.source()).isEqualTo("current");
+        assertThat(ocr.recommendedModel()).isEqualTo("beanllm-paddleocr");
+    }
+
+    @Test
+    void recommend_returnsAllFiveUseCases() {
+        var result = recommender.recommend(Map.of());
+
+        assertThat(result.recommendations())
+                .extracting(LocalModelRecommender.ModelRecommendation::useCase)
+                .containsExactlyInAnyOrder("extraction", "advisor", "vision", "embedding", "ocr");
     }
 
     @Test
