@@ -78,27 +78,50 @@ ollama list
 
 beanllm playground UI에서 `POST /api/models/{model_name}/pull` API로 다운로드도 가능.
 
-### 지원 로컬 모델 목록
+### 지원 로컬 모델 목록 (2026-06 기준)
 
-| 모델 | Ollama pull 이름 | 용도 | VRAM | 비고 |
+#### Extraction (구조화 JSON 추출)
+
+| 모델 | pull 이름 | VRAM | 한국어 | 비고 |
 |---|---|---|---|---|
-| **Phi-3 Mini** | `phi3:latest` / `phi3:mini` | extraction, 빠른 요약 | ~2GB | 경량, 한국어 약간 약함 |
-| **Phi-3 Medium** | `phi3:medium` | extraction, 고품질 | ~8GB | 한국어 개선 |
-| **Qwen2.5 7B** | `qwen2.5:7b` | extraction, 한국어 강 | ~5GB | 한국어 문서 최적 |
-| **Qwen2.5 72B** | `qwen2.5:72b` | advisor, 고품질 추론 | ~42GB | 대형 모델 |
-| **Mistral 7B** | `mistral:7b` | extraction, 일반 추론 | ~4GB | 영어 중심 |
-| **Llama3 8B** | `llama3:8b` | 범용 extraction | ~5GB | Meta 오픈 모델 |
-| **Llama3 70B** | `llama3:70b` | advisor, 장문 분석 | ~42GB | 고품질 추론 |
-| **Llama3.3 70B** | `llama3.3:70b` | advisor, 최신 | ~42GB | 2024년 최신 |
-| **Mixtral 8x7B** | `mixtral:8x7b` | advisor, MoE | ~26GB | 고속 대형 추론 |
-| **Qwen2-VL** | `qwen2vl:7b` | vision (이력서 레이아웃) | ~5GB | 멀티모달 |
-| **LLaVA** | `llava:7b` | vision | ~4GB | 이미지 이해 |
-| **nomic-embed-text** | `nomic-embed-text` | 임베딩 | ~270MB | 로컬 벡터 생성 |
-| **mxbai-embed** | `mxbai-embed-large` | 임베딩, 고품질 | ~670MB | 768차원 |
-| **bge-m3** | `bge-m3` | 임베딩, 다국어 | ~570MB | 한국어 포함 |
+| **Qwen3 7B** ⭐ | `qwen3:7b` | ~5GB | ✅ | 한국어 + 네이티브 JSON schema 1순위 |
+| **Qwen3 14B** | `qwen3:14b` | ~9GB | ✅ | 품질 향상, VRAM 여유 시 |
+| **Gemma3 12B** | `gemma3:12b` | ~8GB | ✅ 140개 언어 | Google 최신, 멀티모달도 지원 |
+| **Phi-4 14B** | `phi4:14b` | ~9GB | △ 영어 중심 | Microsoft, 추론 강하지만 context 16K 제한 |
+| **Qwen2.5 7B** | `qwen2.5:7b` | ~5GB | ✅ | Qwen3 이전 한국어 최적 (여전히 유효) |
+| ~~Phi-3~~ | — | — | — | 2026 기준 Qwen3로 대체 권장 |
+| ~~Mistral 7B~~ | — | — | — | 2026 기준 Qwen3로 대체 권장 |
 
-> **한국어 이력서 추출 최적 선택**: `qwen2.5:7b` — 한국어 이해 우수, VRAM 5GB.
-> **비용 0 운영**: extraction=`phi3:latest`, embedding=`nomic-embed-text`, advisor는 cloud fallback.
+#### Advisor (장문 추론, 고품질)
+
+| 모델 | pull 이름 | VRAM | 비고 |
+|---|---|---|---|
+| **DeepSeek-R1 32B** ⭐ | `deepseek-r1:32b` | ~20GB | 단일 24GB GPU 최강, Chain-of-Thought 추론 |
+| **DeepSeek-R1 14B** | `deepseek-r1:14b` | ~9GB | 12GB GPU 옵션 |
+| **Llama3.3 70B** | `llama3.3:70b` | ~42GB | 듀얼 GPU 또는 Mac 64GB 이상 |
+| **Llama3 70B** | `llama3:70b` | ~42GB | 여전히 강력 |
+| **Mixtral 8x7B** | `mixtral:8x7b` | ~26GB | MoE, 속도·품질 균형 |
+
+#### Vision / OCR (문서 이미지 이해)
+
+| 모델 | pull 이름 | VRAM | OCR 성능 | 비고 |
+|---|---|---|---|---|
+| **Qwen2.5-VL 7B** ⭐ | `qwen2.5vl:7b` | ~5GB | 최고 (Gemini 1.5-Pro 초과) | 문서·표·차트 OCR 압도적 1위 |
+| **Gemma3 12B** | `gemma3:12b` | ~8GB | DocVQA 85.6 | 텍스트+이미지 멀티모달 |
+| **Llama3.2-Vision 11B** | `llama3.2-vision:11b` | ~8GB | 강 | Meta vision, 다단계 시각 추론 |
+| ~~LLaVA~~ | — | — | — | 2026 기준 Qwen2.5-VL로 대체 권장 |
+
+#### Embedding (벡터 생성)
+
+| 모델 | pull 이름 | VRAM | MTEB | 비고 |
+|---|---|---|---|---|
+| **Qwen3-Embedding 8B** ⭐ | `qwen3-embedding:8b` | ~5GB(Q4) | **70.58** (다국어 1위) | text-embedding-3-large 수준 초과 |
+| **bge-m3** | `bge-m3` | ~570MB | 62~65 | 100+ 언어, dense+sparse, 경량 대안 |
+| **Jina Embeddings v3** | `jina-embeddings-v3` | ~700MB | ~65 | 경량 |
+| ~~nomic-embed-text~~ | — | — | — | 2026 기준 구식, Qwen3-Embedding 권장 |
+
+> **한국어 이력서 최적 (8GB VRAM)**: extraction=`qwen3:7b`, embedding=`bge-m3`  
+> **비용 0 최소 세팅 (24GB VRAM)**: `qwen3:7b` + `qwen3-embedding:8b` + `deepseek-r1:32b` 또는 `qwen2.5vl:7b`
 
 ### 모델 디스커버리 API
 
@@ -107,15 +130,17 @@ beanllm playground UI에서 `POST /api/models/{model_name}/pull` API로 다운�
 ```json
 {
   "beanllmReachable": true,
-  "installedLocalModels": ["phi3:latest", "llama3:8b", "nomic-embed-text"],
+  "installedLocalModels": ["qwen3:7b", "qwen3-embedding:8b", "deepseek-r1:32b", "qwen2.5vl:7b"],
   "availableCloudProviders": ["openai"],
   "recommendations": [
-    { "useCase": "extraction", "recommendedModel": "phi3:latest", "source": "local",
-      "reason": "Small local model, fast structured JSON output", "alternatives": ["llama3:8b"] },
-    { "useCase": "advisor",    "recommendedModel": "gpt-4o",      "source": "cloud",
-      "reason": "No large local model (70b+) installed" },
-    { "useCase": "embedding",  "recommendedModel": "nomic-embed-text", "source": "local",
-      "reason": "Local embedding model — no API cost", "alternatives": [] }
+    { "useCase": "extraction", "recommendedModel": "qwen3:7b",          "source": "local",
+      "reason": "2026-06 best local structured JSON extraction (Korean supported)" },
+    { "useCase": "advisor",    "recommendedModel": "deepseek-r1:32b",    "source": "local",
+      "reason": "2026-06 best local reasoning model for advisor reports" },
+    { "useCase": "vision",     "recommendedModel": "qwen2.5vl:7b",       "source": "local",
+      "reason": "2026-06 best local vision model for document/resume OCR" },
+    { "useCase": "embedding",  "recommendedModel": "qwen3-embedding:8b", "source": "local",
+      "reason": "2026-06 best local embedding — no API cost" }
   ],
   "currentConfig": {
     "extraction": "gpt-4o-mini", "advisor": "gpt-4o",
@@ -126,14 +151,14 @@ beanllm playground UI에서 `POST /api/models/{model_name}/pull` API로 다운�
 
 beanllm 호출: `GET /api/config/models` — Ollama는 실제 설치된 모델만 포함.
 
-추천 우선순위:
+추천 우선순위 (2026-06):
 
 | use case | 로컬 우선 순위 | 클라우드 fallback |
 |---|---|---|
-| extraction | phi3 > qwen2.5 > mistral > llama3:8b | gpt-4o-mini |
-| advisor | llama3:70b > llama3.3:70b > mixtral > qwen2.5:72b | gpt-4o |
-| vision | qwen2vl > llava > bakllava > moondream | gpt-4o |
-| embedding | nomic-embed-text > mxbai-embed > all-minilm > bge-m3 | text-embedding-3-small |
+| extraction | qwen3:7b > qwen3:14b > gemma3:12b > phi4 > qwen2.5:7b > mistral > llama3:8b | gpt-4o-mini |
+| advisor | deepseek-r1:32b > deepseek-r1:14b > llama3.3:70b > llama3:70b > mixtral > qwen2.5:72b | gpt-4o |
+| vision | qwen2.5vl > gemma3 > llama3.2-vision > llava | gpt-4o |
+| embedding | qwen3-embedding:8b > bge-m3 > jina-embeddings-v3 > mxbai-embed > nomic-embed-text | text-embedding-3-small |
 
 ### Auto-Routing (Phase 2)
 
@@ -153,7 +178,7 @@ beanllm 미응답이면 기존 config 유지 (silent skip).
 # 서버 재시작 없이 로컬 모델로 전환
 curl -X POST http://localhost:8080/api/v1/admin/ai/models/apply
 
-# 응답: { "data": { "extraction": "phi3:latest", "vision": "qwen2vl:7b" } }
+# 응답: { "data": { "extraction": "qwen3:7b", "advisor": "deepseek-r1:32b", "vision": "qwen2.5vl:7b" } }
 # 빈 data = beanllm 미응답 또는 설치된 로컬 모델 없음
 ```
 

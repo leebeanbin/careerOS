@@ -26,16 +26,16 @@ class LocalModelAutoRouterTest {
     LocalModelRecommender recommender;
 
     @Test
-    void apply_localPhi3Available_updatesExtractionModel() {
+    void apply_localQwen3Available_updatesExtractionModel() {
         when(modelClient.fetchAvailableModels()).thenReturn(
-                Map.of("ollama", List.of("phi3:latest"))
+                Map.of("ollama", List.of("qwen3:7b"))
         );
         var router = new LocalModelAutoRouter(modelClient, recommender, props);
 
         var applied = router.apply();
 
         assertThat(applied).containsKey("extraction");
-        assertThat(props.getModel().getExtraction()).contains("phi3");
+        assertThat(props.getModel().getExtraction()).contains("qwen3");
     }
 
     @Test

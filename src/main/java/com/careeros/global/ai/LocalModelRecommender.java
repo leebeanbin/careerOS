@@ -63,13 +63,21 @@ public class LocalModelRecommender {
         return new DiscoveryResult(reachable, local, cloudProviders, recs, current);
     }
 
+    // 2026-06: Qwen3:7b > Qwen3:14b > Gemma3:12b > Phi4 > Qwen2.5 > Mistral > Llama3:8b
+    // phi3/mistral:7b deprecated; Qwen3 natively supports JSON schema enforcement
     private ModelRecommendation recommendExtraction(List<String> local, List<String> cloudProviders) {
-        // Prefer: phi3 > qwen2.5 > mistral > llama3:8b > cloud gpt-4o-mini
-        for (String pattern : List.of("phi3", "phi-3", "qwen2.5", "qwen2", "mistral", "llama3:8b", "llama3.1:8b")) {
-            String match = findLocal(local, pattern);
+        for (String pattern : List.of(
+                "qwen3:7b", "qwen3:14b", "qwen3:",       // Qwen3 — best Korean + JSON schema
+                "gemma3:12b", "gemma3:",                   // Google Gemma3 — 140+ lang
+                "phi4:14b", "phi4:",                       // Microsoft Phi4
+                "qwen2.5:7b", "qwen2.5:14b", "qwen2.5:",  // Qwen2.5 still solid
+                "mistral", "llama3:8b", "llama3.1:8b"      // legacy options
+        )) {
+            String match = findLocal(local, pattern, "embed");  // exclude embedding models
             if (match != null) {
                 return new ModelRecommendation("extraction", match, "local",
-                        "Small local model, fast structured JSON output", altLocal(local, match));
+                        "2026-06 best local structured JSON extraction (Korean supported)",
+                        altLocal(local, match));
             }
         }
         if (cloudProviders.contains("openai")) {
@@ -79,33 +87,48 @@ public class LocalModelRecommender {
         return currentRec("extraction", props.getModel().getExtraction());
     }
 
+    // 2026-06: deepseek-r1:32b is the practical king for single 24GB GPU
+    // llama3.3:70b still strong but needs dual GPU or 64GB Mac
     private ModelRecommendation recommendAdvisor(List<String> local, List<String> cloudProviders) {
-        // Prefer: llama3:70b > mixtral > llama3:8b > cloud gpt-4o
-        for (String pattern : List.of("llama3:70b", "llama3.3:70b", "mixtral", "qwen2.5:72b", "llama3:8b")) {
+        for (String pattern : List.of(
+                "deepseek-r1:32b",                  // 24GB card, CoT reasoning
+                "deepseek-r1:14b",                  // 12GB card
+                "deepseek-r1:",                     // any deepseek-r1 variant
+                "llama3.3:70b", "llama3:70b",       // still strong, needs 42GB+
+                "mixtral:8x7b", "mixtral:",          // MoE option
+                "qwen2.5:72b", "qwen3:32b"          // Qwen large variants
+        )) {
             String match = findLocal(local, pattern);
             if (match != null) {
                 return new ModelRecommendation("advisor", match, "local",
-                        "Large local model for quality advisor reports", altLocal(local, match));
+                        "2026-06 best local reasoning model for advisor reports",
+                        altLocal(local, match));
             }
         }
         if (cloudProviders.contains("openai")) {
             return new ModelRecommendation("advisor", "gpt-4o", "cloud",
-                    "Advisor requires high-quality long-context output", List.of());
+                    "Advisor requires high-quality long-context reasoning", List.of());
         }
         if (cloudProviders.contains("anthropic")) {
             return new ModelRecommendation("advisor", "claude-sonnet-4-20250514", "cloud",
-                    "Anthropic available, good for advisor reports", List.of());
+                    "Anthropic available — strong long-context output", List.of());
         }
         return currentRec("advisor", props.getModel().getAdvisor());
     }
 
+    // 2026-06: Qwen2.5-VL dominates document OCR benchmarks; llava is deprecated
     private ModelRecommendation recommendVision(List<String> local, List<String> cloudProviders) {
-        // Prefer: qwen2vl > llava > cloud
-        for (String pattern : List.of("qwen2vl", "qwen2.5vl", "llava", "bakllava", "moondream")) {
+        for (String pattern : List.of(
+                "qwen2.5vl", "qwen2.5-vl",         // #1 OCRBench, document understanding
+                "gemma3:12b", "gemma3:",             // multimodal, 140+ lang
+                "llama3.2-vision", "llama3.2:11b",  // Meta vision model
+                "llava", "bakllava", "moondream"     // legacy — last resort
+        )) {
             String match = findLocal(local, pattern);
             if (match != null) {
                 return new ModelRecommendation("vision", match, "local",
-                        "Vision-capable local model for resume layout review", altLocal(local, match));
+                        "2026-06 best local vision model for document/resume OCR",
+                        altLocal(local, match));
             }
         }
         if (cloudProviders.contains("openai")) {
@@ -115,25 +138,41 @@ public class LocalModelRecommender {
         return currentRec("vision", props.getModel().getVision());
     }
 
+    // 2026-06: Qwen3-Embedding:8b surpasses text-embedding-3-large on MTEB multilingual
+    // bge-m3 remains a solid lightweight alternative
     private ModelRecommendation recommendEmbedding(List<String> local, List<String> cloudProviders) {
-        // Prefer: nomic-embed-text (best local) > mxbai-embed > cloud
-        for (String pattern : List.of("nomic-embed-text", "mxbai-embed", "all-minilm", "bge-m3")) {
+        for (String pattern : List.of(
+                "qwen3-embedding:8b", "qwen3-embedding:",  // MTEB multilingual #1 (70.58)
+                "bge-m3",                                   // 100+ lang, dense+sparse
+                "jina-embeddings-v3", "jina-embeddings",    // lightweight alternative
+                "mxbai-embed-large", "mxbai-embed",         // 768-dim
+                "nomic-embed-text",                         // legacy — still usable
+                "all-minilm"
+        )) {
             String match = findLocal(local, pattern);
             if (match != null) {
                 return new ModelRecommendation("embedding", match, "local",
-                        "Local embedding model — no API cost", altLocal(local, match));
+                        "2026-06 best local embedding — no API cost",
+                        altLocal(local, match));
             }
         }
         if (cloudProviders.contains("openai")) {
             return new ModelRecommendation("embedding", "text-embedding-3-small", "cloud",
-                    "Fast and cheap cloud embedding, 1536 dims", List.of());
+                    "Fast cloud embedding, 1536 dims", List.of());
         }
         return currentRec("embedding", props.getModel().getEmbedding());
     }
 
-    private String findLocal(List<String> local, String pattern) {
+    /** findLocal with optional exclusion keyword (e.g. "embed" to skip embedding models). */
+    private String findLocal(List<String> local, String pattern, String... exclude) {
         return local.stream()
                 .filter(m -> m.toLowerCase().contains(pattern.toLowerCase()))
+                .filter(m -> {
+                    for (String ex : exclude) {
+                        if (m.toLowerCase().contains(ex.toLowerCase())) return false;
+                    }
+                    return true;
+                })
                 .findFirst().orElse(null);
     }
 

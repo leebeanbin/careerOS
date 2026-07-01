@@ -23,37 +23,46 @@ class LocalModelRecommenderTest {
     }
 
     @Test
-    void recommend_ollamaWithPhi3_recommends_phi3ForExtraction() {
+    void recommend_qwen3Available_preferredForExtraction() {
         var available = Map.of(
-                "ollama", List.of("phi3:latest", "llama3:8b"),
-                "openai", List.of("gpt-4o", "gpt-4o-mini")
+                "ollama", List.of("qwen3:7b", "llama3:8b"),
+                "openai", List.of("gpt-4o-mini")
         );
-
         var result = recommender.recommend(available);
 
-        assertThat(result.beanllmReachable()).isTrue();
         var extraction = findRec(result, "extraction");
-        assertThat(extraction.recommendedModel()).contains("phi3");
+        assertThat(extraction.recommendedModel()).contains("qwen3:7b");
         assertThat(extraction.source()).isEqualTo("local");
     }
 
     @Test
-    void recommend_noLocalModels_cloudOpenaiAvailable_recommendsCloudForExtraction() {
-        Map<String, List<String>> available = Map.of(
-                "ollama", List.<String>of(),
+    void recommend_qwen3EmbeddingNotPickedForExtraction() {
+        // qwen3-embedding must NOT be selected as extraction model
+        var available = Map.of(
+                "ollama", List.of("qwen3-embedding:8b", "llama3:8b"),
                 "openai", List.of("gpt-4o-mini")
         );
-
         var result = recommender.recommend(available);
 
         var extraction = findRec(result, "extraction");
-        assertThat(extraction.source()).isEqualTo("cloud");
-        assertThat(extraction.recommendedModel()).isEqualTo("gpt-4o-mini");
+        assertThat(extraction.recommendedModel()).doesNotContain("embedding");
     }
 
     @Test
-    void recommend_largeOllamaModel_recommendsForAdvisor() {
-        Map<String, List<String>> available = Map.of("ollama", List.of("llama3:70b", "phi3"));
+    void recommend_deepseekR1_preferredForAdvisor() {
+        var available = Map.of(
+                "ollama", List.of("deepseek-r1:32b", "qwen3:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var advisor = findRec(result, "advisor");
+        assertThat(advisor.recommendedModel()).contains("deepseek-r1:32b");
+        assertThat(advisor.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_llama3_70bStillWorksForAdvisor() {
+        Map<String, List<String>> available = Map.of("ollama", List.of("llama3:70b", "qwen3:7b"));
 
         var result = recommender.recommend(available);
 
@@ -63,17 +72,53 @@ class LocalModelRecommenderTest {
     }
 
     @Test
-    void recommend_embedModel_preferLocalOverCloud() {
+    void recommend_qwen25vl_preferredForVision() {
         var available = Map.of(
-                "ollama", List.of("nomic-embed-text:latest"),
+                "ollama", List.of("qwen2.5vl:7b", "llava:7b")
+        );
+        var result = recommender.recommend(available);
+
+        var vision = findRec(result, "vision");
+        assertThat(vision.recommendedModel()).contains("qwen2.5vl");
+        assertThat(vision.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_qwen3Embedding_preferredOverNomicEmbed() {
+        var available = Map.of(
+                "ollama", List.of("qwen3-embedding:8b", "nomic-embed-text:latest"),
                 "openai", List.of("text-embedding-3-small")
         );
-
         var result = recommender.recommend(available);
 
         var embedding = findRec(result, "embedding");
         assertThat(embedding.source()).isEqualTo("local");
-        assertThat(embedding.recommendedModel()).contains("nomic-embed-text");
+        assertThat(embedding.recommendedModel()).contains("qwen3-embedding");
+    }
+
+    @Test
+    void recommend_nomicEmbed_stillWorksAsLocalEmbedding() {
+        var available = Map.of(
+                "ollama", List.of("nomic-embed-text:latest"),
+                "openai", List.of("text-embedding-3-small")
+        );
+        var result = recommender.recommend(available);
+
+        var embedding = findRec(result, "embedding");
+        assertThat(embedding.source()).isEqualTo("local");
+    }
+
+    @Test
+    void recommend_noLocalModels_cloudOpenaiAvailable_recommendsCloud() {
+        Map<String, List<String>> available = Map.of(
+                "ollama", List.<String>of(),
+                "openai", List.of("gpt-4o-mini")
+        );
+        var result = recommender.recommend(available);
+
+        var extraction = findRec(result, "extraction");
+        assertThat(extraction.source()).isEqualTo("cloud");
+        assertThat(extraction.recommendedModel()).isEqualTo("gpt-4o-mini");
     }
 
     @Test
