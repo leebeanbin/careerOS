@@ -25,6 +25,8 @@ import software.amazon.awssdk.services.textract.model.*;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.util.Base64;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -32,13 +34,15 @@ import java.util.stream.Collectors;
  * OCR fallback for scanned/image-based PDFs where PDFBox yields no text.
  *
  * Providers:
- *   beanllm   (default) — renders each PDF page to PNG then POST /api/ocr/recognize
- *   tesseract            — uses local Tesseract binary (tess4j)
- *   textract             — delegates to AWS Textract
+ *   glm-ocr       — per-page PNG → Ollama glm-ocr via beanllm (OmniDocBench #1, Korean)
+ *   unlimited-ocr — PDF base64 → beanllm unlimited-ocr (Baidu, best for multi-page docs)
+ *   beanllm       (default) — per-page PNG → beanllm PaddleOCR /api/ocr/recognize
+ *   tesseract     — uses local Tesseract binary (tess4j)
+ *   textract      — delegates to AWS Textract
  *
  * Config:
- *   app.resume.ocr.provider   = beanllm | tesseract | textract  (default: beanllm)
- *   app.resume.ocr.language   = kor+eng                          (default: kor+eng)
+ *   app.resume.ocr.provider   = glm-ocr | unlimited-ocr | beanllm | tesseract | textract
+ *   app.resume.ocr.language   = kor+eng  (default: kor+eng)
  */
 @Component
 @Slf4j
@@ -74,10 +78,67 @@ public class OcrTextExtractor {
     public String extract(byte[] pdfBytes) {
         if (pdfBytes == null || pdfBytes.length == 0) return "";
         return switch (provider) {
-            case "textract" -> extractWithTextract(pdfBytes);
-            case "tesseract" -> extractWithTesseract(pdfBytes);
-            default -> extractWithBeanllm(pdfBytes);
+            case "glm-ocr"       -> extractWithGlmOcr(pdfBytes);
+            case "unlimited-ocr" -> extractWithUnlimitedOcr(pdfBytes);
+            case "textract"      -> extractWithTextract(pdfBytes);
+            case "tesseract"     -> extractWithTesseract(pdfBytes);
+            default              -> extractWithBeanllm(pdfBytes);
         };
+    }
+
+    /** Per-page PNG → beanllm POST /ai/ocr/glm → Ollama glm-ocr (OmniDocBench #1). */
+    private String extractWithGlmOcr(byte[] pdfBytes) {
+        try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+            PDFRenderer renderer = new PDFRenderer(doc);
+            StringBuilder sb = new StringBuilder();
+            for (int page = 0; page < doc.getNumberOfPages(); page++) {
+                BufferedImage img = renderer.renderImageWithDPI(page, 200);
+                ByteArrayOutputStream imgOut = new ByteArrayOutputStream();
+                ImageIO.write(img, "png", imgOut);
+
+                HttpHeaders fileHeaders = new HttpHeaders();
+                fileHeaders.setContentType(MediaType.IMAGE_PNG);
+                MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+                form.add("file", new HttpEntity<>(imgOut.toByteArray(), fileHeaders));
+
+                String responseBody = beanllmClient.post()
+                        .uri("/ai/ocr/glm")
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(form)
+                        .retrieve()
+                        .body(String.class);
+
+                BeanllmOcrResponse resp = objectMapper.readValue(responseBody, BeanllmOcrResponse.class);
+                if (resp.text() != null && !resp.text().isBlank()) sb.append(resp.text()).append("\n");
+            }
+            String result = sb.toString().strip();
+            log.debug("glm-ocr extracted {} chars from {} pages", result.length(), doc.getNumberOfPages());
+            return result;
+        } catch (Exception e) {
+            log.warn("glm-ocr failed, returning empty: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    /** PDF base64 → beanllm POST /ai/ocr/unlimited → Baidu unlimited-ocr (multi-page). */
+    private String extractWithUnlimitedOcr(byte[] pdfBytes) {
+        try {
+            String base64 = Base64.getEncoder().encodeToString(pdfBytes);
+            String body = objectMapper.writeValueAsString(Map.of("pdf_base64", base64, "language", language));
+            String responseBody = beanllmClient.post()
+                    .uri("/ai/ocr/unlimited")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(String.class);
+            UnlimitedOcrResponse resp = objectMapper.readValue(responseBody, UnlimitedOcrResponse.class);
+            String result = resp.text() != null ? resp.text() : "";
+            log.debug("unlimited-ocr extracted {} chars, pages={}", result.length(), resp.pageCount());
+            return result;
+        } catch (Exception e) {
+            log.warn("unlimited-ocr failed, returning empty: {}", e.getMessage());
+            return "";
+        }
     }
 
     /**
@@ -191,5 +252,11 @@ public class OcrTextExtractor {
             String text,
             float confidence,
             @JsonProperty("word_count") int wordCount
+    ) {}
+
+    private record UnlimitedOcrResponse(
+            String text,
+            @JsonProperty("page_count") int pageCount,
+            String engine
     ) {}
 }

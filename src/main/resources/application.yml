@@ -45,8 +45,8 @@ app:
     model:
       extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}   # or airllm/mistral-7b for local inference
       advisor: ${AI_MODEL_ADVISOR:gpt-4o}
-      embedding: text-embedding-3-small
-      vision: gpt-4o
+      embedding: ${AI_MODEL_EMBEDDING:text-embedding-3-small}
+      vision: ${AI_MODEL_VISION:gpt-4o}
     timeout-seconds: 30
     local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}      # AirLLM layer-loading overhead
     auto-select-local: ${AI_AUTO_SELECT_LOCAL:false}    # true → apply local model recommendations at startup

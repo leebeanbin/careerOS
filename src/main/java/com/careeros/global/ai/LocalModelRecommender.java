@@ -50,7 +50,8 @@ public class LocalModelRecommender {
                 recommendExtraction(local, cloudProviders),
                 recommendAdvisor(local, cloudProviders),
                 recommendVision(local, cloudProviders),
-                recommendEmbedding(local, cloudProviders)
+                recommendEmbedding(local, cloudProviders),
+                recommendOcr(local)
         );
 
         Map<String, String> current = Map.of(
@@ -87,16 +88,16 @@ public class LocalModelRecommender {
         return currentRec("extraction", props.getModel().getExtraction());
     }
 
-    // 2026-06: deepseek-r1:32b is the practical king for single 24GB GPU
-    // llama3.3:70b still strong but needs dual GPU or 64GB Mac
+    // 2026-06: qwen3:32b surpasses deepseek-r1:32b at same VRAM (20GB Q4); supports thinking mode
     private ModelRecommendation recommendAdvisor(List<String> local, List<String> cloudProviders) {
         for (String pattern : List.of(
-                "deepseek-r1:32b",                  // 24GB card, CoT reasoning
-                "deepseek-r1:14b",                  // 12GB card
-                "deepseek-r1:",                     // any deepseek-r1 variant
-                "llama3.3:70b", "llama3:70b",       // still strong, needs 42GB+
-                "mixtral:8x7b", "mixtral:",          // MoE option
-                "qwen2.5:72b", "qwen3:32b"          // Qwen large variants
+                "qwen3:32b",                         // 2026-06 #1: HumanEval 92%, JSON schema, thinking mode
+                "deepseek-r1:32b",                   // strong CoT, fallback
+                "deepseek-r1:14b",                   // 12GB card
+                "deepseek-r1:",                      // any deepseek-r1 variant
+                "llama3.3:70b", "llama3:70b",        // still strong, needs 42GB+
+                "mixtral:8x7b", "mixtral:",           // MoE option
+                "qwen2.5:72b"                         // Qwen large variant
         )) {
             String match = findLocal(local, pattern);
             if (match != null) {
@@ -116,10 +117,11 @@ public class LocalModelRecommender {
         return currentRec("advisor", props.getModel().getAdvisor());
     }
 
-    // 2026-06: Qwen2.5-VL dominates document OCR benchmarks; llava is deprecated
+    // 2026-06: qwen3-vl surpasses qwen2.5vl — 32-language OCR, improved document understanding
     private ModelRecommendation recommendVision(List<String> local, List<String> cloudProviders) {
         for (String pattern : List.of(
-                "qwen2.5vl", "qwen2.5-vl",         // #1 OCRBench, document understanding
+                "qwen3-vl", "qwen3vl",              // 2026-06 #1: 32-lang OCR, Ollama available
+                "qwen2.5vl", "qwen2.5-vl",          // solid fallback
                 "gemma3:12b", "gemma3:",             // multimodal, 140+ lang
                 "llama3.2-vision", "llama3.2:11b",  // Meta vision model
                 "llava", "bakllava", "moondream"     // legacy — last resort
@@ -127,7 +129,7 @@ public class LocalModelRecommender {
             String match = findLocal(local, pattern);
             if (match != null) {
                 return new ModelRecommendation("vision", match, "local",
-                        "2026-06 best local vision model for document/resume OCR",
+                        "2026-06 best local vision model — 32-language OCR support",
                         altLocal(local, match));
             }
         }
@@ -161,6 +163,21 @@ public class LocalModelRecommender {
                     "Fast cloud embedding, 1536 dims", List.of());
         }
         return currentRec("embedding", props.getModel().getEmbedding());
+    }
+
+    // 2026-06: glm-ocr (0.9B, OmniDocBench #1 94.62, Korean official) via Ollama
+    // unlimited-ocr (3B, Baidu) better for multi-page but no Ollama — beanllm endpoint
+    private ModelRecommendation recommendOcr(List<String> local) {
+        for (String pattern : List.of("glm-ocr", "deepseek-ocr")) {
+            String match = findLocal(local, pattern);
+            if (match != null) {
+                return new ModelRecommendation("ocr", match, "local",
+                        "2026-06 best dedicated OCR — OmniDocBench #1, Korean supported",
+                        altLocal(local, match));
+            }
+        }
+        return new ModelRecommendation("ocr", "beanllm-paddleocr", "current",
+                "No dedicated OCR model installed — using beanllm PaddleOCR fallback", List.of());
     }
 
     /** findLocal with optional exclusion keyword (e.g. "embed" to skip embedding models). */

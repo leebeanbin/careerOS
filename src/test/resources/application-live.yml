@@ -4,16 +4,16 @@ app:
     beanllm-url: ${BEANLLM_URL:http://localhost:8002}
     model:
       extraction: ${AI_MODEL_EXTRACTION:qwen3:7b}
-      advisor: ${AI_MODEL_ADVISOR:deepseek-r1:32b}
-      embedding: ${AI_EMBED_MODEL:qwen3-embedding:8b}
-      vision: ${AI_MODEL_VISION:qwen2.5vl:7b}
+      advisor: ${AI_MODEL_ADVISOR:qwen3:32b}
+      embedding: ${AI_MODEL_EMBEDDING:qwen3-embedding:8b}
+      vision: ${AI_MODEL_VISION:qwen3-vl:8b}
     timeout-seconds: 60
     local-timeout-seconds: 180
     auto-select-local: false   # explicit control in live tests
     max-retries: 1
   resume:
     ocr:
-      provider: beanllm
+      provider: ${OCR_PROVIDER:glm-ocr}
       language: kor+eng
   security:
     enabled: false

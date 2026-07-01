@@ -3,10 +3,7 @@ package com.careeros.global.ai;
 import com.careeros.global.common.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
@@ -49,5 +46,25 @@ public class AiModelAdminController {
     public ResponseEntity<ApiResponse<Map<String, String>>> applyLocalModels() {
         var applied = autoRouter.apply();
         return ResponseEntity.ok(ApiResponse.success(applied, "applied " + applied.size() + " use case(s)"));
+    }
+
+    /**
+     * POST /api/v1/admin/ai/models/pull?model=glm-ocr
+     * Downloads an Ollama model. Blocks until complete — may take several minutes for large models.
+     */
+    @PostMapping("/models/pull")
+    public ResponseEntity<ApiResponse<String>> pullModel(@RequestParam String model) {
+        modelClient.pullModel(model);
+        return ResponseEntity.ok(ApiResponse.success(model, "pull complete"));
+    }
+
+    /**
+     * DELETE /api/v1/admin/ai/models/{modelName}
+     * Deletes a locally installed Ollama model to free storage.
+     */
+    @DeleteMapping("/models/{modelName}")
+    public ResponseEntity<ApiResponse<String>> deleteModel(@PathVariable String modelName) {
+        modelClient.deleteModel(modelName);
+        return ResponseEntity.ok(ApiResponse.success(modelName, "deleted"));
     }
 }
