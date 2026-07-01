@@ -16,6 +16,7 @@ public class AiProviderProperties {
     private int timeoutSeconds = 30;
     private int localTimeoutSeconds = 120;  // ponytail: AirLLM layer-loading; increase if model is larger
     private int maxRetries = 2;
+    private boolean autoSelectLocal = false;  // if true, applies local model recommendations at startup
     private ModelConfig model = new ModelConfig();
 
     @Getter

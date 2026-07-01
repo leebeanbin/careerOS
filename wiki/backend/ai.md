@@ -9,15 +9,16 @@ This is the Karpathy-style rule for this project: prompts, assumptions, examples
 ```yaml
 app:
   ai:
-    provider: ${AI_PROVIDER:openai}      # openai (or any non-mock value) | mock
-    beanllm-url: ${BEANLLM_URL:http://localhost:8002}
+    provider: ${AI_PROVIDER:openai}            # openai (or any non-mock value) | mock
+    beanllm-url: ${BEANLLM_URL:http://localhost:8002}   # beanllm playground runs on 8000 by default; set env accordingly
     model:
-      extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}   # or airllm/mistral-7b for local
+      extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}
       advisor: ${AI_MODEL_ADVISOR:gpt-4o}
       embedding: text-embedding-3-small
       vision: gpt-4o
     timeout-seconds: 30
-    local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}     # AirLLM layer-loading overhead
+    local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}      # first-run Ollama model loading overhead
+    auto-select-local: ${AI_AUTO_SELECT_LOCAL:false}    # true → apply local model recommendations at startup
     max-retries: 2
 ```
 
@@ -61,21 +62,47 @@ Error mapping:
 
 ## 로컬 LLM — Ollama via beanllm
 
-beanllm의 로컬 LLM 백엔드는 **Ollama**. 설치된 모델은 beanllm이 Ollama daemon에 질의해 확인한다.
+beanllm의 로컬 LLM 백엔드는 **Ollama**. 설치된 모델은 beanllm이 Ollama daemon에 질의해 실제 설치 여부를 확인한다.
 
-### CareerOS 설정
+### 로컬 모델 추가 방법
 
 ```bash
-AI_MODEL_EXTRACTION=phi3:latest   # Ollama에 설치된 모델 이름 그대로
-AI_LOCAL_TIMEOUT=120              # 첫 실행 시 모델 로딩 여유
+# Ollama로 모델 pull (beanllm playground가 자동으로 인식)
+ollama pull phi3:latest
+ollama pull llama3:8b
+ollama pull nomic-embed-text   # 로컬 임베딩용
+
+# 현재 설치된 모델 확인
+ollama list
 ```
 
-`BeanllmAiClient`는 모델 이름이 `airllm/` prefix를 가지면 `local-timeout-seconds`(120s)를 사용한다.  
-그 외 모든 모델(Ollama 포함)은 `timeout-seconds`(30s)를 사용한다.
+beanllm playground UI에서 `POST /api/models/{model_name}/pull` API로 다운로드도 가능.
 
-### 모델 디스커버리
+### 지원 로컬 모델 목록
 
-`GET /api/v1/admin/ai/models` — beanllm에서 설치된 Ollama 모델을 조회하고 use case별 추천을 반환.
+| 모델 | Ollama pull 이름 | 용도 | VRAM | 비고 |
+|---|---|---|---|---|
+| **Phi-3 Mini** | `phi3:latest` / `phi3:mini` | extraction, 빠른 요약 | ~2GB | 경량, 한국어 약간 약함 |
+| **Phi-3 Medium** | `phi3:medium` | extraction, 고품질 | ~8GB | 한국어 개선 |
+| **Qwen2.5 7B** | `qwen2.5:7b` | extraction, 한국어 강 | ~5GB | 한국어 문서 최적 |
+| **Qwen2.5 72B** | `qwen2.5:72b` | advisor, 고품질 추론 | ~42GB | 대형 모델 |
+| **Mistral 7B** | `mistral:7b` | extraction, 일반 추론 | ~4GB | 영어 중심 |
+| **Llama3 8B** | `llama3:8b` | 범용 extraction | ~5GB | Meta 오픈 모델 |
+| **Llama3 70B** | `llama3:70b` | advisor, 장문 분석 | ~42GB | 고품질 추론 |
+| **Llama3.3 70B** | `llama3.3:70b` | advisor, 최신 | ~42GB | 2024년 최신 |
+| **Mixtral 8x7B** | `mixtral:8x7b` | advisor, MoE | ~26GB | 고속 대형 추론 |
+| **Qwen2-VL** | `qwen2vl:7b` | vision (이력서 레이아웃) | ~5GB | 멀티모달 |
+| **LLaVA** | `llava:7b` | vision | ~4GB | 이미지 이해 |
+| **nomic-embed-text** | `nomic-embed-text` | 임베딩 | ~270MB | 로컬 벡터 생성 |
+| **mxbai-embed** | `mxbai-embed-large` | 임베딩, 고품질 | ~670MB | 768차원 |
+| **bge-m3** | `bge-m3` | 임베딩, 다국어 | ~570MB | 한국어 포함 |
+
+> **한국어 이력서 추출 최적 선택**: `qwen2.5:7b` — 한국어 이해 우수, VRAM 5GB.
+> **비용 0 운영**: extraction=`phi3:latest`, embedding=`nomic-embed-text`, advisor는 cloud fallback.
+
+### 모델 디스커버리 API
+
+`GET /api/v1/admin/ai/models` — 읽기 전용. 설치된 모델 + use case별 추천 반환.
 
 ```json
 {
@@ -83,24 +110,59 @@ AI_LOCAL_TIMEOUT=120              # 첫 실행 시 모델 로딩 여유
   "installedLocalModels": ["phi3:latest", "llama3:8b", "nomic-embed-text"],
   "availableCloudProviders": ["openai"],
   "recommendations": [
-    { "useCase": "extraction", "recommendedModel": "phi3:latest", "source": "local", "reason": "...", "alternatives": ["llama3:8b"] },
-    { "useCase": "advisor",    "recommendedModel": "gpt-4o",      "source": "cloud", "reason": "No large local model" },
-    { "useCase": "embedding",  "recommendedModel": "nomic-embed-text", "source": "local", "reason": "Local embedding, no API cost" }
+    { "useCase": "extraction", "recommendedModel": "phi3:latest", "source": "local",
+      "reason": "Small local model, fast structured JSON output", "alternatives": ["llama3:8b"] },
+    { "useCase": "advisor",    "recommendedModel": "gpt-4o",      "source": "cloud",
+      "reason": "No large local model (70b+) installed" },
+    { "useCase": "embedding",  "recommendedModel": "nomic-embed-text", "source": "local",
+      "reason": "Local embedding model — no API cost", "alternatives": [] }
   ],
-  "currentConfig": { "extraction": "gpt-4o-mini", "advisor": "gpt-4o", "embedding": "text-embedding-3-small", "vision": "gpt-4o" }
+  "currentConfig": {
+    "extraction": "gpt-4o-mini", "advisor": "gpt-4o",
+    "embedding": "text-embedding-3-small", "vision": "gpt-4o"
+  }
 }
 ```
 
-beanllm 엔드포인트: `GET /api/config/models` — active provider별 모델 목록 (Ollama는 실제 설치된 모델만 포함).
+beanllm 호출: `GET /api/config/models` — Ollama는 실제 설치된 모델만 포함.
 
 추천 우선순위:
 
 | use case | 로컬 우선 순위 | 클라우드 fallback |
 |---|---|---|
 | extraction | phi3 > qwen2.5 > mistral > llama3:8b | gpt-4o-mini |
-| advisor | llama3:70b > mixtral > qwen2.5:72b | gpt-4o |
-| vision | qwen2vl > llava > moondream | gpt-4o |
-| embedding | nomic-embed-text > mxbai-embed > bge-m3 | text-embedding-3-small |
+| advisor | llama3:70b > llama3.3:70b > mixtral > qwen2.5:72b | gpt-4o |
+| vision | qwen2vl > llava > bakllava > moondream | gpt-4o |
+| embedding | nomic-embed-text > mxbai-embed > all-minilm > bge-m3 | text-embedding-3-small |
+
+### Auto-Routing (Phase 2)
+
+**시작 시 자동 적용 (`auto-select-local=true`)**
+
+```bash
+AI_AUTO_SELECT_LOCAL=true   # beanllm 기동 시 로컬 모델이 있으면 자동 적용
+```
+
+`ApplicationReadyEvent` 시점에 `LocalModelAutoRouter`가 beanllm에 질의하고,  
+`source=local`인 추천을 `AiProviderProperties.ModelConfig`에 즉시 반영한다.  
+beanllm 미응답이면 기존 config 유지 (silent skip).
+
+**수동 트리거 (런타임 적용)**
+
+```bash
+# 서버 재시작 없이 로컬 모델로 전환
+curl -X POST http://localhost:8080/api/v1/admin/ai/models/apply
+
+# 응답: { "data": { "extraction": "phi3:latest", "vision": "qwen2vl:7b" } }
+# 빈 data = beanllm 미응답 또는 설치된 로컬 모델 없음
+```
+
+`POST /api/v1/admin/ai/models/apply`는 `source=local`인 use case만 덮어쓴다.  
+`source=cloud`인 추천(로컬 모델 없음)은 현재 config를 그대로 유지한다.
+
+> **embedding 제외**: `BeanllmEmbeddingClient`가 모델 이름을 per-request로 전달하지 않아  
+> auto-routing이 embedding use case를 변경해도 실제 효과가 없다.  
+> 로컬 임베딩은 beanllm 자체 설정에서 기본 임베딩 모델을 변경해야 한다.
 
 ---
 

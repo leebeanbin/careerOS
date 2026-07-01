@@ -49,6 +49,7 @@ app:
       vision: gpt-4o
     timeout-seconds: 30
     local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}      # AirLLM layer-loading overhead
+    auto-select-local: ${AI_AUTO_SELECT_LOCAL:false}    # true → apply local model recommendations at startup
     max-retries: 2
   queue:
     resume-analysis: queue:resume-analysis
