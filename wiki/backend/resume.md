@@ -2,8 +2,8 @@
 
 ## 도메인 책임
 
-이력서 업로드(PDF), 텍스트 추출, AI 구조화 분석, 활성 이력서 관리, 레이아웃 리뷰.  
-분석 완료 후 `ResumeAnalyzedEvent` → CandidateGraph 업데이트 트리거.
+이력서 업로드(PDF), 텍스트 추출, AI 구조화 분석, 사용자 검토·확정, 활성 이력서 관리, 레이아웃 리뷰.  
+분석 완료(NEEDS_REVIEW) 후 사용자가 `PATCH /profile`로 확정하면 `ResumeAnalyzedEvent` → CandidateGraph 업데이트.
 
 ---
 
@@ -14,7 +14,8 @@
 | POST | `/api/v1/resumes` | **201** | PDF 업로드. `multipart/form-data`, 필드명 `file`. 최대 10MB, PDF only |
 | GET | `/api/v1/resumes` | 200 | 내 이력서 목록 (전체, 정렬: 최신순) |
 | GET | `/api/v1/resumes/{resumeId}` | 200 | 이력서 상세 (소유권 검증) |
-| GET | `/api/v1/resumes/{resumeId}/analysis` | 200 | AI 분석 결과. 미분석 시 빈 결과 반환 |
+| GET | `/api/v1/resumes/{resumeId}/analysis` | 200 | AI 분석 결과. 미분석 시 빈 결과, NEEDS_REVIEW 시 draft 반환 |
+| PATCH | `/api/v1/resumes/{resumeId}/profile` | 200 | 사용자 검토 확정. NEEDS_REVIEW 상태만 가능. 확정 후 ANALYZED 전환 |
 | PATCH | `/api/v1/resumes/{resumeId}/active` | 200 | 활성 이력서 지정 (ANALYZED 상태만 가능) |
 | DELETE | `/api/v1/resumes/{resumeId}` | **204** | 이력서 삭제. 활성 이력서는 삭제 불가 |
 | GET | `/api/v1/resumes/{resumeId}/download` | 200 | PDF 원본 다운로드 (Content-Disposition: attachment) |
@@ -47,11 +48,37 @@ ResumeAnalysisWorker  (@Scheduled fixedDelay=1000ms)
      → FileStorage.retrieve(storagePath) → PdfTextExtractor
        [빈 텍스트면 OcrTextExtractor 폴백]
      → AiStructuredExtractor.analyzeResume(text)
-     → ResumeAnalysisValidator.validate(result)  [스키마 검증]
-     → resume.markAnalyzed(result)  [status=ANALYZED]
-     → publishEvent(ResumeAnalyzedEvent)
-  [예외 시: resume.markFailed() + publishEvent(ResumeAnalysisFailedEvent) + nack]
+         (basics + skills + workExperiences + educations + projects + warnings)
+     → ResumeAnalysisValidator.validate(result)
+         [basics null/name blank → RESUME_ANALYSIS_FAILED C008]
+     → resume.markNeedsReview(result)  [status=NEEDS_REVIEW, draft 저장]
+     ※ ResumeAnalyzedEvent는 이 시점에 발행하지 않음
+  [예외 시: resume.markFailed() + publishEvent(ResumeAnalysisFailedEvent)]
   → redisQueueConsumer.ack(queueKey, raw)
+```
+
+### 사용자 확정(confirm) 플로우
+
+```
+PATCH /{resumeId}/profile  [RequestBody: ProfileUpdateRequest]
+  → getByIdOrThrow + assertOwnership(userId)
+  → resume.confirm(updated)  [NEEDS_REVIEW 아니면 DomainException C003 422]
+      status: NEEDS_REVIEW → ANALYZED
+  → resumeRepository.save()
+  → publishEvent(ResumeAnalyzedEvent)  ← 이 시점에 발행
+      → ResumeEventListener.onResumeAnalyzed (AFTER_COMMIT)
+          → Redis 큐 → CandidateGraphBuilder.rebuild()
+  → 응답: 200 AnalysisResponse {resumeId, status=ANALYZED, basics, skills, ...}
+```
+
+**ProfileUpdateRequest 구조:**
+```json
+{
+  "basics": { "name": "홍길동", "email": "hong@example.com", "phone": "...", "summary": "...", "targetRole": "...", "links": [] },
+  "workExperiences": [{ "companyName": "...", "title": "...", "startDate": "YYYY-MM", "endDate": "YYYY-MM", "description": "...", "skills": [] }],
+  "educations": [{ "institution": "...", "degree": "...", "major": "...", "graduationDate": "YYYY-MM" }],
+  "projects": [{ "name": "...", "description": "...", "skills": [] }]
+}
 ```
 
 ### setActive 플로우
@@ -123,7 +150,9 @@ DELETE /{resumeId}
 | 원본 텍스트 로깅 | 금지 (PII 포함 가능) — 현재 로깅 코드 없음 ✅ |
 | 파일 유형 검증 | contentType 검사 (PDF only) + 크기 검사 (10MB) ✅ |
 | 분석 중 상태 덮어쓰기 | `startAnalysis()` 먼저 저장 후 분석 — 분산 락으로 중복 방지 ✅ |
+| confirm 소유권 검증 | `confirmProfile()` 내 `assertOwnership()` 호출 ✅ |
 | 활성 이력서 보호 | 활성 이력서 삭제 시 C003 422 반환 ✅ |
+| NEEDS_REVIEW에서 activate 방지 | `activate()` → `isAnalyzed()` 체크 — NEEDS_REVIEW는 통과 불가 ✅ |
 
 ---
 
@@ -131,13 +160,17 @@ DELETE /{resumeId}
 
 | 테스트 클래스 | 유형 | 커버 시나리오 |
 |--------------|------|--------------|
-| `ResumeControllerTest` | WebMvcTest | upload 201, upload 빈파일 400, upload 대용량 400, list 200, getDetail 200, getDetail 타인 403, getAnalysis 200, setActive 200, setActive 미분석 422, deleteResume 204, deleteResume 활성 422, layoutReview 200, layoutReview 타인 403, layoutReview 없음 404 |
-| `ResumeServiceTest` | Unit | uploadResume, list, getDetail, getAnalysis, setActive, deleteResume, validateFile 분기 |
-| `ResumeAnalysisServiceTest` | Unit | analyze 성공, analyze AI실패, analyze 텍스트추출실패, analyze 검증실패 |
+| `ResumeControllerTest` | WebMvcTest | upload 201/400, list 200, getDetail 200/403, getAnalysis 200, confirmProfile 200/403/422, setActive 200/422, deleteResume 204/422, layoutReview 200/403/404 |
+| `ResumeServiceTest` | Unit | uploadResume, setActive, confirmProfile 성공/소유권실패/상태불일치 |
+| `ResumeAnalysisServiceTest` | Unit | analyze→NEEDS_REVIEW 확인, AI실패→FAILED, ResumeAnalyzedEvent 미발행 확인 |
+| `ResumeAnalysisResultTest` | Unit | Basics record 생성, links null 기본값, WorkExperience.description, stub() basics 포함 |
+| `ResumeTest` | Unit | markNeedsReview, confirm NEEDS_REVIEW→ANALYZED, confirm 잘못된 상태 C003, activate NEEDS_REVIEW 차단 |
+| `ResumeExtractionSchemaTest` | Unit | SCHEMA basics 포함 검증, REQUIRED_KEYS "basics" 포함 |
+| `ResumeAnalysisValidatorTest` | Unit | validateRawJson basics 누락 C008, validate basics null/name blank C008 |
 | `ResumeLayoutReviewServiceTest` | Unit | review 성공, review 소유권 실패 |
 | `OcrTextExtractorTest` | Unit | extract 정상, extract 빈결과 |
 | `PdfTextExtractorTest` | Unit | extract 정상, extract 빈결과 |
-| `ResumeEventListenerTest` | Unit | onResumeUploaded Redis 큐잉 성공, onResumeUploaded 직렬화 실패 시 예외 미전파 |
+| `ResumeEventListenerTest` | Unit | onResumeUploaded Redis 큐잉 성공, 직렬화 실패 시 예외 미전파 |
 
 ### 커버리지 갭
 
@@ -155,3 +188,4 @@ DELETE /{resumeId}
 | 1 | DLQ 없음 — nack 시 무한 재시도 가능 | 영구 실패 메시지 큐 누적 | 재시도 카운터 헤더 + Dead Letter Queue 도입 |
 | 2 | 분석 락 leaseTime=30s | 30초 초과 분석 시 중복 실행 | leaseTime을 AI 타임아웃(30s) + 여유(10s) 기준으로 설정 |
 | 3 | OCR 텍스트 추출 실패 무처리 | 이미지 PDF 분석 불가 | OcrTextExtractor 실패 시 명시적 DomainException 발행 |
+| 4 | NEEDS_REVIEW 영구 미확정 케이스 | 사용자가 `/profile` 미호출 시 CandidateGraph 미갱신 | 알림(Notification) 또는 TTL 기반 자동 확정 정책 검토 |
