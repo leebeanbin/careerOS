@@ -1,18 +1,30 @@
 package com.careeros.domain.resume.service;
 
+import com.careeros.global.ai.AiProviderProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import net.sourceforge.tess4j.Tesseract;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.textract.TextractClient;
 import software.amazon.awssdk.services.textract.model.*;
 
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -20,23 +32,22 @@ import java.util.stream.Collectors;
  * OCR fallback for scanned/image-based PDFs where PDFBox yields no text.
  *
  * Providers:
- *   tesseract (default) — uses local Tesseract binary; requires tesseract-ocr installed on the host.
- *   textract            — delegates to AWS Textract; uses the ambient AWS credential chain.
+ *   beanllm   (default) — renders each PDF page to PNG then POST /api/ocr/recognize
+ *   tesseract            — uses local Tesseract binary (tess4j)
+ *   textract             — delegates to AWS Textract
  *
  * Config:
- *   app.resume.ocr.provider        = tesseract | textract  (default: tesseract)
- *   app.resume.ocr.language        = eng+kor               (default: eng+kor, Tesseract only)
- *   app.resume.ocr.tesseract.data-path = /usr/share/tessdata (default: system default)
- *   app.resume.ocr.textract.region = us-east-1             (default: us-east-1, Textract only)
+ *   app.resume.ocr.provider   = beanllm | tesseract | textract  (default: beanllm)
+ *   app.resume.ocr.language   = kor+eng                          (default: kor+eng)
  */
 @Component
 @Slf4j
 public class OcrTextExtractor {
 
-    @Value("${app.resume.ocr.provider:tesseract}")
+    @Value("${app.resume.ocr.provider:beanllm}")
     private String provider;
 
-    @Value("${app.resume.ocr.language:eng+kor}")
+    @Value("${app.resume.ocr.language:kor+eng}")
     private String language;
 
     @Value("${app.resume.ocr.tesseract.data-path:}")
@@ -45,12 +56,78 @@ public class OcrTextExtractor {
     @Value("${app.resume.ocr.textract.region:us-east-1}")
     private String textractRegion;
 
+    private final RestClient beanllmClient;
+    private final ObjectMapper objectMapper;
+
+    public OcrTextExtractor(AiProviderProperties props, ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        int timeoutMs = props.getLocalTimeoutSeconds() * 1000;
+        factory.setConnectTimeout(timeoutMs);
+        factory.setReadTimeout(timeoutMs);
+        this.beanllmClient = RestClient.builder()
+                .baseUrl(props.getBeanllmUrl())
+                .requestFactory(factory)
+                .build();
+    }
+
     public String extract(byte[] pdfBytes) {
         if (pdfBytes == null || pdfBytes.length == 0) return "";
         return switch (provider) {
             case "textract" -> extractWithTextract(pdfBytes);
-            default -> extractWithTesseract(pdfBytes);
+            case "tesseract" -> extractWithTesseract(pdfBytes);
+            default -> extractWithBeanllm(pdfBytes);
         };
+    }
+
+    /**
+     * Renders each PDF page to a PNG at 200 DPI and sends it to beanllm's
+     * POST /api/ocr/recognize (multipart image upload). Pages are concatenated.
+     */
+    private String extractWithBeanllm(byte[] pdfBytes) {
+        try (PDDocument doc = Loader.loadPDF(pdfBytes)) {
+            PDFRenderer renderer = new PDFRenderer(doc);
+            StringBuilder sb = new StringBuilder();
+
+            for (int page = 0; page < doc.getNumberOfPages(); page++) {
+                BufferedImage img = renderer.renderImageWithDPI(page, 200);
+                ByteArrayOutputStream imgOut = new ByteArrayOutputStream();
+                ImageIO.write(img, "png", imgOut);
+
+                String pageText = ocrPage(imgOut.toByteArray(), page);
+                if (!pageText.isBlank()) sb.append(pageText).append("\n");
+            }
+
+            String result = sb.toString().strip();
+            log.debug("beanllm OCR {} chars from {} pages", result.length(), doc.getNumberOfPages());
+            return result;
+        } catch (Exception e) {
+            log.warn("beanllm OCR failed, returning empty: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    private String ocrPage(byte[] pngBytes, int pageIndex) {
+        try {
+            HttpHeaders fileHeaders = new HttpHeaders();
+            fileHeaders.setContentType(MediaType.IMAGE_PNG);
+
+            MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+            form.add("file", new HttpEntity<>(pngBytes, fileHeaders));
+
+            String responseBody = beanllmClient.post()
+                    .uri("/api/ocr/recognize?engine=paddleocr&language=auto")
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(form)
+                    .retrieve()
+                    .body(String.class);
+
+            BeanllmOcrResponse resp = objectMapper.readValue(responseBody, BeanllmOcrResponse.class);
+            return resp.text() != null ? resp.text() : "";
+        } catch (Exception e) {
+            log.warn("beanllm OCR page {} failed: {}", pageIndex, e.getMessage());
+            return "";
+        }
     }
 
     private String extractWithTesseract(byte[] pdfBytes) {
@@ -108,4 +185,11 @@ public class OcrTextExtractor {
             return "";
         }
     }
+
+    // ponytail: matches beanllm OCRResponse — text is the only field we use
+    private record BeanllmOcrResponse(
+            String text,
+            float confidence,
+            @JsonProperty("word_count") int wordCount
+    ) {}
 }

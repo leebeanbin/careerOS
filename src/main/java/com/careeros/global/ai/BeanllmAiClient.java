@@ -20,18 +20,28 @@ import org.springframework.web.client.RestClient;
 public class BeanllmAiClient implements AiClient {
 
     private final RestClient restClient;
+    private final RestClient localRestClient;  // ponytail: separate client for airllm/ models — higher timeout, no retry overhead
     private final ObjectMapper objectMapper;
 
     public BeanllmAiClient(AiProviderProperties props, ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+        String baseUrl = props.getBeanllmUrl();
+
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         int timeoutMs = props.getTimeoutSeconds() * 1000;
         factory.setConnectTimeout(timeoutMs);
         factory.setReadTimeout(timeoutMs);
-        this.restClient = RestClient.builder()
-                .baseUrl(props.getBeanllmUrl())
-                .requestFactory(factory)
-                .build();
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+
+        SimpleClientHttpRequestFactory localFactory = new SimpleClientHttpRequestFactory();
+        int localTimeoutMs = props.getLocalTimeoutSeconds() * 1000;
+        localFactory.setConnectTimeout(localTimeoutMs);
+        localFactory.setReadTimeout(localTimeoutMs);
+        this.localRestClient = RestClient.builder().baseUrl(baseUrl).requestFactory(localFactory).build();
+    }
+
+    private RestClient clientFor(String model) {
+        return model != null && model.startsWith("airllm/") ? localRestClient : restClient;
     }
 
     @Override
@@ -49,7 +59,7 @@ public class BeanllmAiClient implements AiClient {
     private AiClientResponse doCall(BeanllmRequest request, String useCase) {
         try {
             String body = objectMapper.writeValueAsString(request);
-            String responseBody = restClient.post()
+            String responseBody = clientFor(request.model()).post()
                     .uri("/ai/complete")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)

@@ -14,6 +14,7 @@ public class AiProviderProperties {
     private String provider = "openai";
     private String beanllmUrl = "http://localhost:8002";
     private int timeoutSeconds = 30;
+    private int localTimeoutSeconds = 120;  // ponytail: AirLLM layer-loading; increase if model is larger
     private int maxRetries = 2;
     private ModelConfig model = new ModelConfig();
 

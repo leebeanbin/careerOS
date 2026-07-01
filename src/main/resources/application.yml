@@ -43,11 +43,12 @@ app:
     provider: ${AI_PROVIDER:openai}
     beanllm-url: ${BEANLLM_URL:http://localhost:8002}
     model:
-      extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}
+      extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}   # or airllm/mistral-7b for local inference
       advisor: ${AI_MODEL_ADVISOR:gpt-4o}
       embedding: text-embedding-3-small
       vision: gpt-4o
     timeout-seconds: 30
+    local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}      # AirLLM layer-loading overhead
     max-retries: 2
   queue:
     resume-analysis: queue:resume-analysis
@@ -55,6 +56,10 @@ app:
     github-sync: queue:github-sync
     match-recalculation: queue:match-recalculation
     advisor-report: queue:advisor-report
+  resume:
+    ocr:
+      provider: ${OCR_PROVIDER:beanllm}    # beanllm | tesseract | textract
+      language: ${OCR_LANGUAGE:kor+eng}
   storage:
     type: local
     local-base-path: /tmp/careeros/uploads
@@ -83,13 +88,6 @@ app:
     budget:
       resume-extraction: ${HARNESS_BUDGET_RESUME:8000}
       github-readme: ${HARNESS_BUDGET_GITHUB:2000}
-  dinobot:
-    base-url: ${DINOBOT_BASE_URL:http://localhost:8001}
-    webhook-secret: ${DINOBOT_WEBHOOK_SECRET:}
-  telegram:
-    enabled: ${TELEGRAM_ENABLED:false}
-    bot-token: ${TELEGRAM_BOT_TOKEN:}
-    chat-id: ${TELEGRAM_CHAT_ID:}
   digest:
     scheduler:
       enabled: ${DIGEST_SCHEDULER_ENABLED:false}

@@ -1,5 +1,7 @@
 package com.careeros.domain.resume.service;
 
+import com.careeros.global.ai.AiProviderProperties;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -7,7 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class OcrTextExtractorTest {
 
-    OcrTextExtractor extractor = new OcrTextExtractor();
+    AiProviderProperties props = new AiProviderProperties();
+    OcrTextExtractor extractor = new OcrTextExtractor(props, new ObjectMapper());
 
     @Test
     void extract_nullBytes_returnsEmpty() {
@@ -21,34 +24,28 @@ class OcrTextExtractorTest {
 
     @Test
     void extract_tesseractProvider_withoutNativeLib_returnsEmptyGracefully() {
-        // When Tesseract native binary is not installed, UnsatisfiedLinkError is swallowed.
         ReflectionTestUtils.setField(extractor, "provider", "tesseract");
         ReflectionTestUtils.setField(extractor, "language", "eng+kor");
         ReflectionTestUtils.setField(extractor, "tessDataPath", "");
         ReflectionTestUtils.setField(extractor, "textractRegion", "us-east-1");
 
-        // A minimal valid PDF (won't have extractable image text, or Tesseract is absent)
-        byte[] validButTextlessPdf = buildMinimalPdf();
+        String result = extractor.extract(buildMinimalPdf());
 
-        String result = extractor.extract(validButTextlessPdf);
-
-        // Must not throw; returns empty or blank
         assertThat(result).isNotNull();
     }
 
     @Test
-    void extract_unknownProvider_fallsBackToTesseract() {
-        ReflectionTestUtils.setField(extractor, "provider", "unknown-provider");
-        ReflectionTestUtils.setField(extractor, "language", "eng");
-        ReflectionTestUtils.setField(extractor, "tessDataPath", "");
-        ReflectionTestUtils.setField(extractor, "textractRegion", "us-east-1");
+    void extract_beanllmProvider_withoutServer_returnsEmpty() {
+        // beanllm is the default; if server is not available it swallows the error
+        ReflectionTestUtils.setField(extractor, "provider", "beanllm");
+        ReflectionTestUtils.setField(extractor, "language", "kor+eng");
 
-        // Unknown provider → switch default → Tesseract path → swallows UnsatisfiedLinkError
-        assertThat(extractor.extract(buildMinimalPdf())).isNotNull();
+        String result = extractor.extract(buildMinimalPdf());
+
+        assertThat(result).isNotNull();
     }
 
     private byte[] buildMinimalPdf() {
-        // Minimal valid PDF 1.4 structure (no content, just structure)
         String pdf = """
                 %PDF-1.4
                 1 0 obj
