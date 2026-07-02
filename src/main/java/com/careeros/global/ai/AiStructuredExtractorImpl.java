@@ -270,6 +270,9 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             - EVIDENCE_GAP: candidate claims the skill on resume but no GitHub proof exists (evidenceScore < 2)
             - DEPTH_GAP: GitHub shows keyword mentions only, no real implementation evidence
             - MARKET_GAP: skill is required by 3+ job postings in their matches
+            - ROLE_FIT_GAP: portfolio narrative does not match the target role
+            - EXECUTION_GAP: projects lack tests or run instructions, hard to verify
+            - DOCUMENTATION_GAP: missing API docs, ERD, or architecture documentation
             Keep each narrative under 30 words. List at most 5 recommended jobs, 5 missing skills, 3 next actions.
             """;
 

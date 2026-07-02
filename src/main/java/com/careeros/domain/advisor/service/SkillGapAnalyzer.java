@@ -71,6 +71,26 @@ public class SkillGapAnalyzer {
                         GapType.DEPTH_GAP))
                 .forEach(marketAndSkillGaps::add);
 
+        // 4. GitHub connected but structural evidence missing → EXECUTION_GAP / DOCUMENTATION_GAP
+        //    "Testing" and "API Documentation" are emitted by TestCodeAnalyzer/StructureAnalyzer,
+        //    so their absence on a GitHub-connected profile is a deterministic signal.
+        boolean githubConnected = candidateSkills.stream()
+                .anyMatch(s -> s.getEvidenceSet() != null && s.getEvidenceSet().getSources() != null
+                        && s.getEvidenceSet().getSources().stream()
+                                .anyMatch(e -> e.getSource() == EvidenceSource.GITHUB));
+        if (githubConnected) {
+            if (!candidateSkillNames.contains("testing")) {
+                marketAndSkillGaps.add(SkillGap.of("Testing", 1,
+                        "GitHub 레포지토리에서 테스트 코드가 확인되지 않아 실행 검증 신뢰도가 낮습니다.",
+                        GapType.EXECUTION_GAP));
+            }
+            if (!candidateSkillNames.contains("api documentation")) {
+                marketAndSkillGaps.add(SkillGap.of("API Documentation", 1,
+                        "API 문서(OpenAPI/Swagger) 증거가 없어 설계 설명력이 부족해 보입니다.",
+                        GapType.DOCUMENTATION_GAP));
+            }
+        }
+
         return marketAndSkillGaps;
     }
 

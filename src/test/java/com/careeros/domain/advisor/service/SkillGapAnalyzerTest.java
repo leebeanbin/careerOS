@@ -152,4 +152,48 @@ class SkillGapAnalyzerTest {
         assertThat(gaps).anyMatch(g -> g.getSkillName().equals("Kubernetes") &&
                 g.getGapTypeOrDefault() == GapType.DEPTH_GAP);
     }
+
+    @Test
+    void analyze_githubConnectedWithoutTestEvidence_addsExecutionAndDocumentationGaps() {
+        SkillEvidence github = SkillEvidence.fromGithub("my-repo", EvidenceStrength.STRONG);
+        CandidateSkill javaSkill = CandidateSkill.of("Java", 0.8, EvidenceStrength.STRONG,
+                EvidenceSet.of(List.of(github)));
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        graph.applyAnalysis(List.of(javaSkill), List.of(), List.of(), "BACKEND_ENGINEER");
+
+        List<SkillGap> gaps = analyzer.analyze(graph, List.of());
+
+        assertThat(gaps).anyMatch(g -> g.getSkillName().equals("Testing") &&
+                g.getGapTypeOrDefault() == GapType.EXECUTION_GAP);
+        assertThat(gaps).anyMatch(g -> g.getSkillName().equals("API Documentation") &&
+                g.getGapTypeOrDefault() == GapType.DOCUMENTATION_GAP);
+    }
+
+    @Test
+    void analyze_githubConnectedWithTestEvidence_noExecutionGap() {
+        SkillEvidence github = SkillEvidence.fromGithub("my-repo", EvidenceStrength.STRONG);
+        CandidateSkill testing = CandidateSkill.of("Testing", 0.8, EvidenceStrength.STRONG,
+                EvidenceSet.of(List.of(github)));
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        graph.applyAnalysis(List.of(testing), List.of(), List.of(), "BACKEND_ENGINEER");
+
+        List<SkillGap> gaps = analyzer.analyze(graph, List.of());
+
+        assertThat(gaps).noneMatch(g -> g.getGapTypeOrDefault() == GapType.EXECUTION_GAP);
+    }
+
+    @Test
+    void analyze_resumeOnlyProfile_noStructuralGaps() {
+        // No GitHub connection — absence of test evidence proves nothing
+        SkillEvidence resume = SkillEvidence.fromResume("excerpt", EvidenceStrength.MODERATE);
+        CandidateSkill javaSkill = CandidateSkill.of("Java", 0.8, EvidenceStrength.MODERATE,
+                EvidenceSet.of(List.of(resume)));
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        graph.applyAnalysis(List.of(javaSkill), List.of(), List.of(), "BACKEND_ENGINEER");
+
+        List<SkillGap> gaps = analyzer.analyze(graph, List.of());
+
+        assertThat(gaps).noneMatch(g -> g.getGapTypeOrDefault() == GapType.EXECUTION_GAP
+                || g.getGapTypeOrDefault() == GapType.DOCUMENTATION_GAP);
+    }
 }

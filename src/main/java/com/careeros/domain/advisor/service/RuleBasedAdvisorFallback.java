@@ -62,6 +62,9 @@ public class RuleBasedAdvisorFallback {
             case SKILL_GAP -> name + " 학습이 추천됩니다.";
             case EVIDENCE_GAP -> name + " 사용 프로젝트를 GitHub에 공개해 증거를 보강하세요.";
             case DEPTH_GAP -> name + "을(를) 실제로 구현하는 프로젝트로 깊이를 증명하세요.";
+            case ROLE_FIT_GAP -> "목표 직무에 맞게 " + name + " 중심으로 포트폴리오 서사를 재구성하세요.";
+            case EXECUTION_GAP -> "테스트 코드와 실행 방법 문서를 추가해 검증 가능성을 높이세요.";
+            case DOCUMENTATION_GAP -> "API 문서(OpenAPI/Swagger)와 아키텍처 문서를 추가하세요.";
         };
     }
 
