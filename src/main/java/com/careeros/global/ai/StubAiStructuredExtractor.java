@@ -44,6 +44,8 @@ public class StubAiStructuredExtractor implements AiStructuredExtractor {
                 "스텁 어드바이저 리포트입니다.",
                 List.of(),
                 List.of(),
+                List.of(),
+                List.of(),
                 List.of()
         );
     }

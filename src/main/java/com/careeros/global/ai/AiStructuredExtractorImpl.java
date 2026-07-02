@@ -298,6 +298,13 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
               ],
               "nextActions": [
                 {"priority":"HIGH","type":"SKILL_GAP","description":"Learn Kubernetes basics","skillName":"Kubernetes"}
+              ],
+              "resumeSuggestions": [
+                {"section":"workExperience","current":"Redis를 활용한 캐싱 구현","improved":"Redis 캐싱으로 조회 응답시간 40% 개선 (TTL 전략 및 cache-aside 패턴 적용)","reason":"성능 수치와 설계 근거를 추가해 증거력을 높임"}
+              ],
+              "learningRoadmap": [
+                {"week":1,"focus":"Kubernetes 기초","actions":["로컬 minikube 클러스터 구성","기존 프로젝트 Deployment 매니페스트 작성"]},
+                {"week":2,"focus":"CI/CD 연결","actions":["GitHub Actions로 이미지 빌드/푸시","k8s 배포 자동화"]}
               ]
             }
             The candidate profile input contains:
@@ -317,6 +324,10 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             - ROLE_FIT_GAP: portfolio narrative does not match the target role
             - EXECUTION_GAP: projects lack tests or run instructions, hard to verify
             - DOCUMENTATION_GAP: missing API docs, ERD, or architecture documentation
+            resumeSuggestions: rewrite 2-3 weak resume sentences using the experiences[] descriptions.
+            Each "improved" version must add measurable outcomes or design reasoning — never invent facts
+            not present in the profile; if no numbers exist, suggest documenting them instead.
+            learningRoadmap: a 2-4 week plan targeting the top missing skills, 2-3 concrete actions per week.
             Keep each narrative under 30 words. List at most 5 recommended jobs, 5 missing skills, 3 next actions.
             """;
 

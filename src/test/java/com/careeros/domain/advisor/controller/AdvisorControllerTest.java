@@ -108,7 +108,7 @@ class AdvisorControllerTest {
     void getReport_found_returns200() throws Exception {
         AdvisorDto.ReportDetailResponse detail = new AdvisorDto.ReportDetailResponse(
                 "rep-1", "Backend Expert", "Great Java skills.",
-                List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 ReportType.AI, ReportStatus.READY, LocalDateTime.now()
         );
         when(advisorService.getReport(1L, "rep-1")).thenReturn(detail);

@@ -30,7 +30,12 @@ public class AdvisorReport {
     private List<RecommendedJob> applyNowList;
     private List<SkillGap> missingSkills;
     private List<NextAction> nextActions;
+    private List<ResumeSuggestion> resumeSuggestions;  // AI-only: rewrite proposals
+    private List<RoadmapWeek> learningRoadmap;         // AI-only: 2-4 week plan
     private ReportType reportType;
+
+    public record ResumeSuggestion(String section, String current, String improved, String reason) {}
+    public record RoadmapWeek(int week, String focus, List<String> actions) {}
     private ReportStatus status;
     private String triggerReason;
     private LocalDateTime createdAt;
@@ -59,6 +64,12 @@ public class AdvisorReport {
         this.reportType = reportType;
         this.status = ReportStatus.READY;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    /** AI-generated extras — separate from complete() so the rule-based fallback stays unchanged. */
+    public void applyGeneration(List<ResumeSuggestion> resumeSuggestions, List<RoadmapWeek> learningRoadmap) {
+        this.resumeSuggestions = resumeSuggestions != null ? resumeSuggestions : List.of();
+        this.learningRoadmap = learningRoadmap != null ? learningRoadmap : List.of();
     }
 
     public void fail() {

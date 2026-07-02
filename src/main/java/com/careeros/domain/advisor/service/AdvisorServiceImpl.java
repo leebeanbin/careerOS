@@ -141,8 +141,21 @@ public class AdvisorServiceImpl implements AdvisorService {
                 r.getId(), r.getHeadline(), r.getSummary(),
                 mapRecommended(r.getRecommendedJobs()), mapRecommended(r.getApplyNowList()),
                 mapGaps(r.getMissingSkills()), mapActions(r.getNextActions()),
+                mapSuggestions(r.getResumeSuggestions()), mapRoadmap(r.getLearningRoadmap()),
                 r.getReportType(), r.getStatus(), r.getCreatedAt()
         );
+    }
+
+    private List<AdvisorDto.ResumeSuggestionItem> mapSuggestions(List<AdvisorReport.ResumeSuggestion> list) {
+        if (list == null) return List.of();
+        return list.stream().map(s -> new AdvisorDto.ResumeSuggestionItem(
+                s.section(), s.current(), s.improved(), s.reason())).toList();
+    }
+
+    private List<AdvisorDto.RoadmapWeekItem> mapRoadmap(List<AdvisorReport.RoadmapWeek> list) {
+        if (list == null) return List.of();
+        return list.stream().map(w -> new AdvisorDto.RoadmapWeekItem(
+                w.week(), w.focus(), w.actions())).toList();
     }
 
     private AdvisorDto.DashboardResponse toResponse(AdvisorReport r) {

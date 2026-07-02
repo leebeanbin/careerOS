@@ -35,6 +35,10 @@ public class AdvisorDto {
 
     public record NextActionItem(String priority, String type, String description, String skillName) {}
 
+    public record ResumeSuggestionItem(String section, String current, String improved, String reason) {}
+
+    public record RoadmapWeekItem(int week, String focus, List<String> actions) {}
+
     public record ReportListResponse(
             List<ReportSummary> reports, String nextCursor, boolean hasNext
     ) {}
@@ -49,6 +53,8 @@ public class AdvisorDto {
             List<RecommendedJobItem> applyNowList,
             List<SkillGapItem> missingSkills,
             List<NextActionItem> nextActions,
+            List<ResumeSuggestionItem> resumeSuggestions,
+            List<RoadmapWeekItem> learningRoadmap,
             ReportType reportType,
             ReportStatus status,
             LocalDateTime createdAt

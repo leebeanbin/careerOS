@@ -65,6 +65,7 @@ public class AdvisorReportGenerator {
 
             report.complete(payload.headline(), payload.summary(),
                     recommended, applyNow, gaps, actions, ReportType.AI);
+            report.applyGeneration(mapResumeSuggestions(payload), mapRoadmap(payload));
             return true;
         } catch (AiCallException e) {
             log.warn("AI advisor report call failed: {}", e.getMessage());
@@ -107,6 +108,21 @@ public class AdvisorReportGenerator {
                 .collect(Collectors.groupingBy(
                         GithubRepositoryAnalysis.RubricScore::category,
                         Collectors.averagingInt(GithubRepositoryAnalysis.RubricScore::score)));
+    }
+
+    private List<AdvisorReport.ResumeSuggestion> mapResumeSuggestions(AdvisorReportPayload payload) {
+        if (payload.resumeSuggestions() == null) return List.of();
+        return payload.resumeSuggestions().stream()
+                .map(s -> new AdvisorReport.ResumeSuggestion(s.section(), s.current(), s.improved(), s.reason()))
+                .toList();
+    }
+
+    private List<AdvisorReport.RoadmapWeek> mapRoadmap(AdvisorReportPayload payload) {
+        if (payload.learningRoadmap() == null) return List.of();
+        return payload.learningRoadmap().stream()
+                .map(w -> new AdvisorReport.RoadmapWeek(w.week(), w.focus(),
+                        w.actions() != null ? w.actions() : List.of()))
+                .toList();
     }
 
     private GapType parseGapType(String raw) {
