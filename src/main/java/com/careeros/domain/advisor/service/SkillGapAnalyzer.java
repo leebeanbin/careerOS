@@ -6,6 +6,7 @@ import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.entity.CandidateSkill;
 import com.careeros.domain.candidate.entity.EvidenceSource;
 import com.careeros.domain.candidate.entity.EvidenceStrength;
+import com.careeros.domain.candidate.entity.SkillEvidence;
 import com.careeros.domain.match.entity.Match;
 import com.careeros.domain.match.entity.MatchExplanation;
 import org.springframework.stereotype.Component;
@@ -79,14 +80,14 @@ public class SkillGapAnalyzer {
 
     private boolean hasResumeOnly(CandidateSkill skill) {
         if (skill.getEvidenceSet() == null) return false;
-        List<com.careeros.domain.candidate.entity.SkillEvidence> sources = skill.getEvidenceSet().getSources();
+        List<SkillEvidence> sources = skill.getEvidenceSet().getSources();
         if (sources == null || sources.isEmpty()) return false;
         return sources.stream().allMatch(e -> e.getSource() == EvidenceSource.RESUME);
     }
 
     private boolean hasGithubWeakOnly(CandidateSkill skill) {
         if (skill.getEvidenceSet() == null) return false;
-        List<com.careeros.domain.candidate.entity.SkillEvidence> sources = skill.getEvidenceSet().getSources();
+        List<SkillEvidence> sources = skill.getEvidenceSet().getSources();
         if (sources == null || sources.isEmpty()) return false;
         boolean hasGithub = sources.stream().anyMatch(e -> e.getSource() == EvidenceSource.GITHUB);
         if (!hasGithub) return false;

@@ -45,13 +45,6 @@ public class GithubRepositoryAnalysis {
         return r;
     }
 
-    public void markAnalyzed(List<String> skills, String contentHash) {
-        this.skills = skills;
-        this.contentHash = contentHash;
-        this.analysisStatus = AnalysisStatus.ANALYZED;
-        this.analyzedAt = LocalDateTime.now();
-    }
-
     public void markAnalyzed(Map<String, EvidenceStrength> strengthBySkill, String contentHash) {
         this.skills = List.copyOf(strengthBySkill.keySet());
         this.skillStrengths = strengthBySkill.entrySet().stream()

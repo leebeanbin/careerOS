@@ -31,10 +31,8 @@ public class AiGithubEvidenceExtractor implements RepositoryFileAnalyzer {
         List<String> skills = aiExtractor.extractGithubSkills(combinedContent);
         if (skills.isEmpty()) return List.of();
 
-        // Determine strength per skill without extra AI calls
-        String lowerCombined = combinedContent.toLowerCase();
         return skills.stream()
-                .map(skill -> new SkillFinding(skill, inferStrength(skill, files, lowerCombined)))
+                .map(skill -> new SkillFinding(skill, inferStrength(skill, files)))
                 .toList();
     }
 
@@ -48,7 +46,7 @@ public class AiGithubEvidenceExtractor implements RepositoryFileAnalyzer {
         return sb.toString().strip();
     }
 
-    private EvidenceStrength inferStrength(String skill, List<GithubRepositoryFile> files, String lowerCombined) {
+    private EvidenceStrength inferStrength(String skill, List<GithubRepositoryFile> files) {
         String lowerSkill = skill.toLowerCase();
         // Config files (build.gradle, Dockerfile, etc.) → MODERATE
         boolean inConfigFile = files.stream()

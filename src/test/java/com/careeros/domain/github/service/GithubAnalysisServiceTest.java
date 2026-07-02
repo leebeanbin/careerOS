@@ -21,6 +21,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -112,7 +113,7 @@ class GithubAnalysisServiceTest {
         GithubRepositoryAnalysis existing = GithubRepositoryAnalysis.create(1L, "99", "stable-repo", "user/stable-repo");
         // pre-set contentHash to match what computeContentHash would return for "abc123"
         // We'll use force=false and verify it skips when hash matches
-        existing.markAnalyzed(List.of("Java"), computeHashOf("abc123"));
+        existing.markAnalyzed(Map.of("Java", EvidenceStrength.MODERATE), computeHashOf("abc123"));
 
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
@@ -133,7 +134,7 @@ class GithubAnalysisServiceTest {
         List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("build.gradle", "x", "sha-x"));
 
         GithubRepositoryAnalysis existing = GithubRepositoryAnalysis.create(1L, "55", "repo", "user/repo");
-        existing.markAnalyzed(List.of("Java"), computeHashOf("sha-x"));
+        existing.markAnalyzed(Map.of("Java", EvidenceStrength.MODERATE), computeHashOf("sha-x"));
 
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
