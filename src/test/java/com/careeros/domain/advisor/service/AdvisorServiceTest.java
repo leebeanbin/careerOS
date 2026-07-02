@@ -8,6 +8,7 @@ import com.careeros.domain.advisor.repository.AdvisorReportRepository;
 import com.careeros.domain.advisor.repository.RedisAdvisorCacheRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
+import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +39,7 @@ class AdvisorServiceTest {
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock RedisQueueConsumer redisQueueConsumer;
     @Mock ObjectMapper objectMapper;
+    @Mock ResumeRepository resumeRepository;
     @InjectMocks AdvisorServiceImpl advisorService;
 
     @BeforeEach
@@ -86,7 +89,8 @@ class AdvisorServiceTest {
         when(reportRepository.getByIdOrThrow("rep-2")).thenReturn(report);
         when(graphRepository.findByUserId(1L)).thenReturn(Optional.of(graph));
         when(reportRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(reportGenerator.tryGenerate(any(), any(), any())).thenReturn(false);
+        when(resumeRepository.findAllByUserId(1L)).thenReturn(List.of());
+        when(reportGenerator.tryGenerate(any(), any(), any(), any())).thenReturn(false);
         doNothing().when(fallback).populate(any(), any(), any());
 
         advisorService.generateReport("rep-2", 1L, "MANUAL");

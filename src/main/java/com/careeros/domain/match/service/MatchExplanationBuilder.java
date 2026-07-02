@@ -57,6 +57,11 @@ public class MatchExplanationBuilder {
             mismatches.add("국가: 선호(" +
                     String.join(", ", preference.getCountries()) + ") vs 공고(" + job.getCountry() + ")");
         }
+        if (!preference.getEmploymentTypes().isEmpty() && job.getEmploymentType() != null
+                && !preference.getEmploymentTypes().contains(job.getEmploymentType().name())) {
+            mismatches.add("고용 형태: 선호(" +
+                    String.join(", ", preference.getEmploymentTypes()) + ") vs 공고(" + job.getEmploymentType() + ")");
+        }
         return mismatches;
     }
 

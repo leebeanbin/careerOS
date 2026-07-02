@@ -5,6 +5,7 @@ import com.careeros.domain.audit.service.AuditService;
 import com.careeros.domain.job.dto.NormalizedJobData;
 import com.careeros.domain.resume.dto.ResumeDto;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
+import com.careeros.domain.resume.service.ResumeAnalysisValidator;
 import com.careeros.global.exception.DomainException;
 import com.careeros.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +35,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
                 "targetRole": "Backend Engineer",
                 "links": ["https://github.com/user", "https://linkedin.com/in/user"]
               },
-              "skills": ["skill1", "skill2"],
+              "extractedSkillNames": ["skill1", "skill2"],
               "workExperiences": [
                 {"companyName": "Company", "title": "Title", "startDate": "YYYY-MM", "endDate": "YYYY-MM", "description": "Key responsibilities and achievements", "skills": ["skill"]}
               ],
@@ -54,6 +55,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
     private final AiFallbackPolicy fallbackPolicy;
     private final AuditService auditService;
     private final AiProviderProperties props;
+    private final ResumeAnalysisValidator resumeValidator;
 
     @Override
     public ResumeAnalysisResult analyzeResume(String extractedText) {
@@ -69,6 +71,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             long startMs = System.currentTimeMillis();
             try {
                 AiClient.AiClientResponse response = aiClient.call(model, systemPrompt, userContent, RESUME_USE_CASE);
+                resumeValidator.validateRawJson(response.content());
                 AiResumeResponse dto = aiJsonParser.parse(response.content(), AiResumeResponse.class);
                 auditService.recordAiCall(AiCallHistory.success(RESUME_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
                 return toResult(dto);
@@ -96,7 +99,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
     private ResumeAnalysisResult toResult(AiResumeResponse dto) {
         return ResumeAnalysisResult.of(
                 dto.basics(),
-                dto.skills() != null ? dto.skills() : List.of(),
+                dto.extractedSkillNames() != null ? dto.extractedSkillNames() : List.of(),
                 dto.workExperiences() != null ? dto.workExperiences() : List.of(),
                 dto.educations() != null ? dto.educations() : List.of(),
                 dto.projects() != null ? dto.projects() : List.of(),
@@ -118,7 +121,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
 
     private record AiResumeResponse(
             ResumeAnalysisResult.Basics basics,
-            List<String> skills,
+            List<String> extractedSkillNames,
             List<ResumeAnalysisResult.WorkExperience> workExperiences,
             List<ResumeAnalysisResult.Education> educations,
             List<ResumeAnalysisResult.ProjectSummary> projects,
@@ -203,35 +206,6 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             List<String> preferredSkills,
             List<String> warnings
     ) {}
-
-    // ── Match Explanation ────────────────────────────────────────────────────────
-
-    private static final String MATCH_EXPLANATION_USE_CASE = "MATCH_EXPLANATION";
-
-    private static final String MATCH_EXPLANATION_SYSTEM_PROMPT = """
-            You are a career advisor. Explain in 2-3 concise sentences why this candidate is a good match
-            for this job, focusing on specific skill overlaps and experience relevance.
-            Return only plain text — no markdown, no headers, no bullets.
-            """;
-
-    @Override
-    public String explainMatch(String candidateSummary, String jobDescription) {
-        String model = props.getModel().getAdvisor();
-        String userContent = "Candidate: " + candidateSummary + "\n\nJob: " + jobDescription;
-        long startMs = System.currentTimeMillis();
-        try {
-            AiClient.AiClientResponse response = aiClient.call(
-                    model, MATCH_EXPLANATION_SYSTEM_PROMPT, userContent, MATCH_EXPLANATION_USE_CASE);
-            auditService.recordAiCall(AiCallHistory.success(
-                    MATCH_EXPLANATION_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
-            return response.content().trim();
-        } catch (AiCallException e) {
-            auditService.recordAiCall(AiCallHistory.failure(
-                    MATCH_EXPLANATION_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
-            log.warn("Match explanation AI call failed, using fallback: {}", e.getMessage());
-            return "This role matches your technical skills and experience profile.";
-        }
-    }
 
     // ── GitHub Skill Extraction ──────────────────────────────────────────────────
 

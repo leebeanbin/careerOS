@@ -23,17 +23,25 @@ public class RoleFitClassifier {
     );
 
     public List<RoleFitProfile> classify(List<CandidateSkill> skills) {
+        return classify(skills, null);
+    }
+
+    public List<RoleFitProfile> classify(List<CandidateSkill> skills, String targetRoleHint) {
         if (skills == null || skills.isEmpty()) return List.of();
 
         Set<String> skillNamesLower = skills.stream()
                 .map(s -> s.getSkillName().toLowerCase())
                 .collect(Collectors.toSet());
+        String hintLower = targetRoleHint != null ? targetRoleHint.toLowerCase() : "";
         return ROLE_SKILL_MAP.entrySet().stream()
                 .map(entry -> {
                     long matched = entry.getValue().stream()
                             .filter(s -> skillNamesLower.contains(s.toLowerCase()))
                             .count();
                     double score = (double) matched / entry.getValue().size();
+                    if (!hintLower.isBlank() && entry.getKey().toLowerCase().contains(hintLower.replace(" ", "_"))) {
+                        score = Math.min(1.0, score + 0.2);
+                    }
                     return RoleFitProfile.of(entry.getKey(), score);
                 })
                 .filter(r -> r.getFitScore() > 0)

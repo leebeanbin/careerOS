@@ -3,6 +3,7 @@ package com.careeros.global.ai;
 import com.careeros.domain.audit.entity.AiCallHistory;
 import com.careeros.domain.audit.service.AuditService;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
+import com.careeros.domain.resume.service.ResumeAnalysisValidator;
 import com.careeros.global.exception.DomainException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -23,6 +24,7 @@ class AiStructuredExtractorImplTest {
 
     @Mock AiClient aiClient;
     @Mock AuditService auditService;
+    @Mock ResumeAnalysisValidator resumeValidator;
 
     private AiStructuredExtractorImpl extractor;
 
@@ -34,14 +36,14 @@ class AiStructuredExtractorImplTest {
         AiProviderProperties props = new AiProviderProperties();
         props.setMaxRetries(1);
         props.getModel().setExtraction("gpt-4o-mini");
-        extractor = new AiStructuredExtractorImpl(aiClient, aiJsonParser, fallbackPolicy, auditService, props);
+        extractor = new AiStructuredExtractorImpl(aiClient, aiJsonParser, fallbackPolicy, auditService, props, resumeValidator);
     }
 
     @Test
     void analyzeResume_validJson_returnsResult() {
         String validJson = """
                 {
-                  "skills": ["Java", "Spring Boot"],
+                  "extractedSkillNames": ["Java", "Spring Boot"],
                   "workExperiences": [
                     {"companyName": "Tech Co", "title": "Backend Dev", "startDate": "2022-01", "endDate": "present", "skills": ["Java"]}
                   ],
@@ -64,7 +66,7 @@ class AiStructuredExtractorImplTest {
     void analyzeResume_markdownWrappedJson_stripsAndParses() {
         String wrappedJson = """
                 ```json
-                {"skills": ["Python"], "workExperiences": [], "educations": [], "projects": [], "warnings": []}
+                {"extractedSkillNames": ["Python"], "workExperiences": [], "educations": [], "projects": [], "warnings": []}
                 ```""";
         when(aiClient.call(any(), any(), any(), any()))
                 .thenReturn(new AiClient.AiClientResponse(wrappedJson, 80));
@@ -77,7 +79,7 @@ class AiStructuredExtractorImplTest {
     @Test
     void analyzeResume_invalidJsonThenValid_retriesAndSucceeds() {
         String validJson = """
-                {"skills": ["Go"], "workExperiences": [], "educations": [], "projects": [], "warnings": []}
+                {"extractedSkillNames": ["Go"], "workExperiences": [], "educations": [], "projects": [], "warnings": []}
                 """;
         when(aiClient.call(any(), any(), any(), any()))
                 .thenReturn(new AiClient.AiClientResponse("not valid json !!!", 10))
@@ -101,7 +103,7 @@ class AiStructuredExtractorImplTest {
     @Test
     void analyzeResume_success_recordsAuditHistory() {
         String validJson = """
-                {"skills": ["Kotlin"], "workExperiences": [], "educations": [], "projects": [], "warnings": []}
+                {"extractedSkillNames": ["Kotlin"], "workExperiences": [], "educations": [], "projects": [], "warnings": []}
                 """;
         when(aiClient.call(any(), any(), any(), any()))
                 .thenReturn(new AiClient.AiClientResponse(validJson, 200));

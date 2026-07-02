@@ -3,6 +3,7 @@ package com.careeros.domain.advisor.service;
 import com.careeros.domain.advisor.entity.*;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.entity.CandidateSkill;
+import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.match.entity.Match;
@@ -31,9 +32,10 @@ public class AdvisorReportGenerator {
     private final JobRepository jobRepository;
     private final ObjectMapper objectMapper;
 
-    public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId) {
+    public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId,
+                               ResumeAnalysisResult analysisResult) {
         try {
-            String profileJson = buildCandidateProfileJson(graph);
+            String profileJson = buildCandidateProfileJson(graph, analysisResult);
             String jobsJson = buildTopJobsJson(userId);
             AdvisorReportPayload payload = aiExtractor.generateAdvisorReport(profileJson, jobsJson);
 
@@ -67,21 +69,29 @@ public class AdvisorReportGenerator {
         }
     }
 
-    private String buildCandidateProfileJson(CandidateGraph graph) {
+    private String buildCandidateProfileJson(CandidateGraph graph, ResumeAnalysisResult analysisResult) {
         try {
             record SkillContext(String name, String strength, int evidenceScore) {}
-            record ProfileSummary(String primaryRole, List<SkillContext> skills, int version) {}
+            record WorkCtx(String company, String title, String description) {}
+            record ProfileSummary(String primaryRole, List<SkillContext> skills,
+                                  List<WorkCtx> experiences, int version) {}
             List<SkillContext> skillContexts = graph.getSkills() == null ? List.of() :
                     graph.getSkills().stream()
-                            .map(s -> new SkillContext(
-                                    s.getSkillName(),
-                                    s.getStrength().name(),
-                                    s.getEvidenceScore()))
+                            .map(s -> new SkillContext(s.getSkillName(), s.getStrength().name(), s.getEvidenceScore()))
+                            .toList();
+            List<WorkCtx> experiences = analysisResult == null || analysisResult.getWorkExperiences() == null ? List.of() :
+                    analysisResult.getWorkExperiences().stream()
+                            .limit(3)
+                            .map(w -> {
+                                String desc = w.description() != null && w.description().length() > 100
+                                        ? w.description().substring(0, 100) : w.description();
+                                return new WorkCtx(w.companyName(), w.title(), desc);
+                            })
                             .toList();
             return objectMapper.writeValueAsString(
-                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillContexts, graph.getVersion()));
+                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillContexts, experiences, graph.getVersion()));
         } catch (JsonProcessingException e) {
-            return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[]}";
+            return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[],\"experiences\":[]}";
         }
     }
 

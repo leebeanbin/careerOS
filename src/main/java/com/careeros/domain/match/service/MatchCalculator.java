@@ -113,6 +113,11 @@ public class MatchCalculator {
             if (job.getCountry() != null &&
                     preference.getCountries().contains(job.getCountry())) matches++;
         }
+        if (!preference.getRoleCategories().isEmpty()) {
+            checks++;
+            if (job.getRoleCategory() != null &&
+                    preference.getRoleCategories().contains(job.getRoleCategory().name())) matches++;
+        }
 
         return checks == 0 ? 100.0 : ((double) matches / checks) * 100.0;
     }

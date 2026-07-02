@@ -48,7 +48,7 @@ class CandidateGraphBuilderTest {
         when(skillTaxonomyRepository.findAll()).thenReturn(List.of());
         when(skillProfileBuilder.build(any(), any())).thenReturn(List.of());
         when(projectProfileBuilder.build(any())).thenReturn(List.of());
-        when(roleFitClassifier.classify(any())).thenReturn(List.of());
+        when(roleFitClassifier.classify(any(), any())).thenReturn(List.of());
         when(roleFitClassifier.primaryRole(any())).thenReturn(null);
         when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
         when(graphRepository.findByUserId(1L)).thenReturn(Optional.empty());
@@ -84,7 +84,7 @@ class CandidateGraphBuilderTest {
         when(skillTaxonomyRepository.findAll()).thenReturn(List.of());
         when(skillProfileBuilder.build(any(), any())).thenReturn(List.of());
         when(projectProfileBuilder.build(any())).thenReturn(List.of());
-        when(roleFitClassifier.classify(any())).thenReturn(List.of());
+        when(roleFitClassifier.classify(any(), any())).thenReturn(List.of());
         when(roleFitClassifier.primaryRole(any())).thenReturn(null);
         when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
         when(graphRepository.findByUserId(1L)).thenReturn(Optional.of(existing));

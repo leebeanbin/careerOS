@@ -9,7 +9,6 @@ import java.util.List;
 public interface AiStructuredExtractor {
     ResumeAnalysisResult analyzeResume(String extractedText);
     NormalizedJobData normalizeJob(String title, String description, String country);
-    String explainMatch(String candidateSummary, String jobDescription);
     List<String> extractGithubSkills(String readmeContent);
     AdvisorReportPayload generateAdvisorReport(String candidateProfileJson, String topJobsJson);
     ResumeDto.LayoutReviewResponse reviewResumeLayout(String base64Image, String resumeId);

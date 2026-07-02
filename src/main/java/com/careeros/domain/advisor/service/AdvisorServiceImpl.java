@@ -8,6 +8,9 @@ import com.careeros.domain.advisor.repository.AdvisorReportRepository;
 import com.careeros.domain.advisor.repository.RedisAdvisorCacheRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
+import com.careeros.domain.resume.entity.Resume;
+import com.careeros.domain.resume.entity.ResumeAnalysisResult;
+import com.careeros.domain.resume.repository.ResumeRepository;
 import com.careeros.global.common.CursorRequest;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.careeros.global.exception.DomainException;
@@ -37,6 +40,7 @@ public class AdvisorServiceImpl implements AdvisorService {
     private final ApplicationEventPublisher eventPublisher;
     private final RedisQueueConsumer redisQueueConsumer;
     private final ObjectMapper objectMapper;
+    private final ResumeRepository resumeRepository;
 
     @Value("${app.queue.advisor-report}")
     private String advisorQueueKey;
@@ -100,7 +104,12 @@ public class AdvisorServiceImpl implements AdvisorService {
         }
 
         try {
-            boolean aiSucceeded = reportGenerator.tryGenerate(report, graph, userId);
+            ResumeAnalysisResult analysisResult = resumeRepository.findAllByUserId(userId).stream()
+                    .filter(Resume::isActive)
+                    .findFirst()
+                    .map(Resume::getAnalysisResult)
+                    .orElse(null);
+            boolean aiSucceeded = reportGenerator.tryGenerate(report, graph, userId, analysisResult);
             if (!aiSucceeded) {
                 log.info("AI advisor failed, using rule-based fallback: reportId={}", reportId);
                 fallback.populate(report, graph, userId);

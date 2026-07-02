@@ -67,7 +67,9 @@ public class CandidateGraphBuilder {
         List<CandidateSkill> skills = mergeSkills(resumeSkills, githubSkills);
 
         List<CandidateProject> projects = projectProfileBuilder.build(analysisResult);
-        List<RoleFitProfile> roleFits = roleFitClassifier.classify(skills);
+        String targetRole = analysisResult != null && analysisResult.getBasics() != null
+                ? analysisResult.getBasics().targetRole() : null;
+        List<RoleFitProfile> roleFits = roleFitClassifier.classify(skills, targetRole);
         String primaryRole = roleFitClassifier.primaryRole(roleFits);
 
         CandidateGraph graph = graphRepository.findByUserId(userId)

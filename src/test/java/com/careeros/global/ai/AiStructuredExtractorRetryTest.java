@@ -2,6 +2,7 @@ package com.careeros.global.ai;
 
 import com.careeros.domain.audit.service.AuditService;
 import com.careeros.domain.job.dto.NormalizedJobData;
+import com.careeros.domain.resume.service.ResumeAnalysisValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +19,7 @@ class AiStructuredExtractorRetryTest {
     @Mock AiClient aiClient;
     @Mock AiJsonParser aiJsonParser;
     @Mock AuditService auditService;
+    @Mock ResumeAnalysisValidator resumeValidator;
 
     AiFallbackPolicy fallbackPolicy = new AiFallbackPolicy();
     AiProviderProperties props = new AiProviderProperties();
@@ -26,7 +28,7 @@ class AiStructuredExtractorRetryTest {
     @BeforeEach
     void setUp() {
         props.setMaxRetries(2);
-        extractor = new AiStructuredExtractorImpl(aiClient, aiJsonParser, fallbackPolicy, auditService, props);
+        extractor = new AiStructuredExtractorImpl(aiClient, aiJsonParser, fallbackPolicy, auditService, props, resumeValidator);
         lenient().doNothing().when(auditService).recordAiCall(any());
     }
 

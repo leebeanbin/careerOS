@@ -27,11 +27,6 @@ public class StubAiStructuredExtractor implements AiStructuredExtractor {
     }
 
     @Override
-    public String explainMatch(String candidateSummary, String jobDescription) {
-        return "This role aligns with your skills and experience.";
-    }
-
-    @Override
     public List<String> extractGithubSkills(String readmeContent) {
         return List.of();
     }
