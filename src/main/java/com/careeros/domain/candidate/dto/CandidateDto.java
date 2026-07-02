@@ -10,9 +10,9 @@ import java.util.List;
 
 public class CandidateDto {
 
-    public record SkillItem(String skillName, double confidence, String strength) {
+    public record SkillItem(String skillName, double confidence, String strength, int evidenceScore) {
         public static SkillItem from(CandidateSkill s) {
-            return new SkillItem(s.getSkillName(), s.getConfidence(), s.getStrength().name());
+            return new SkillItem(s.getSkillName(), s.getConfidence(), s.getStrength().name(), s.getEvidenceScore());
         }
     }
 

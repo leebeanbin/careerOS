@@ -259,6 +259,12 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
                 {"priority":"HIGH","type":"SKILL_GAP","description":"Learn Kubernetes basics","skillName":"Kubernetes"}
               ]
             }
+            The candidate profile input contains:
+            - skills[]: each with "strength" (STRONG/MODERATE/WEAK) and "evidenceScore" (0-5).
+              evidenceScore meaning: 0-1 = resume claim only, 2-3 = some GitHub evidence, 4-5 = strong GitHub proof.
+            - experiences[]: recent work history with company, title, and description.
+            Use evidenceScore to distinguish EVIDENCE_GAP from DEPTH_GAP, and use experience
+            descriptions to personalize the summary and job narratives.
             Gap type classification for missingSkills:
             - SKILL_GAP: candidate has no experience with this skill
             - EVIDENCE_GAP: candidate claims the skill on resume but no GitHub proof exists (evidenceScore < 2)

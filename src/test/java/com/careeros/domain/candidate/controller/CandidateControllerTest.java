@@ -42,7 +42,7 @@ class CandidateControllerTest {
         when(candidateService.getGraph(1L))
                 .thenReturn(new CandidateDto.GraphResponse(
                         "graph-1", 3, GraphStatus.READY,
-                        List.of(new CandidateDto.SkillItem("Java", 0.85, "STRONG")),
+                        List.of(new CandidateDto.SkillItem("Java", 0.85, "STRONG", 5)),
                         "Backend"));
 
         mockMvc.perform(get("/api/v1/candidates/me/graph")
@@ -52,6 +52,7 @@ class CandidateControllerTest {
                 .andExpect(jsonPath("$.data.version").value(3))
                 .andExpect(jsonPath("$.data.status").value("READY"))
                 .andExpect(jsonPath("$.data.skills[0].skillName").value("Java"))
+                .andExpect(jsonPath("$.data.skills[0].evidenceScore").value(5))
                 .andExpect(jsonPath("$.data.primaryRoleCategory").value("Backend"));
     }
 
