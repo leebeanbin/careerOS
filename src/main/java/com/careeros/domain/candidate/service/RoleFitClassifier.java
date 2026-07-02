@@ -54,6 +54,9 @@ public class RoleFitClassifier {
             "데이터", "data", "머신러닝", "ml", "devops", "devops", "모바일", "mobile"
     );
 
+    // "engineer" appears in every role key — matching on it would boost all roles
+    private static final Set<String> GENERIC_TOKENS = Set.of("engineer", "developer");
+
     private boolean hintMatchesRole(String hintLower, String roleKey) {
         // Translate Korean keywords to English token first
         String normalized = hintLower;
@@ -65,6 +68,7 @@ public class RoleFitClassifier {
         Set<String> hintTokens = Set.of(normalized.split("[\\s_\\-]+"));
         String[] roleTokens = roleKey.toLowerCase().split("_");
         for (String token : roleTokens) {
+            if (GENERIC_TOKENS.contains(token)) continue;
             if (hintTokens.contains(token) && token.length() > 1) return true;
         }
         return false;

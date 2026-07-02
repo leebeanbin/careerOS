@@ -124,6 +124,32 @@ class MatchCalculatorTest {
     }
 
     @Test
+    void preferenceScore_roleCategoryMismatch_returnsLower() {
+        CandidatePreference pref = CandidatePreference.defaultPreference(1L);
+        pref.update(List.of(), List.of(), List.of(), List.of("FRONTEND_ENGINEER"));
+
+        CandidateGraph g = graph(List.of(), List.of());
+        Job j = job("BACKEND_ENGINEER", "REMOTE", "FULL_TIME", List.of(), List.of());
+
+        ScoreBreakdown b = calculator.calculate(g, j, pref);
+
+        assertThat(b.getPreferenceScore()).isEqualTo(0.0);
+    }
+
+    @Test
+    void preferenceScore_roleCategoryMatches_returns100() {
+        CandidatePreference pref = CandidatePreference.defaultPreference(1L);
+        pref.update(List.of(), List.of(), List.of(), List.of("BACKEND_ENGINEER"));
+
+        CandidateGraph g = graph(List.of(), List.of());
+        Job j = job("BACKEND_ENGINEER", "REMOTE", "FULL_TIME", List.of(), List.of());
+
+        ScoreBreakdown b = calculator.calculate(g, j, pref);
+
+        assertThat(b.getPreferenceScore()).isEqualTo(100.0);
+    }
+
+    @Test
     void total_weightedFormula_isCorrect() {
         CandidateGraph g = graph(
                 List.of(skill("Java", EvidenceStrength.STRONG)),

@@ -150,6 +150,36 @@ class GithubAnalysisServiceTest {
         verify(analyzer).analyze(any(), any());
     }
 
+    @Test
+    void runSync_multipleAnalyzers_takesStrongestStrength() {
+        RepositoryFileAnalyzer weakAnalyzer = mock(RepositoryFileAnalyzer.class);
+        RepositoryFileAnalyzer strongAnalyzer = mock(RepositoryFileAnalyzer.class);
+        GithubAnalysisServiceImpl multiService = new GithubAnalysisServiceImpl(
+                githubClient, profileRepository, analysisRepository,
+                syncStatusRepository, repositoryFilter, List.of(weakAnalyzer, strongAnalyzer),
+                aesTokenEncryptor, eventPublisher);
+
+        RepositorySnapshot snapshot = new RepositorySnapshot("77", "dual", "user/dual",
+                "user", "main", "Java", false, 30, List.of());
+        List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("Dockerfile", "FROM x", "sha-d"));
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
+        when(githubClient.fetchRepositoryFiles(null, "user", "dual")).thenReturn(files);
+        when(weakAnalyzer.analyze(any(), any()))
+                .thenReturn(List.of(new RepositoryFileAnalyzer.SkillFinding("Docker", EvidenceStrength.WEAK)));
+        when(strongAnalyzer.analyze(any(), any()))
+                .thenReturn(List.of(new RepositoryFileAnalyzer.SkillFinding("Docker", EvidenceStrength.STRONG)));
+        when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        multiService.runSync(1L, "sync-1", false);
+
+        ArgumentCaptor<GithubRepositoryAnalysis> captor = ArgumentCaptor.forClass(GithubRepositoryAnalysis.class);
+        verify(analysisRepository).save(captor.capture());
+        assertThat(captor.getValue().getStrengthFor("Docker")).isEqualTo(EvidenceStrength.STRONG);
+    }
+
     private String computeHashOf(String sha) {
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
