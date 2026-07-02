@@ -238,7 +238,8 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
     private static final String GITHUB_SKILL_USE_CASE = "GITHUB_SKILL_EXTRACTION";
 
     private static final String GITHUB_SKILL_SYSTEM_PROMPT = """
-            Analyze the README and return a JSON array of technology skill names found.
+            Analyze the provided repository files and return a JSON array of technology skill names found.
+            Files are separated by === path === headers. Analyze all provided files, not just README.
             Return ONLY a JSON array like: ["Java", "Spring Boot", "Docker"]
             Include only concrete technologies, frameworks, and tools. No soft skills.
             """;
