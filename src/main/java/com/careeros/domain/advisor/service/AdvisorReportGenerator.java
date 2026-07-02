@@ -69,11 +69,17 @@ public class AdvisorReportGenerator {
 
     private String buildCandidateProfileJson(CandidateGraph graph) {
         try {
-            record ProfileSummary(String primaryRole, List<String> skills, int version) {}
-            List<String> skillNames = graph.getSkills() == null ? List.of() :
-                    graph.getSkills().stream().map(CandidateSkill::getSkillName).toList();
+            record SkillContext(String name, String strength, int evidenceScore) {}
+            record ProfileSummary(String primaryRole, List<SkillContext> skills, int version) {}
+            List<SkillContext> skillContexts = graph.getSkills() == null ? List.of() :
+                    graph.getSkills().stream()
+                            .map(s -> new SkillContext(
+                                    s.getSkillName(),
+                                    s.getStrength().name(),
+                                    s.getEvidenceScore()))
+                            .toList();
             return objectMapper.writeValueAsString(
-                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillNames, graph.getVersion()));
+                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillContexts, graph.getVersion()));
         } catch (JsonProcessingException e) {
             return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[]}";
         }

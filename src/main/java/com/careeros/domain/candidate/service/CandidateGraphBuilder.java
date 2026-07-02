@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -120,7 +121,25 @@ public class CandidateGraphBuilder {
     private List<CandidateSkill> mergeSkills(List<CandidateSkill> resumeSkills, List<CandidateSkill> githubSkills) {
         Map<String, CandidateSkill> merged = new LinkedHashMap<>();
         resumeSkills.forEach(s -> merged.put(s.getSkillName().toLowerCase(), s));
-        githubSkills.forEach(s -> merged.putIfAbsent(s.getSkillName().toLowerCase(), s));
+        for (CandidateSkill githubSkill : githubSkills) {
+            String key = githubSkill.getSkillName().toLowerCase();
+            if (merged.containsKey(key)) {
+                merged.put(key, combineEvidence(merged.get(key), githubSkill));
+            } else {
+                merged.put(key, githubSkill);
+            }
+        }
         return List.copyOf(merged.values());
+    }
+
+    private CandidateSkill combineEvidence(CandidateSkill base, CandidateSkill github) {
+        List<SkillEvidence> combined = new ArrayList<>(base.getEvidenceSet().getSources());
+        combined.addAll(github.getEvidenceSet().getSources());
+        EvidenceSet mergedSet = EvidenceSet.of(combined);
+        return CandidateSkill.withTaxonomy(
+                base.getSkillName(), base.getTaxonomyId(),
+                Math.max(base.getConfidence(), github.getConfidence()),
+                mergedSet.dominantStrength(),
+                mergedSet);
     }
 }
