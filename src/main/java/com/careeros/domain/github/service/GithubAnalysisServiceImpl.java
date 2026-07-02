@@ -22,10 +22,12 @@ import com.careeros.domain.candidate.entity.EvidenceStrength;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -130,6 +132,8 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
         }
 
         List<GithubRepositoryFile> files = githubClient.fetchRepositoryFiles(token, snapshot.owner(), snapshot.name());
+        files = appendTreePaths(files, githubClient.fetchRepositoryTree(
+                token, snapshot.owner(), snapshot.name(), snapshot.defaultBranch()));
         String contentHash = computeContentHash(files);
 
         if (!force && analysis.isUnchanged(contentHash)) {
@@ -153,9 +157,23 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
         return result;
     }
 
+    /** Adds path-only entries (null content) for tree paths not covered by fetched files,
+     *  so path-based analyzers (TestCodeAnalyzer, StructureAnalyzer) see the full repo structure. */
+    private List<GithubRepositoryFile> appendTreePaths(List<GithubRepositoryFile> files, List<String> treePaths) {
+        if (treePaths.isEmpty()) return files;
+        Set<String> fetched = files.stream().map(GithubRepositoryFile::path).collect(Collectors.toSet());
+        List<GithubRepositoryFile> combined = new ArrayList<>(files);
+        treePaths.stream()
+                .filter(p -> !fetched.contains(p))
+                .map(p -> new GithubRepositoryFile(p, null, null))
+                .forEach(combined::add);
+        return combined;
+    }
+
     private String computeContentHash(List<GithubRepositoryFile> files) {
+        // path fallback for tree-only entries: structure changes must also invalidate the hash
         String concat = files.stream()
-                .map(f -> f.sha() != null ? f.sha() : "")
+                .map(f -> f.sha() != null ? f.sha() : f.path())
                 .collect(Collectors.joining(","));
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");

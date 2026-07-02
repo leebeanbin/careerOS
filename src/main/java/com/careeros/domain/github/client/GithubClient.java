@@ -14,5 +14,8 @@ public interface GithubClient {
 
     List<GithubRepositoryFile> fetchRepositoryFiles(String token, String owner, String repo);
 
+    /** Returns all blob paths in the repository tree (single API call). Empty list on failure. */
+    List<String> fetchRepositoryTree(String token, String owner, String repo, String branch);
+
     List<String> fetchPinnedRepositoryNames(String username, String token);
 }

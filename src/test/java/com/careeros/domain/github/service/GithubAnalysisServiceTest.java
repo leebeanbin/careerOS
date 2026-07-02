@@ -25,6 +25,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -148,6 +149,32 @@ class GithubAnalysisServiceTest {
         assertThat(syncStatus.getAnalyzedCount()).isEqualTo(1);
         assertThat(syncStatus.getSkippedCount()).isEqualTo(0);
         verify(analyzer).analyze(any(), any());
+    }
+
+    @Test
+    void runSync_treePaths_reachAnalyzersAsPathOnlyEntries() {
+        RepositorySnapshot snapshot = new RepositorySnapshot("88", "tree-repo", "user/tree-repo",
+                "user", "main", "Java", false, 40, List.of());
+        List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("README.md", "# app", "sha-r"));
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
+        when(githubClient.fetchRepositoryFiles(null, "user", "tree-repo")).thenReturn(files);
+        when(githubClient.fetchRepositoryTree(null, "user", "tree-repo", "main"))
+                .thenReturn(List.of("README.md", "src/test/java/AppTest.java"));
+        when(analyzer.analyze(any(), any())).thenReturn(List.of());
+        when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runSync(1L, "sync-1", false);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<GithubRepositoryFile>> filesCaptor = ArgumentCaptor.forClass(List.class);
+        verify(analyzer).analyze(eq("user/tree-repo"), filesCaptor.capture());
+        List<GithubRepositoryFile> analyzed = filesCaptor.getValue();
+        // README fetched with content, test path appended content-null, no duplicate README
+        assertThat(analyzed).hasSize(2);
+        assertThat(analyzed).anyMatch(f -> f.path().equals("src/test/java/AppTest.java") && f.content() == null);
     }
 
     @Test

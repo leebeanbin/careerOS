@@ -128,6 +128,27 @@ public class GithubRestClient implements GithubClient {
                 .toList();
     }
 
+    @Override
+    public List<String> fetchRepositoryTree(String token, String owner, String repo, String branch) {
+        try {
+            String ref = branch != null && !branch.isBlank() ? branch : "HEAD";
+            RestClient.RequestHeadersSpec<?> request = apiClient.get()
+                    .uri("/repos/{owner}/{repo}/git/trees/{ref}?recursive=1", owner, repo, ref);
+            if (token != null) request = request.header("Authorization", "Bearer " + token);
+
+            String body = request.retrieve().body(String.class);
+            GithubTreeJson tree = objectMapper.readValue(body, GithubTreeJson.class);
+            if (tree.tree() == null) return List.of();
+            return tree.tree().stream()
+                    .filter(e -> "blob".equals(e.type()))
+                    .map(GithubTreeEntryJson::path)
+                    .toList();
+        } catch (Exception e) {
+            log.debug("GitHub 트리 조회 실패: {}/{} - {}", owner, repo, e.getMessage());
+            return List.of();
+        }
+    }
+
     private GithubRepositoryFile fetchFile(String token, String owner, String repo, String path) {
         try {
             RestClient.RequestHeadersSpec<?> request = apiClient.get()
@@ -166,6 +187,12 @@ public class GithubRestClient implements GithubClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record GithubContentJson(String path, String content, String encoding, String sha) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record GithubTreeJson(List<GithubTreeEntryJson> tree) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record GithubTreeEntryJson(String path, String type) {}
 
     @Override
     public List<String> fetchPinnedRepositoryNames(String username, String token) {
