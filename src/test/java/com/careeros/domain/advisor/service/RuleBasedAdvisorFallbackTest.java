@@ -70,4 +70,25 @@ class RuleBasedAdvisorFallbackTest {
         assertThat(report.getNextActions()).hasSize(1);
         assertThat(report.getNextActions().get(0).getSkillName()).isEqualTo("Kubernetes");
     }
+
+    @Test
+    void populate_gapTypes_produceDistinctActionMessages() {
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        AdvisorReport report = AdvisorReport.generating(1L, "MANUAL");
+        List<SkillGap> gaps = List.of(
+                SkillGap.of("Redis", 2, "이력서 주장만", GapType.EVIDENCE_GAP),
+                SkillGap.of("Kafka", 1, "언급만 존재", GapType.DEPTH_GAP),
+                SkillGap.of("Kubernetes", 4, "시장 핵심 요구", GapType.MARKET_GAP));
+        when(matchRepository.findByUserId(1L)).thenReturn(List.of());
+        when(skillGapAnalyzer.analyze(any(), any())).thenReturn(gaps);
+        when(skillGapAnalyzer.topPriority(any(), anyInt())).thenReturn(gaps);
+
+        fallback.populate(report, graph, 1L);
+
+        List<NextAction> actions = report.getNextActions();
+        assertThat(actions).hasSize(3);
+        assertThat(actions.get(0).getDescription()).contains("GitHub에 공개");
+        assertThat(actions.get(1).getDescription()).contains("깊이를 증명");
+        assertThat(actions.get(2).getDescription()).contains("핵심 요구사항");
+    }
 }

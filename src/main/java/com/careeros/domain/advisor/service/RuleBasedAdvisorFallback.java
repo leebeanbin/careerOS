@@ -40,8 +40,7 @@ public class RuleBasedAdvisorFallback {
 
         List<NextAction> actions = topGaps.stream()
                 .limit(3)
-                .map(g -> NextAction.skillGap(g.getSkillName(),
-                        g.getSkillName() + " 역량 향상이 추천됩니다."))
+                .map(g -> NextAction.skillGap(g.getSkillName(), actionMessage(g)))
                 .toList();
 
         String headline = graph.getPrimaryRoleCategory() != null
@@ -54,6 +53,16 @@ public class RuleBasedAdvisorFallback {
                 recommended, applyNow, topGaps, actions,
                 ReportType.RULE_BASED
         );
+    }
+
+    private String actionMessage(SkillGap gap) {
+        String name = gap.getSkillName();
+        return switch (gap.getGapTypeOrDefault()) {
+            case MARKET_GAP -> name + "은(는) 다수 공고의 핵심 요구사항입니다. 우선 학습을 추천합니다.";
+            case SKILL_GAP -> name + " 학습이 추천됩니다.";
+            case EVIDENCE_GAP -> name + " 사용 프로젝트를 GitHub에 공개해 증거를 보강하세요.";
+            case DEPTH_GAP -> name + "을(를) 실제로 구현하는 프로젝트로 깊이를 증명하세요.";
+        };
     }
 
     private List<RecommendedJob> buildRecommendedJobs(List<Match> matches) {
