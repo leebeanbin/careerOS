@@ -31,7 +31,7 @@ public class AdvisorDto {
             double score, String applyUrl, String narrative
     ) {}
 
-    public record SkillGapItem(String skillName, int priority, String reason) {}
+    public record SkillGapItem(String skillName, int priority, String reason, String gapType) {}
 
     public record NextActionItem(String priority, String type, String description, String skillName) {}
 

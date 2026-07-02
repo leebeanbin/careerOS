@@ -1,5 +1,6 @@
 package com.careeros.domain.advisor.service;
 
+import com.careeros.domain.advisor.entity.GapType;
 import com.careeros.domain.advisor.entity.SkillGap;
 import com.careeros.domain.candidate.entity.*;
 import com.careeros.domain.match.entity.Match;
@@ -93,5 +94,62 @@ class SkillGapAnalyzerTest {
         List<SkillGap> gaps = analyzer.analyze(graph, List.of(m));
 
         assertThat(gaps).isEmpty();
+    }
+
+    @Test
+    void analyze_skillMissing3OrMoreJobs_classifiedAsMarketGap() {
+        CandidateGraph graph = graphWithSkills("Java");
+        List<Match> matches = List.of(
+                matchWithMissingSkills(List.of("Kubernetes")),
+                matchWithMissingSkills(List.of("Kubernetes")),
+                matchWithMissingSkills(List.of("Kubernetes"))
+        );
+
+        List<SkillGap> gaps = analyzer.analyze(graph, matches);
+
+        SkillGap k8s = gaps.stream().filter(g -> g.getSkillName().equals("Kubernetes")).findFirst().orElseThrow();
+        assertThat(k8s.getGapTypeOrDefault()).isEqualTo(GapType.MARKET_GAP);
+    }
+
+    @Test
+    void analyze_skillMissingFewerJobs_classifiedAsSkillGap() {
+        CandidateGraph graph = graphWithSkills("Java");
+        List<Match> matches = List.of(
+                matchWithMissingSkills(List.of("Redis")),
+                matchWithMissingSkills(List.of("Redis"))
+        );
+
+        List<SkillGap> gaps = analyzer.analyze(graph, matches);
+
+        SkillGap redis = gaps.stream().filter(g -> g.getSkillName().equals("Redis")).findFirst().orElseThrow();
+        assertThat(redis.getGapTypeOrDefault()).isEqualTo(GapType.SKILL_GAP);
+    }
+
+    @Test
+    void analyze_resumeOnlySkill_classifiedAsEvidenceGap() {
+        SkillEvidence resumeEvidence = SkillEvidence.fromResume("at Company (2023)", EvidenceStrength.MODERATE);
+        CandidateSkill resumeOnlySkill = CandidateSkill.of("Redis", 0.7, EvidenceStrength.MODERATE,
+                EvidenceSet.of(List.of(resumeEvidence)));
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        graph.applyAnalysis(List.of(resumeOnlySkill), List.of(), List.of(), "BACKEND_ENGINEER");
+
+        List<SkillGap> gaps = analyzer.analyze(graph, List.of());
+
+        assertThat(gaps).anyMatch(g -> g.getSkillName().equals("Redis") &&
+                g.getGapTypeOrDefault() == GapType.EVIDENCE_GAP);
+    }
+
+    @Test
+    void analyze_githubWeakOnly_classifiedAsDepthGap() {
+        SkillEvidence weakGithub = SkillEvidence.fromGithub("my-repo", EvidenceStrength.WEAK);
+        CandidateSkill weakSkill = CandidateSkill.of("Kubernetes", 0.6, EvidenceStrength.WEAK,
+                EvidenceSet.of(List.of(weakGithub)));
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        graph.applyAnalysis(List.of(weakSkill), List.of(), List.of(), "DEVOPS_ENGINEER");
+
+        List<SkillGap> gaps = analyzer.analyze(graph, List.of());
+
+        assertThat(gaps).anyMatch(g -> g.getSkillName().equals("Kubernetes") &&
+                g.getGapTypeOrDefault() == GapType.DEPTH_GAP);
     }
 }

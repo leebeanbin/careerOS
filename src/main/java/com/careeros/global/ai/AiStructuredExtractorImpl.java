@@ -276,12 +276,17 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
                 {"jobId":"id","title":"title","companyName":"corp","score":85.0,"applyUrl":"url","narrative":"1-2 sentences why this job fits"}
               ],
               "missingSkills": [
-                {"skillName":"Kubernetes","priority":1,"reason":"Required in 3 of your top matches"}
+                {"skillName":"Kubernetes","priority":1,"reason":"Required in 3 of your top matches","gapType":"SKILL_GAP"}
               ],
               "nextActions": [
                 {"priority":"HIGH","type":"SKILL_GAP","description":"Learn Kubernetes basics","skillName":"Kubernetes"}
               ]
             }
+            Gap type classification for missingSkills:
+            - SKILL_GAP: candidate has no experience with this skill
+            - EVIDENCE_GAP: candidate claims the skill on resume but no GitHub proof exists (evidenceScore < 2)
+            - DEPTH_GAP: GitHub shows keyword mentions only, no real implementation evidence
+            - MARKET_GAP: skill is required by 3+ job postings in their matches
             Keep each narrative under 30 words. List at most 5 recommended jobs, 5 missing skills, 3 next actions.
             """;
 

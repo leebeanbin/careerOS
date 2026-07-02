@@ -157,7 +157,8 @@ public class AdvisorServiceImpl implements AdvisorService {
     private List<AdvisorDto.SkillGapItem> mapGaps(List<SkillGap> list) {
         if (list == null) return List.of();
         return list.stream().map(g -> new AdvisorDto.SkillGapItem(
-                g.getSkillName(), g.getPriority(), g.getReason())).toList();
+                g.getSkillName(), g.getPriority(), g.getReason(),
+                g.getGapTypeOrDefault().name())).toList();
     }
 
     private List<AdvisorDto.NextActionItem> mapActions(List<NextAction> list) {

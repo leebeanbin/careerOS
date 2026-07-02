@@ -50,7 +50,7 @@ public class AdvisorReportGenerator {
 
             List<SkillGap> gaps = payload.missingSkills() == null ? List.of() :
                     payload.missingSkills().stream()
-                            .map(g -> SkillGap.of(g.skillName(), g.priority(), g.reason()))
+                            .map(g -> SkillGap.of(g.skillName(), g.priority(), g.reason(), parseGapType(g.gapType())))
                             .toList();
 
             List<NextAction> actions = payload.nextActions() == null ? List.of() :
@@ -77,6 +77,11 @@ public class AdvisorReportGenerator {
         } catch (JsonProcessingException e) {
             return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[]}";
         }
+    }
+
+    private GapType parseGapType(String raw) {
+        if (raw == null) return GapType.SKILL_GAP;
+        try { return GapType.valueOf(raw); } catch (IllegalArgumentException e) { return GapType.SKILL_GAP; }
     }
 
     private String buildTopJobsJson(Long userId) {
