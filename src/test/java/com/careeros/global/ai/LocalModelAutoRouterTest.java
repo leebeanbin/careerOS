@@ -72,4 +72,49 @@ class LocalModelAutoRouterTest {
         router.applyIfEnabled();
         // If it called modelClient, Mockito would complain about unstubbed call
     }
+
+    @Test
+    void apply_liteMode_onlyExtraction() {
+        props.setMode("lite");
+        when(modelClient.fetchAvailableModels()).thenReturn(
+                Map.of("ollama", List.of("qwen3:7b", "qwen3:32b", "qwen3-vl:8b"))
+        );
+        var router = new LocalModelAutoRouter(modelClient, recommender, props);
+
+        var applied = router.apply();
+
+        assertThat(applied).containsKey("extraction");
+        assertThat(applied).doesNotContainKey("advisor");
+        assertThat(applied).doesNotContainKey("vision");
+    }
+
+    @Test
+    void apply_balancedMode_extractionAndVisionButNotAdvisor() {
+        props.setMode("balanced");
+        when(modelClient.fetchAvailableModels()).thenReturn(
+                Map.of("ollama", List.of("qwen3:7b", "qwen3:32b", "qwen3-vl:8b"))
+        );
+        var router = new LocalModelAutoRouter(modelClient, recommender, props);
+
+        var applied = router.apply();
+
+        assertThat(applied).containsKey("extraction");
+        assertThat(applied).containsKey("vision");
+        assertThat(applied).doesNotContainKey("advisor");
+    }
+
+    @Test
+    void apply_fullMode_allThreeUseCases() {
+        props.setMode("full");
+        when(modelClient.fetchAvailableModels()).thenReturn(
+                Map.of("ollama", List.of("qwen3:7b", "qwen3:32b", "qwen3-vl:8b"))
+        );
+        var router = new LocalModelAutoRouter(modelClient, recommender, props);
+
+        var applied = router.apply();
+
+        assertThat(applied).containsKey("extraction");
+        assertThat(applied).containsKey("advisor");
+        assertThat(applied).containsKey("vision");
+    }
 }
