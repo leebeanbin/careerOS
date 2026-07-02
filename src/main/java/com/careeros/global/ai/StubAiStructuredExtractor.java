@@ -32,6 +32,11 @@ public class StubAiStructuredExtractor implements AiStructuredExtractor {
     }
 
     @Override
+    public RepoRubricPayload scoreRepositoryRubric(String combinedContent) {
+        return new RepoRubricPayload(List.of());
+    }
+
+    @Override
     public AdvisorReportPayload generateAdvisorReport(String candidateProfileJson, String topJobsJson) {
         log.debug("StubAiStructuredExtractor: returning stub advisor report");
         return new AdvisorReportPayload(

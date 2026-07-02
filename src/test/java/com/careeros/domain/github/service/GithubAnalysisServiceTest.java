@@ -37,6 +37,7 @@ class GithubAnalysisServiceTest {
     @Mock GithubSyncStatusRepository syncStatusRepository;
     @Mock RepositoryFilter repositoryFilter;
     @Mock RepositoryFileAnalyzer analyzer;
+    @Mock RepoRubricScorer rubricScorer;
     @Mock AesTokenEncryptor aesTokenEncryptor;
     @Mock ApplicationEventPublisher eventPublisher;
 
@@ -50,7 +51,7 @@ class GithubAnalysisServiceTest {
         service = new GithubAnalysisServiceImpl(
                 githubClient, profileRepository, analysisRepository,
                 syncStatusRepository, repositoryFilter, List.of(analyzer),
-                aesTokenEncryptor, eventPublisher);
+                rubricScorer, aesTokenEncryptor, eventPublisher);
 
         syncStatus = GithubSyncStatus.queued(1L);
         setField(syncStatus, "id", "sync-1");
@@ -152,6 +153,30 @@ class GithubAnalysisServiceTest {
     }
 
     @Test
+    void runSync_rubricScores_storedOnAnalysis() {
+        RepositorySnapshot snapshot = new RepositorySnapshot("66", "scored", "user/scored",
+                "user", "main", "Java", false, 40, List.of());
+        List<GithubRepositoryFile> files = List.of(new GithubRepositoryFile("README.md", "# app", "sha-s"));
+
+        when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
+        when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
+        when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
+        when(githubClient.fetchRepositoryFiles(null, "user", "scored")).thenReturn(files);
+        when(analyzer.analyze(any(), any())).thenReturn(List.of());
+        when(rubricScorer.score(any(), any())).thenReturn(List.of(
+                new GithubRepositoryAnalysis.RubricScore("Testing", 2, "only context test")));
+        when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.runSync(1L, "sync-1", false);
+
+        ArgumentCaptor<GithubRepositoryAnalysis> captor = ArgumentCaptor.forClass(GithubRepositoryAnalysis.class);
+        verify(analysisRepository).save(captor.capture());
+        assertThat(captor.getValue().getRubricScores()).hasSize(1);
+        assertThat(captor.getValue().getRubricScores().get(0).category()).isEqualTo("Testing");
+        assertThat(captor.getValue().getRubricScores().get(0).score()).isEqualTo(2);
+    }
+
+    @Test
     void runSync_treePaths_reachAnalyzersAsPathOnlyEntries() {
         RepositorySnapshot snapshot = new RepositorySnapshot("88", "tree-repo", "user/tree-repo",
                 "user", "main", "Java", false, 40, List.of());
@@ -184,7 +209,7 @@ class GithubAnalysisServiceTest {
         GithubAnalysisServiceImpl multiService = new GithubAnalysisServiceImpl(
                 githubClient, profileRepository, analysisRepository,
                 syncStatusRepository, repositoryFilter, List.of(weakAnalyzer, strongAnalyzer),
-                aesTokenEncryptor, eventPublisher);
+                rubricScorer, aesTokenEncryptor, eventPublisher);
 
         RepositorySnapshot snapshot = new RepositorySnapshot("77", "dual", "user/dual",
                 "user", "main", "Java", false, 30, List.of());

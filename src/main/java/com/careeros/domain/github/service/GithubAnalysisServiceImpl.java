@@ -42,6 +42,7 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
     private final GithubSyncStatusRepository syncStatusRepository;
     private final RepositoryFilter repositoryFilter;
     private final List<RepositoryFileAnalyzer> analyzers;
+    private final RepoRubricScorer rubricScorer;
     private final AesTokenEncryptor aesTokenEncryptor;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -144,6 +145,7 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
 
         Map<String, EvidenceStrength> skills = runAnalyzers(snapshot.fullName(), files);
         analysis.markAnalyzed(skills, contentHash);
+        analysis.applyRubric(rubricScorer.score(snapshot.fullName(), files));
         analysisRepository.save(analysis);
         return RepositoryOutcome.ANALYZED;
     }

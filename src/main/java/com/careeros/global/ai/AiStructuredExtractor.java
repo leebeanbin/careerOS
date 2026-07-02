@@ -10,6 +10,7 @@ public interface AiStructuredExtractor {
     ResumeAnalysisResult analyzeResume(String extractedText);
     NormalizedJobData normalizeJob(String title, String description, String country);
     List<String> extractGithubSkills(String readmeContent);
+    RepoRubricPayload scoreRepositoryRubric(String combinedContent);
     AdvisorReportPayload generateAdvisorReport(String candidateProfileJson, String topJobsJson);
     ResumeDto.LayoutReviewResponse reviewResumeLayout(String base64Image, String resumeId);
 }

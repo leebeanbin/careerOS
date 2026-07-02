@@ -30,8 +30,11 @@ public class GithubRepositoryAnalysis {
     private AnalysisStatus analysisStatus;
     private List<String> skills;
     private Map<String, String> skillStrengths;  // skillName → EvidenceStrength.name()
+    private List<RubricScore> rubricScores;      // LLM judge output (Layer B)
     private String contentHash;
     private LocalDateTime analyzedAt;
+
+    public record RubricScore(String category, int score, String reason) {}
 
     public static GithubRepositoryAnalysis create(Long userId, String githubRepositoryId,
                                                   String name, String fullName) {
@@ -52,6 +55,10 @@ public class GithubRepositoryAnalysis {
         this.contentHash = contentHash;
         this.analysisStatus = AnalysisStatus.ANALYZED;
         this.analyzedAt = LocalDateTime.now();
+    }
+
+    public void applyRubric(List<RubricScore> rubricScores) {
+        this.rubricScores = rubricScores != null ? rubricScores : List.of();
     }
 
     public EvidenceStrength getStrengthFor(String skillName) {

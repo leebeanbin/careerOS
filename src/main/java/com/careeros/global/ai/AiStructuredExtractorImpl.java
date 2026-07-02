@@ -239,6 +239,47 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
         }
     }
 
+    // ── Repository Rubric Scoring (Layer B: LLM Judge) ──────────────────────────
+
+    private static final String REPO_RUBRIC_USE_CASE = "REPO_RUBRIC_SCORING";
+
+    private static final String REPO_RUBRIC_SYSTEM_PROMPT = """
+            You are a senior engineer reviewing a repository as a hiring portfolio.
+            Files are separated by === path === headers; a path list shows the repo structure.
+            Score each category 0-5 based ONLY on visible evidence. Return ONLY this JSON:
+            {
+              "rubrics": [
+                {"category":"Testing","score":2,"reason":"test directory exists but only a context-load test"},
+                {"category":"Documentation","score":3,"reason":"README explains setup but no API docs"},
+                {"category":"Deployment","score":4,"reason":"Dockerfile and CI workflow present"},
+                {"category":"Architecture","score":3,"reason":"layered packages but no domain separation"}
+              ]
+            }
+            Exactly these 4 categories: Testing, Documentation, Deployment, Architecture.
+            Keep each reason under 20 words. Score 0 when no evidence exists.
+            """;
+
+    @Override
+    public RepoRubricPayload scoreRepositoryRubric(String combinedContent) {
+        if (combinedContent == null || combinedContent.isBlank()) {
+            return new RepoRubricPayload(List.of());
+        }
+        String model = props.getModel().getExtraction();
+        long startMs = System.currentTimeMillis();
+        try {
+            AiClient.AiClientResponse response = aiClient.call(
+                    model, REPO_RUBRIC_SYSTEM_PROMPT, combinedContent, REPO_RUBRIC_USE_CASE);
+            auditService.recordAiCall(AiCallHistory.success(
+                    REPO_RUBRIC_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+            return aiJsonParser.parse(response.content(), RepoRubricPayload.class);
+        } catch (AiCallException e) {
+            auditService.recordAiCall(AiCallHistory.failure(
+                    REPO_RUBRIC_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+            log.warn("Repo rubric scoring failed, returning empty: {}", e.getMessage());
+            return new RepoRubricPayload(List.of());
+        }
+    }
+
     // ── Advisor Report Generation ────────────────────────────────────────────────
 
     private static final String ADVISOR_REPORT_USE_CASE = "ADVISOR_REPORT";
@@ -263,6 +304,9 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             - skills[]: each with "strength" (STRONG/MODERATE/WEAK) and "evidenceScore" (0-5).
               evidenceScore meaning: 0-1 = resume claim only, 2-3 = some GitHub evidence, 4-5 = strong GitHub proof.
             - experiences[]: recent work history with company, title, and description.
+            - repoQuality: average 0-5 scores across the candidate's GitHub repos
+              (Testing, Documentation, Deployment, Architecture). Low scores suggest
+              EXECUTION_GAP (Testing) or DOCUMENTATION_GAP (Documentation).
             Use evidenceScore to distinguish EVIDENCE_GAP from DEPTH_GAP, and use experience
             descriptions to personalize the summary and job narratives.
             Gap type classification for missingSkills:

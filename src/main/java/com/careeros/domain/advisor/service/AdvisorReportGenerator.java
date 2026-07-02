@@ -3,6 +3,8 @@ package com.careeros.domain.advisor.service;
 import com.careeros.domain.advisor.entity.*;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.entity.CandidateSkill;
+import com.careeros.domain.github.entity.GithubRepositoryAnalysis;
+import com.careeros.domain.github.repository.GithubRepositoryAnalysisRepository;
 import com.careeros.domain.resume.entity.ResumeAnalysisResult;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.repository.JobRepository;
@@ -30,12 +32,13 @@ public class AdvisorReportGenerator {
     private final AiStructuredExtractor aiExtractor;
     private final MatchRepository matchRepository;
     private final JobRepository jobRepository;
+    private final GithubRepositoryAnalysisRepository githubAnalysisRepository;
     private final ObjectMapper objectMapper;
 
     public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId,
                                ResumeAnalysisResult analysisResult) {
         try {
-            String profileJson = buildCandidateProfileJson(graph, analysisResult);
+            String profileJson = buildCandidateProfileJson(graph, analysisResult, userId);
             String jobsJson = buildTopJobsJson(userId);
             AdvisorReportPayload payload = aiExtractor.generateAdvisorReport(profileJson, jobsJson);
 
@@ -69,12 +72,12 @@ public class AdvisorReportGenerator {
         }
     }
 
-    private String buildCandidateProfileJson(CandidateGraph graph, ResumeAnalysisResult analysisResult) {
+    private String buildCandidateProfileJson(CandidateGraph graph, ResumeAnalysisResult analysisResult, Long userId) {
         try {
             record SkillContext(String name, String strength, int evidenceScore) {}
             record WorkCtx(String company, String title, String description) {}
             record ProfileSummary(String primaryRole, List<SkillContext> skills,
-                                  List<WorkCtx> experiences, int version) {}
+                                  List<WorkCtx> experiences, Map<String, Double> repoQuality, int version) {}
             List<SkillContext> skillContexts = graph.getSkills() == null ? List.of() :
                     graph.getSkills().stream()
                             .map(s -> new SkillContext(s.getSkillName(), s.getStrength().name(), s.getEvidenceScore()))
@@ -88,11 +91,22 @@ public class AdvisorReportGenerator {
                                 return new WorkCtx(w.companyName(), w.title(), desc);
                             })
                             .toList();
-            return objectMapper.writeValueAsString(
-                    new ProfileSummary(graph.getPrimaryRoleCategory(), skillContexts, experiences, graph.getVersion()));
+            return objectMapper.writeValueAsString(new ProfileSummary(
+                    graph.getPrimaryRoleCategory(), skillContexts, experiences,
+                    averageRubricByCategory(userId), graph.getVersion()));
         } catch (JsonProcessingException e) {
             return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[],\"experiences\":[]}";
         }
+    }
+
+    /** Average LLM-judge rubric scores per category across the user's analyzed repos. */
+    private Map<String, Double> averageRubricByCategory(Long userId) {
+        return githubAnalysisRepository.findAllByUserId(userId).stream()
+                .filter(a -> a.getRubricScores() != null)
+                .flatMap(a -> a.getRubricScores().stream())
+                .collect(Collectors.groupingBy(
+                        GithubRepositoryAnalysis.RubricScore::category,
+                        Collectors.averagingInt(GithubRepositoryAnalysis.RubricScore::score)));
     }
 
     private GapType parseGapType(String raw) {
