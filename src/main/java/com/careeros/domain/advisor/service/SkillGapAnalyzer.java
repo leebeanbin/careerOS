@@ -79,12 +79,9 @@ public class SkillGapAnalyzer {
 
     private boolean hasResumeOnly(CandidateSkill skill) {
         if (skill.getEvidenceSet() == null) return false;
-        List<?> sources = skill.getEvidenceSet().getSources();
+        List<com.careeros.domain.candidate.entity.SkillEvidence> sources = skill.getEvidenceSet().getSources();
         if (sources == null || sources.isEmpty()) return false;
-        return sources.stream()
-                .filter(e -> e instanceof com.careeros.domain.candidate.entity.SkillEvidence)
-                .map(e -> (com.careeros.domain.candidate.entity.SkillEvidence) e)
-                .allMatch(e -> e.getSource() == EvidenceSource.RESUME);
+        return sources.stream().allMatch(e -> e.getSource() == EvidenceSource.RESUME);
     }
 
     private boolean hasGithubWeakOnly(CandidateSkill skill) {

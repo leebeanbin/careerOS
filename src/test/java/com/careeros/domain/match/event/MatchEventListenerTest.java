@@ -14,9 +14,12 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.careeros.domain.match.entity.Match;
+import java.util.List;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MatchEventListenerTest {
@@ -35,6 +38,9 @@ class MatchEventListenerTest {
     void onCandidateGraphUpdated_marksStaleAndInvalidatesCacheAndEnqueues() throws Exception {
         setUp();
         CandidateGraphUpdatedEvent event = new CandidateGraphUpdatedEvent(1L, "graph-1", 2);
+
+        Match staleMatch = Match.pending(1L, "job-1");
+        when(matchRepository.findByUserId(1L)).thenReturn(List.of(staleMatch));
 
         listener.onCandidateGraphUpdated(event);
 

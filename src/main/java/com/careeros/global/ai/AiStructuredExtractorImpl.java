@@ -87,6 +87,8 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
 
                 if (e.getFailureType() == AiFailureType.INVALID_JSON) {
                     systemPrompt = systemPrompt + "\n\nCRITICAL: Return ONLY valid JSON. No markdown, no text outside JSON.";
+                } else if (e.getFailureType() == AiFailureType.SCHEMA_VALIDATION_FAILED) {
+                    systemPrompt = systemPrompt + "\n\nCRITICAL: Response must include extractedSkillNames (non-empty array), basics.name, basics.email, and workExperiences.";
                 }
             }
         }

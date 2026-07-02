@@ -39,13 +39,35 @@ public class RoleFitClassifier {
                             .filter(s -> skillNamesLower.contains(s.toLowerCase()))
                             .count();
                     double score = (double) matched / entry.getValue().size();
-                    if (!hintLower.isBlank() && entry.getKey().toLowerCase().contains(hintLower.replace(" ", "_"))) {
+                    if (!hintLower.isBlank() && hintMatchesRole(hintLower, entry.getKey())) {
                         score = Math.min(1.0, score + 0.2);
                     }
                     return RoleFitProfile.of(entry.getKey(), score);
                 })
                 .filter(r -> r.getFitScore() > 0)
                 .toList();
+    }
+
+    // KOREAN_ROLE_ALIASES maps Korean role keywords to their English role category token
+    private static final Map<String, String> KOREAN_ROLE_ALIASES = Map.of(
+            "백엔드", "backend", "프론트엔드", "frontend", "풀스택", "fullstack",
+            "데이터", "data", "머신러닝", "ml", "devops", "devops", "모바일", "mobile"
+    );
+
+    private boolean hintMatchesRole(String hintLower, String roleKey) {
+        // Translate Korean keywords to English token first
+        String normalized = hintLower;
+        for (Map.Entry<String, String> alias : KOREAN_ROLE_ALIASES.entrySet()) {
+            if (hintLower.contains(alias.getKey())) {
+                normalized = normalized.replace(alias.getKey(), alias.getValue());
+            }
+        }
+        Set<String> hintTokens = Set.of(normalized.split("[\\s_\\-]+"));
+        String[] roleTokens = roleKey.toLowerCase().split("_");
+        for (String token : roleTokens) {
+            if (hintTokens.contains(token) && token.length() > 1) return true;
+        }
+        return false;
     }
 
     public String primaryRole(List<RoleFitProfile> profiles) {
