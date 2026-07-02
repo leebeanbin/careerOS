@@ -107,9 +107,10 @@ public class CandidateGraphBuilder {
                 String key = skillName.toLowerCase();
                 if (!skillMap.containsKey(key)) {
                     String taxonomyId = aliasToId.get(key);
-                    SkillEvidence evidence = SkillEvidence.fromGithub(repoName, EvidenceStrength.STRONG);
+                    EvidenceStrength strength = analysis.getStrengthFor(skillName);
+                    SkillEvidence evidence = SkillEvidence.fromGithub(repoName, strength);
                     EvidenceSet evidenceSet = EvidenceSet.of(List.of(evidence));
-                    skillMap.put(key, CandidateSkill.withTaxonomy(skillName, taxonomyId, 0.6, EvidenceStrength.STRONG, evidenceSet));
+                    skillMap.put(key, CandidateSkill.withTaxonomy(skillName, taxonomyId, 0.6, strength, evidenceSet));
                 }
             }
         }

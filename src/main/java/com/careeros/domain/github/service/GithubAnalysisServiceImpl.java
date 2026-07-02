@@ -17,10 +17,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import com.careeros.domain.candidate.entity.EvidenceStrength;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -135,18 +138,19 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
             return RepositoryOutcome.SKIPPED;
         }
 
-        List<String> skills = runAnalyzers(snapshot.fullName(), files);
+        Map<String, EvidenceStrength> skills = runAnalyzers(snapshot.fullName(), files);
         analysis.markAnalyzed(skills, contentHash);
         analysisRepository.save(analysis);
         return RepositoryOutcome.ANALYZED;
     }
 
-    private List<String> runAnalyzers(String fullName, List<GithubRepositoryFile> files) {
-        return analyzers.stream()
+    private Map<String, EvidenceStrength> runAnalyzers(String fullName, List<GithubRepositoryFile> files) {
+        Map<String, EvidenceStrength> result = new LinkedHashMap<>();
+        analyzers.stream()
                 .flatMap(a -> a.analyze(fullName, files).stream())
-                .map(RepositoryFileAnalyzer.SkillFinding::skillName)
-                .distinct()
-                .toList();
+                .forEach(f -> result.merge(f.skillName(), f.strength(),
+                        (a, b) -> a.ordinal() <= b.ordinal() ? a : b));  // keep strongest
+        return result;
     }
 
     private String computeContentHash(List<GithubRepositoryFile> files) {

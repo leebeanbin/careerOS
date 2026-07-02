@@ -8,8 +8,12 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import com.careeros.domain.candidate.entity.EvidenceStrength;
+
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Document(collection = "github_repository_analyses")
 @CompoundIndex(name = "userId_repoId", def = "{'userId': 1, 'githubRepositoryId': 1}", unique = true)
@@ -25,6 +29,7 @@ public class GithubRepositoryAnalysis {
     private boolean included;
     private AnalysisStatus analysisStatus;
     private List<String> skills;
+    private Map<String, String> skillStrengths;  // skillName → EvidenceStrength.name()
     private String contentHash;
     private LocalDateTime analyzedAt;
 
@@ -45,6 +50,22 @@ public class GithubRepositoryAnalysis {
         this.contentHash = contentHash;
         this.analysisStatus = AnalysisStatus.ANALYZED;
         this.analyzedAt = LocalDateTime.now();
+    }
+
+    public void markAnalyzed(Map<String, EvidenceStrength> strengthBySkill, String contentHash) {
+        this.skills = List.copyOf(strengthBySkill.keySet());
+        this.skillStrengths = strengthBySkill.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().name()));
+        this.contentHash = contentHash;
+        this.analysisStatus = AnalysisStatus.ANALYZED;
+        this.analyzedAt = LocalDateTime.now();
+    }
+
+    public EvidenceStrength getStrengthFor(String skillName) {
+        if (skillStrengths == null) return EvidenceStrength.MODERATE;
+        String raw = skillStrengths.get(skillName);
+        if (raw == null) return EvidenceStrength.MODERATE;
+        try { return EvidenceStrength.valueOf(raw); } catch (IllegalArgumentException e) { return EvidenceStrength.MODERATE; }
     }
 
     public void markSkipped() {
