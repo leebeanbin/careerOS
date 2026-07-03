@@ -73,20 +73,16 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Long userId = findUserIdByRefreshToken(refreshToken);
-        if (!redisTokenRepository.isRefreshTokenValid(userId, refreshToken)) {
-            throw new DomainException(ErrorCode.UNAUTHORIZED, "유효하지 않은 Refresh token입니다.");
-        }
-
         User user = userRepository.getByIdOrThrow(userId);
         String newAccessToken  = tokenProvider.generateToken(userId, user.getRole());
         String newRefreshToken = UUID.randomUUID().toString();
 
-        // TODO [P1]: token rotation race — two concurrent requests with the same refreshToken both
-        //  pass isRefreshTokenValid, the second delete/save invalidates the first new token → silent logout.
-        //  Fix: atomic Lua script for check-and-rotate (SET NX old-token → delete → save new).
+        // atomic check-and-rotate: of N concurrent reissues with the same token,
+        // exactly one wins — losers (races or replayed stolen tokens) get 401
+        if (!redisTokenRepository.rotateRefreshToken(userId, refreshToken, newRefreshToken)) {
+            throw new DomainException(ErrorCode.UNAUTHORIZED, "유효하지 않은 Refresh token입니다.");
+        }
         redisTokenRepository.saveAccessToken(userId, newAccessToken);
-        redisTokenRepository.deleteRefreshToken(userId);
-        redisTokenRepository.saveRefreshToken(userId, newRefreshToken);
 
         setRefreshTokenCookie(response, newRefreshToken);
 

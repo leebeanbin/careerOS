@@ -3,9 +3,11 @@ package com.careeros.global.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -57,6 +59,27 @@ public class RedisTokenRepository {
     public boolean isRefreshTokenValid(Long userId, String refreshToken) {
         String stored = redisTemplate.opsForValue().get(String.format(REFRESH_TOKEN_KEY, userId));
         return refreshToken.equals(stored);
+    }
+
+    /** Atomic check-and-rotate: compare the stored token and swap to the new one
+     *  in a single Lua script. Exactly one of N concurrent reissue calls with the
+     *  same old token wins; losers (races or replayed stolen tokens) get false. */
+    private static final DefaultRedisScript<Long> ROTATE_SCRIPT = new DefaultRedisScript<>("""
+            local stored = redis.call('GET', KEYS[1])
+            if stored ~= ARGV[1] then return 0 end
+            redis.call('DEL', KEYS[2])
+            redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+            redis.call('SET', KEYS[3], ARGV[4], 'EX', ARGV[3])
+            return 1
+            """, Long.class);
+
+    public boolean rotateRefreshToken(Long userId, String oldToken, String newToken) {
+        Long result = redisTemplate.execute(ROTATE_SCRIPT,
+                List.of(String.format(REFRESH_TOKEN_KEY, userId),
+                        String.format(REFRESH_LOOKUP_KEY, oldToken),
+                        String.format(REFRESH_LOOKUP_KEY, newToken)),
+                oldToken, newToken, String.valueOf(refreshTokenExpirySeconds), String.valueOf(userId));
+        return result != null && result == 1L;
     }
 
     public void deleteRefreshToken(Long userId) {
