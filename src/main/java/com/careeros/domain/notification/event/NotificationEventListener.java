@@ -40,7 +40,9 @@ public class NotificationEventListener {
         }
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: published from the worker path (no active tx) —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAdvisorReportGenerated(AdvisorReportGeneratedEvent event) {
         boolean isWeekly = "WEEKLY".equalsIgnoreCase(event.triggerReason());
         try {

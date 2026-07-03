@@ -25,7 +25,9 @@ public class AdvisorEventListener {
         advisorService.triggerReport(event.userId(), "GRAPH_UPDATED");
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: published from the worker path (no active tx) —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async("eventExecutor")
     public void onAdvisorReportGenerated(AdvisorReportGeneratedEvent event) {
         advisorCacheRepository.invalidate(event.userId());
