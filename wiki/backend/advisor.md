@@ -36,9 +36,14 @@ Generation is always asynchronous. The API endpoint returns immediately; the rep
    └── Consumes message, restores MDC from message.traceId / message.userId
 
 4. Generate
-   ├── Load inputs: CandidateGraph, top matches, SkillGapResult, MarketStats
-   ├── Call AI (gpt-4o) via AdvisorAiAdapter — structured output schema enforced
-   ├── On AI success → assemble AdvisorReport aggregate, persist
+   ├── Load inputs: CandidateGraph(스킬 strength+evidenceScore), active Resume analysisResult,
+   │                top matches, repoQuality(레포 rubric 평균)
+   ├── Call AI via AiStructuredExtractor.generateAdvisorReport — structured output schema enforced
+   ├── On AI success → AdvisorReport 조립:
+   │     recommendedJobs / missingSkills(GapType 7종) / nextActions
+   │     + resumeSuggestions (hallucination check: 프로필에 없는 수치 포함 시 드랍)
+   │     + learningRoadmap (2~4주 플랜)
+   │     + GapRankerSample 수집 (입력 JSON + gap 라벨 — v2 학습 데이터셋)
    └── On AI failure → delegate to RuleBasedAdvisorFallback (see Fallback section)
 
 5. Persist & Event
@@ -78,9 +83,22 @@ AI 불가 시 결정론적·보수적 리포트 생성.
 | `summary` | 고정 템플릿: "Based on your profile, here are your next recommended actions." |
 | `recommendedJobs` | `MatchRepository` 상위 5개 (AI 내러티브 없음) |
 | `applyNowList` | score > 70 && job.applyUrl != null 매칭 |
-| `missingSkills` | `SkillGapResult.topPriority()` — 우선순위 순, 최대 5개 |
-| `nextActions` | 상위 3개 누락 스킬 → `NextAction(priority=HIGH, type=SKILL_GAP)` |
+| `missingSkills` | `SkillGapAnalyzer.analyze()` — GapType 분류 포함, `topPriority()` 최대 5개 |
+| `nextActions` | 상위 3개 gap → GapType별 처방 메시지 (EVIDENCE_GAP=GitHub 공개, DEPTH_GAP=구현 증명, MARKET_GAP=우선 학습 등) |
+| `resumeSuggestions`/`learningRoadmap` | 미생성 (AI 전용 필드) |
 | `reportType` | `RULE_BASED` — 클라이언트 "simplified view" 배지 표시용 |
+
+### GapType 분류 (7종)
+
+| GapType | 의미 | 판정 |
+|---|---|---|
+| `SKILL_GAP` | 경험 자체 없음 | 누락 스킬 빈도 < 3 |
+| `MARKET_GAP` | 다수 공고 요구 | 누락 스킬 빈도 ≥ 3 |
+| `EVIDENCE_GAP` | 이력서 주장만, GitHub 증거 없음 | EvidenceSet에 RESUME만 존재 |
+| `DEPTH_GAP` | GitHub 언급만, 구현 증거 부족 | GITHUB 증거가 전부 WEAK |
+| `EXECUTION_GAP` | 테스트/실행 검증 불가 | GitHub 연결 + `Testing` 스킬 부재 (TestCodeAnalyzer 키) |
+| `DOCUMENTATION_GAP` | API 문서 부재 | GitHub 연결 + `API Documentation` 스킬 부재 (StructureAnalyzer 키) |
+| `ROLE_FIT_GAP` | 목표 직무-포트폴리오 서사 불일치 | LLM 분류 전용 |
 
 불변 규칙:
 - 후보자가 보유하지 않은 스킬 발명 금지.

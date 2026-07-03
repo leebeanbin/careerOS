@@ -57,10 +57,15 @@ GithubSyncWorker (@Scheduled fixedDelay=1000ms)
      → CompletableFuture.supplyAsync 병렬 레포 분석 (commonPool)
        per repo:
          RepositoryFilter.shouldInclude() → fork/극소/HTML-only 제외
-         fetchRepositoryFiles(token, owner, name)
-         SHA-256 contentHash 계산
+         fetchRepositoryFiles(token, owner, name)      ← TARGET_FILES 12개
+         fetchRepositoryTree(...) → 전체 blob 경로를 path-only 엔트리로 추가
+         SHA-256 contentHash 계산 (파일 sha + 트리 경로 — 구조 변경도 무효화)
          !force && 해시 동일 → markSkipped()
-         else: analyzers 실행 → skills(distinct) → markAnalyzed(skills, contentHash)
+         else:
+           analyzers 실행 → Map<skillName, EvidenceStrength> (동일 스킬은 최강 강도 유지)
+           → markAnalyzed(strengthBySkill, contentHash)
+           RepoRubricScorer (LLM judge) → Testing/Documentation/Deployment/Architecture 0-5점
+           → applyRubric(scores)  ※ null=미평가(AI 실패), empty=평가했으나 근거 없음
      → syncStatus.complete()  → profile.markSynced()
      → publishEvent(GithubSyncedEvent)
        → CandidateGraphBuilder.rebuild(userId)  [resume + github 스킬 병합]
@@ -68,12 +73,19 @@ GithubSyncWorker (@Scheduled fixedDelay=1000ms)
 
 ### Analyzer 구성
 
-| 클래스 | 분석 대상 파일 | 추출 스킬 |
-|--------|--------------|----------|
-| `DependencyAnalyzer` | build.gradle, pom.xml, package.json, requirements.txt | Spring Boot, JPA, Redis, React, Python 등 |
-| `DockerAnalyzer` | Dockerfile, docker-compose.yml | Docker, Docker Compose |
-| `WorkflowAnalyzer` | .github/workflows/*.yml | GitHub Actions, Kubernetes, AWS |
-| `ReadmeAnalyzer` | README.md | Kubernetes, Terraform, Elasticsearch 등 (WEAK) |
+각 분석기는 `SkillFinding(skillName, EvidenceStrength)`를 반환하며, 동일 스킬은 최강 강도가 저장된다.
+
+| 클래스 | 분석 대상 | 추출 스킬 (강도) |
+|--------|----------|-----------------|
+| `DependencyAnalyzer` | build.gradle, pom.xml, package.json, requirements.txt | Spring Boot, JPA, Redis, React 등 |
+| `DockerAnalyzer` | Dockerfile, docker-compose.yml | Docker (STRONG), Docker Compose (MODERATE) |
+| `WorkflowAnalyzer` | .github/workflows/*.yml | GitHub Actions, Kubernetes, AWS (MODERATE) |
+| `ReadmeAnalyzer` | README.md | Kubernetes, Terraform 등 (WEAK) |
+| `TestCodeAnalyzer` | 트리 경로의 test/tests/spec 디렉토리 세그먼트 | `Testing` (STRONG) — SkillGapAnalyzer의 EXECUTION_GAP 판정 키 |
+| `StructureAnalyzer` | 트리 경로 (디렉토리 세그먼트 매칭) | Layered Architecture (STRONG), DB Migration (STRONG), `API Documentation` (MODERATE) — DOCUMENTATION_GAP 판정 키 |
+| `AiGithubEvidenceExtractor` | 전체 파일 내용 (`=== path ===` 블록, LLM 호출) | AI 추출 스킬 — config 파일 word-boundary 매칭 시 MODERATE, 그 외 WEAK |
+
+`RepoRubricScorer`는 analyzer가 아닌 별도 LLM judge로, repo 품질 rubric(0-5)을 `GithubRepositoryAnalysis.rubricScores`에 저장한다. Advisor가 카테고리별 평균을 `repoQuality`로 LLM 컨텍스트에 전달한다.
 
 ### 연결 해제 플로우
 
