@@ -34,7 +34,9 @@ public class CandidateEventListener {
         candidateGraphBuilder.rebuild(event.userId(), event.resumeId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: the publisher is a Mongo-only service with no active tx —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async("eventExecutor")
     public void onGithubSynced(GithubSyncedEvent event) {
         log.debug("CandidateEventListener: github synced userId={} analyzed={}", event.userId(), event.analyzedCount());

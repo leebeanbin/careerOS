@@ -42,7 +42,9 @@ public class MatchEventListener {
         log.debug("Matches marked stale and {} recalculation(s) queued for userId={}", stale.size(), userId);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: the publisher is a Mongo-only service with no active tx —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async("eventExecutor")
     public void onJobNormalized(JobNormalizedEvent event) {
         String jobId = event.jobId();

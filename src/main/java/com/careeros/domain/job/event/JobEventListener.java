@@ -22,7 +22,9 @@ public class JobEventListener {
     @Value("${app.queue.job-normalization}")
     private String normalizationQueueKey;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: the publisher is a Mongo-only service with no active tx —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async("eventExecutor")
     public void onRawJobCollected(RawJobCollectedEvent event) {
         try {

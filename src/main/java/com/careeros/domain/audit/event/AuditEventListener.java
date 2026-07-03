@@ -39,13 +39,17 @@ public class AuditEventListener {
         auditService.recordActivity(event.userId(), "RESUME_ANALYSIS_FAILED", "RESUME", event.resumeId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: the publisher is a Mongo-only service with no active tx —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async("eventExecutor")
     public void onGithubSynced(GithubSyncedEvent event) {
         auditService.recordActivity(event.userId(), "GITHUB_SYNCED", "GITHUB_SYNC", event.syncId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: the publisher is a Mongo-only service with no active tx —
+    // without it this AFTER_COMMIT listener is silently skipped (event lost)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async("eventExecutor")
     public void onJobNormalized(JobNormalizedEvent event) {
         auditService.recordActivity(null, "JOB_NORMALIZED", "JOB", event.jobId());
