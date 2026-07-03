@@ -36,13 +36,13 @@ public class JobCollectionScheduler {
         jobCollectionService.runCollection(List.of(JobSource.ASHBY), false);
     }
 
-    @Scheduled(cron = "${app.collector.scheduler.saramin-cron:0 */60 * * * *}")
+    @Scheduled(cron = "${app.collector.scheduler.saramin-cron:0 0 * * * *}")
     public void collectSaramin() {
         log.info("Starting scheduled Saramin collection");
         jobCollectionService.runCollection(List.of(JobSource.SARAMIN), false);
     }
 
-    @Scheduled(cron = "${app.collector.scheduler.wanted-cron:0 */60 * * * *}")
+    @Scheduled(cron = "${app.collector.scheduler.wanted-cron:0 0 * * * *}")
     public void collectWanted() {
         log.info("Starting scheduled Wanted collection");
         jobCollectionService.runCollection(List.of(JobSource.WANTED), false);

@@ -91,7 +91,7 @@ Every async step goes through a Redis RPOP worker. Workers restore MDC (`traceId
 ### Key constraints
 
 - **Controllers** depend only on service interfaces. Never inject repositories directly.
-- **Events** are published inside the same `@Transactional` scope, so rollback cancels the event. Listeners that need committed DB state use `@TransactionalEventListener(AFTER_COMMIT)`.
+- **Events** published inside a `@Transactional` scope are cancelled by rollback; listeners needing committed DB state use `@TransactionalEventListener(AFTER_COMMIT)`. Mongo-only services (collection, normalization, github sync, advisor worker) publish **without** a tx — their AFTER_COMMIT listeners MUST set `fallbackExecution = true` or the event is silently dropped.
 - **Cache writes** happen only inside `@TransactionalEventListener(AFTER_COMMIT)` — never inside `@Transactional`.
 - **`@DistributedLock`** must be the outer AOP interceptor (lower `@Order` value than `@Transactional`).
 - **`@CurrentUser Long userId`** in controllers — never use a static `UserContext` inside service methods; receive `userId` as a parameter.
@@ -102,10 +102,12 @@ All LLM calls go through `global/ai/AiStructuredExtractor`. Structured output mo
 
 ### Repository port rule
 
-Every repository interface defines:
+Every repository interface whose entity is fetched by id defines:
 ```java
 T getByIdOrThrow(String id);  // throws DomainException(ErrorCode.NOT_FOUND)
 ```
+Append-only/log repositories (audit, digest records, GapRanker samples, collection runs)
+are exempt — do not add dead lookup methods to them.
 
 ---
 

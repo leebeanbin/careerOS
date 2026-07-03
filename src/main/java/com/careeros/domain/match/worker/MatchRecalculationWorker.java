@@ -1,5 +1,6 @@
 package com.careeros.domain.match.worker;
 
+import org.slf4j.MDC;
 import com.careeros.domain.match.service.MatchService;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -34,6 +35,7 @@ public class MatchRecalculationWorker {
 
         try {
             Message msg = objectMapper.readValue(raw, Message.class);
+            MDC.put("userId", String.valueOf(msg.userId()));
 
             if (msg.jobId() != null) {
                 matchService.calculateMatch(msg.userId(), msg.jobId());
@@ -48,6 +50,8 @@ public class MatchRecalculationWorker {
         } catch (Exception e) {
             log.error("Match recalculation worker error: {}", e.getMessage(), e);
             redisQueueConsumer.nack(queueKey, raw);
+        } finally {
+            MDC.remove("userId");
         }
     }
 

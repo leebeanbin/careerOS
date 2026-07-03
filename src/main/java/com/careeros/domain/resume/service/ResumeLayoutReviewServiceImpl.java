@@ -1,5 +1,7 @@
 package com.careeros.domain.resume.service;
 
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import com.careeros.domain.resume.dto.ResumeDto;
 import com.careeros.domain.resume.entity.Resume;
 import com.careeros.domain.resume.repository.ResumeRepository;
@@ -45,7 +47,7 @@ public class ResumeLayoutReviewServiceImpl implements ResumeLayoutReviewService 
             return Base64.getEncoder().encodeToString(out.toByteArray());
         } catch (Exception e) {
             log.warn("PDF render failed for resumeId={}: {}", resumeId, e.getMessage());
-            throw new RuntimeException("Failed to render PDF for layout review", e);
+            throw new DomainException(ErrorCode.FILE_STORAGE_FAILED, "레이아웃 리뷰용 PDF 렌더링에 실패했습니다.");
         }
     }
 }

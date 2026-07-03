@@ -1,5 +1,7 @@
 package com.careeros.domain.collector.service;
 
+import com.careeros.global.exception.DomainException;
+import com.careeros.global.exception.ErrorCode;
 import com.careeros.domain.collector.dto.CollectionResult;
 import com.careeros.domain.collector.dto.CollectorDto;
 import com.careeros.domain.collector.dto.JobCollectionRequest;
@@ -156,7 +158,9 @@ public class JobCollectionServiceImpl implements JobCollectionService {
                 }
             }
         }
-        throw new RuntimeException("Collector failed after " + (maxRetries + 1) + " attempts", lastException);
+        throw new DomainException(ErrorCode.EXTERNAL_API_FAILED,
+                "Collector failed after " + (maxRetries + 1) + " attempts: "
+                        + (lastException != null ? lastException.getMessage() : "unknown"));
     }
 
     private RawJob upsertRawJob(RawJobPayload payload, String runId) {

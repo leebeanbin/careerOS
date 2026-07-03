@@ -1,5 +1,6 @@
 package com.careeros.domain.advisor.worker;
 
+import org.slf4j.MDC;
 import com.careeros.domain.advisor.service.AdvisorService;
 import com.careeros.global.common.RedisQueueConsumer;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -32,6 +33,7 @@ public class AdvisorReportWorker {
 
         try {
             Message msg = objectMapper.readValue(raw, Message.class);
+            MDC.put("userId", String.valueOf(msg.userId()));
             log.debug("Generating advisor report: reportId={} userId={}", msg.reportId(), msg.userId());
             advisorService.generateReport(msg.reportId(), msg.userId(), msg.reason());
             redisQueueConsumer.ack(queueKey, raw);
@@ -41,6 +43,8 @@ public class AdvisorReportWorker {
         } catch (Exception e) {
             log.error("Advisor report worker error: {}", e.getMessage(), e);
             redisQueueConsumer.nack(queueKey, raw);
+        } finally {
+            MDC.remove("userId");
         }
     }
 
