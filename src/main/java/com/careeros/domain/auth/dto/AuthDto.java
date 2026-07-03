@@ -31,10 +31,11 @@ public class AuthDto {
     public record LoginResponse(
             Long userId,
             String name,
+            String role,
             String accessToken
     ) {
         public static LoginResponse of(User user, String accessToken) {
-            return new LoginResponse(user.getId(), user.getName(), accessToken);
+            return new LoginResponse(user.getId(), user.getName(), user.getRole().name(), accessToken);
         }
     }
 
