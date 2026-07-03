@@ -40,18 +40,14 @@ public class RepoRubricScorer {
     }
 
     private String buildContent(List<GithubRepositoryFile> files) {
+        if (files.isEmpty()) return "";
         StringBuilder sb = new StringBuilder("=== Repository structure ===\n");
         files.stream()
                 .map(GithubRepositoryFile::path)
                 .limit(MAX_TREE_PATHS)
                 .forEach(p -> sb.append(p).append("\n"));
-        sb.append("\n");
-        for (GithubRepositoryFile file : files) {
-            if (file.content() == null || file.content().isBlank()) continue;
-            sb.append("=== ").append(file.path()).append(" ===\n");
-            sb.append(file.content()).append("\n\n");
-        }
-        return files.isEmpty() ? "" : sb.toString().strip();
+        sb.append("\n").append(GithubFileContent.combine(files));
+        return sb.toString().strip();
     }
 
     private int clamp(int score) {

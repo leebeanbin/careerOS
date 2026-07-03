@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import com.careeros.domain.candidate.entity.EvidenceStrength;
+import com.careeros.global.common.EnumUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -63,9 +64,7 @@ public class GithubRepositoryAnalysis {
 
     public EvidenceStrength getStrengthFor(String skillName) {
         if (skillStrengths == null) return EvidenceStrength.MODERATE;
-        String raw = skillStrengths.get(skillName);
-        if (raw == null) return EvidenceStrength.MODERATE;
-        try { return EvidenceStrength.valueOf(raw); } catch (IllegalArgumentException e) { return EvidenceStrength.MODERATE; }
+        return EnumUtils.parse(EvidenceStrength.class, skillStrengths.get(skillName), EvidenceStrength.MODERATE);
     }
 
     public void markSkipped() {

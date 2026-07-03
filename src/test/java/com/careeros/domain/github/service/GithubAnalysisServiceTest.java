@@ -233,13 +233,7 @@ class GithubAnalysisServiceTest {
     }
 
     private String computeHashOf(String sha) {
-        try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(sha.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.Base64.getEncoder().encodeToString(hash);
-        } catch (Exception e) {
-            return sha;
-        }
+        return com.careeros.global.common.ContentHash.sha256(sha);
     }
 
     private void setField(Object target, String fieldName, Object value) {

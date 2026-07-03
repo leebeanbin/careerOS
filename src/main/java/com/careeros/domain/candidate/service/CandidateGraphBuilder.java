@@ -108,9 +108,11 @@ public class CandidateGraphBuilder {
             String repoName = analysis.getFullName();
             for (String skillName : analysis.getSkills()) {
                 String key = skillName.toLowerCase();
-                if (!skillMap.containsKey(key)) {
+                EvidenceStrength strength = analysis.getStrengthFor(skillName);
+                CandidateSkill existing = skillMap.get(key);
+                // keep the strongest evidence across repos (lower ordinal = stronger)
+                if (existing == null || strength.ordinal() < existing.getStrength().ordinal()) {
                     String taxonomyId = aliasToId.get(key);
-                    EvidenceStrength strength = analysis.getStrengthFor(skillName);
                     SkillEvidence evidence = SkillEvidence.fromGithub(repoName, strength);
                     EvidenceSet evidenceSet = EvidenceSet.of(List.of(evidence));
                     skillMap.put(key, CandidateSkill.withTaxonomy(skillName, taxonomyId, 0.6, strength, evidenceSet));

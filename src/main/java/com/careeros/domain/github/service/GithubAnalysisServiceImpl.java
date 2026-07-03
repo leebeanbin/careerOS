@@ -18,12 +18,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import com.careeros.domain.candidate.entity.EvidenceStrength;
+import com.careeros.global.common.ContentHash;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -177,12 +174,6 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
         String concat = files.stream()
                 .map(f -> f.sha() != null ? f.sha() : f.path())
                 .collect(Collectors.joining(","));
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(concat.getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(hash);
-        } catch (NoSuchAlgorithmException e) {
-            return concat;
-        }
+        return ContentHash.sha256(concat);
     }
 }

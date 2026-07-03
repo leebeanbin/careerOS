@@ -29,13 +29,17 @@ public class SkillGapAnalyzer {
                 .collect(Collectors.toSet());
 
         // 1. Missing skills from job postings → SKILL_GAP or MARKET_GAP
+        //    frequency keyed lowercase so "React"/"react"/"REACT" count as one skill
         Map<String, Integer> missingSkillFrequency = new LinkedHashMap<>();
+        Map<String, String> displayName = new LinkedHashMap<>();
         for (Match match : topMatches) {
             MatchExplanation explanation = match.getExplanation();
             if (explanation == null) continue;
             for (String missing : explanation.getMissingSkills()) {
-                if (!candidateSkillNames.contains(missing.toLowerCase())) {
-                    missingSkillFrequency.merge(missing, 1, Integer::sum);
+                String key = missing.toLowerCase();
+                if (!candidateSkillNames.contains(key)) {
+                    missingSkillFrequency.merge(key, 1, Integer::sum);
+                    displayName.putIfAbsent(key, missing);
                 }
             }
         }
@@ -49,7 +53,7 @@ public class SkillGapAnalyzer {
                     String reason = freq >= MARKET_GAP_THRESHOLD
                             ? freq + "개 공고에서 요구하는 핵심 기술입니다."
                             : freq + "개 공고에서 요구하는 스킬입니다.";
-                    return SkillGap.of(e.getKey(), freq, reason, type);
+                    return SkillGap.of(displayName.get(e.getKey()), freq, reason, type);
                 })
                 .collect(Collectors.toCollection(ArrayList::new));
 

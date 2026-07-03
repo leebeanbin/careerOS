@@ -13,6 +13,7 @@ import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.global.ai.AdvisorReportPayload;
 import com.careeros.global.ai.AiCallException;
 import com.careeros.global.ai.AiStructuredExtractor;
+import com.careeros.global.common.EnumUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -126,8 +127,7 @@ public class AdvisorReportGenerator {
     }
 
     private GapType parseGapType(String raw) {
-        if (raw == null) return GapType.SKILL_GAP;
-        try { return GapType.valueOf(raw); } catch (IllegalArgumentException e) { return GapType.SKILL_GAP; }
+        return EnumUtils.parse(GapType.class, raw, GapType.SKILL_GAP);
     }
 
     private String buildTopJobsJson(Long userId) {
