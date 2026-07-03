@@ -28,7 +28,9 @@ public class GapRankerSample {
     private List<GapLabel> labels;        // model output
     private LocalDateTime createdAt;
 
-    public record GapLabel(String skillName, String gapType, int priority) {}
+    /** ruleGapType: deterministic SkillGapAnalyzer's classification for the same skill
+     *  (null when the rule pass didn't flag it) — lets training compare LLM vs rule labels. */
+    public record GapLabel(String skillName, String gapType, int priority, String ruleGapType) {}
 
     public static GapRankerSample of(Long userId, String reportId,
                                      String candidateProfileJson, String topJobsJson,

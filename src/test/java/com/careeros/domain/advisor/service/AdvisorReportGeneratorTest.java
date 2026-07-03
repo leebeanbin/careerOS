@@ -31,8 +31,10 @@ class AdvisorReportGeneratorTest {
     @Mock GapRankerSampleRepository gapRankerSampleRepository;
 
     private AdvisorReportGenerator generator() {
+        // real SkillGapAnalyzer — it is pure and provides the rule baseline
         return new AdvisorReportGenerator(aiExtractor, matchRepository, jobRepository,
-                githubAnalysisRepository, gapRankerSampleRepository, new ObjectMapper());
+                githubAnalysisRepository, gapRankerSampleRepository,
+                new SkillGapAnalyzer(), new ObjectMapper());
     }
 
     @Test

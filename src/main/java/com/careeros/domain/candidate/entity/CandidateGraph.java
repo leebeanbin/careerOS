@@ -30,6 +30,7 @@ public class CandidateGraph {
     private List<RoleFitProfile> roleFits;
     private String primaryRoleCategory;
     private List<Double> embedding;
+    private String embeddingInputHash;  // skip re-embedding when the input text is unchanged
     private LocalDateTime updatedAt;
 
     public static CandidateGraph empty(Long userId) {
@@ -55,7 +56,13 @@ public class CandidateGraph {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void updateEmbedding(List<Double> embedding) {
+    public boolean isEmbeddingCurrent(String inputHash) {
+        return embedding != null && !embedding.isEmpty()
+                && inputHash != null && inputHash.equals(embeddingInputHash);
+    }
+
+    public void updateEmbedding(List<Double> embedding, String inputHash) {
+        this.embeddingInputHash = inputHash;
         this.embedding = embedding;
     }
 

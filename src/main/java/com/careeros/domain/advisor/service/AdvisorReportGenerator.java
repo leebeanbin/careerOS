@@ -38,13 +38,18 @@ public class AdvisorReportGenerator {
     private final JobRepository jobRepository;
     private final GithubRepositoryAnalysisRepository githubAnalysisRepository;
     private final GapRankerSampleRepository gapRankerSampleRepository;
+    private final SkillGapAnalyzer skillGapAnalyzer;
     private final ObjectMapper objectMapper;
 
     public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId,
                                ResumeAnalysisResult analysisResult) {
         try {
+            List<Match> topMatches = matchRepository.findByUserId(userId).stream()
+                    .filter(m -> !m.isStale())
+                    .limit(5)
+                    .toList();
             String profileJson = buildCandidateProfileJson(graph, analysisResult, userId);
-            String jobsJson = buildTopJobsJson(userId);
+            String jobsJson = buildTopJobsJson(topMatches);
             AdvisorReportPayload payload = aiExtractor.generateAdvisorReport(profileJson, jobsJson);
 
             List<RecommendedJob> recommended = payload.recommendedJobs() == null ? List.of() :
@@ -71,7 +76,9 @@ public class AdvisorReportGenerator {
             report.complete(payload.headline(), payload.summary(),
                     recommended, applyNow, gaps, actions, ReportType.AI);
             report.applyGeneration(mapResumeSuggestions(payload, analysisResult), mapRoadmap(payload));
-            collectGapRankerSample(userId, report.getId(), profileJson, jobsJson, gaps);
+            Map<String, GapType> ruleGaps = ruleGapsBySkill(graph, topMatches);
+            logGapAgreement(userId, gaps, ruleGaps);
+            collectGapRankerSample(userId, report.getId(), profileJson, jobsJson, gaps, ruleGaps);
             return true;
         } catch (AiCallException e) {
             log.warn("AI advisor report call failed: {}", e.getMessage());
@@ -79,13 +86,49 @@ public class AdvisorReportGenerator {
         }
     }
 
+    /** Deterministic classification for the same inputs — the eval baseline for LLM labels. */
+    private Map<String, GapType> ruleGapsBySkill(CandidateGraph graph, List<Match> topMatches) {
+        try {
+            return skillGapAnalyzer.analyze(graph, topMatches).stream()
+                    .collect(Collectors.toMap(
+                            g -> g.getSkillName().toLowerCase(),
+                            SkillGap::getGapTypeOrDefault,
+                            (a, b) -> a));
+        } catch (Exception e) {
+            log.warn("Rule gap baseline failed (report unaffected): {}", e.getMessage());
+            return Map.of();
+        }
+    }
+
+    /** LLM-vs-rule gapType agreement — the measurable signal for prompt/model tuning. */
+    private void logGapAgreement(Long userId, List<SkillGap> llmGaps, Map<String, GapType> ruleGaps) {
+        int comparable = 0;
+        int agreed = 0;
+        for (SkillGap llmGap : llmGaps) {
+            GapType rule = ruleGaps.get(llmGap.getSkillName().toLowerCase());
+            if (rule == null) continue;
+            comparable++;
+            if (rule == llmGap.getGapTypeOrDefault()) agreed++;
+        }
+        if (comparable > 0) {
+            log.info("GapType agreement: userId={} agreed={}/{} llmOnly={} ruleOnly={}",
+                    userId, agreed, comparable, llmGaps.size() - comparable,
+                    ruleGaps.size() - comparable);
+        }
+    }
+
     /** GapRanker training data (design doc v2) — accumulation must never break report generation. */
     private void collectGapRankerSample(Long userId, String reportId, String profileJson,
-                                        String jobsJson, List<SkillGap> gaps) {
+                                        String jobsJson, List<SkillGap> gaps,
+                                        Map<String, GapType> ruleGaps) {
         try {
             List<GapRankerSample.GapLabel> labels = gaps.stream()
-                    .map(g -> new GapRankerSample.GapLabel(
-                            g.getSkillName(), g.getGapTypeOrDefault().name(), g.getPriority()))
+                    .map(g -> {
+                        GapType rule = ruleGaps.get(g.getSkillName().toLowerCase());
+                        return new GapRankerSample.GapLabel(
+                                g.getSkillName(), g.getGapTypeOrDefault().name(), g.getPriority(),
+                                rule != null ? rule.name() : null);
+                    })
                     .toList();
             gapRankerSampleRepository.save(
                     GapRankerSample.of(userId, reportId, profileJson, jobsJson, labels));
@@ -100,8 +143,14 @@ public class AdvisorReportGenerator {
             record WorkCtx(String company, String title, String description) {}
             record ProfileSummary(String primaryRole, List<SkillContext> skills,
                                   List<WorkCtx> experiences, Map<String, Double> repoQuality, int version) {}
+            // strongest-evidence skills first, capped — a 100+ skill graph would bloat
+            // the prompt with weak WEAK-tier noise the LLM shouldn't weigh anyway
             List<SkillContext> skillContexts = graph.getSkills() == null ? List.of() :
                     graph.getSkills().stream()
+                            .sorted(java.util.Comparator
+                                    .comparingInt(CandidateSkill::getEvidenceScore).reversed()
+                                    .thenComparing(java.util.Comparator.comparingDouble(CandidateSkill::getConfidence).reversed()))
+                            .limit(40)
                             .map(s -> new SkillContext(s.getSkillName(), s.getStrength().name(), s.getEvidenceScore()))
                             .toList();
             List<WorkCtx> experiences = analysisResult == null || analysisResult.getWorkExperiences() == null ? List.of() :
@@ -195,13 +244,8 @@ public class AdvisorReportGenerator {
         return EnumUtils.parse(GapType.class, raw, GapType.SKILL_GAP);
     }
 
-    private String buildTopJobsJson(Long userId) {
+    private String buildTopJobsJson(List<Match> topMatches) {
         try {
-            List<Match> topMatches = matchRepository.findByUserId(userId).stream()
-                    .filter(m -> !m.isStale())
-                    .limit(5)
-                    .toList();
-
             List<String> jobIds = topMatches.stream().map(Match::getJobId).toList();
             Map<String, Job> jobMap = jobRepository.findByIds(jobIds).stream()
                     .collect(Collectors.toMap(Job::getId, j -> j));

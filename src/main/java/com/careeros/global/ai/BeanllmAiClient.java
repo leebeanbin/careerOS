@@ -1,5 +1,6 @@
 package com.careeros.global.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,15 +45,25 @@ public class BeanllmAiClient implements AiClient {
         return model != null && model.startsWith("airllm/") ? localRestClient : restClient;
     }
 
+    /** Structured-output use cases run at temperature 0 — provider defaults (Ollama 0.8)
+     *  make JSON extraction nondeterministic, causing schema failures and retry churn.
+     *  Generative use cases (advisor narrative, layout review) keep the provider default. */
+    private static final java.util.Set<String> DETERMINISTIC_USE_CASES = java.util.Set.of(
+            "RESUME_ANALYSIS", "JOB_NORMALIZATION", "GITHUB_REPO_ANALYSIS");
+
+    private static Double temperatureFor(String useCase) {
+        return DETERMINISTIC_USE_CASES.contains(useCase) ? 0.0 : null;
+    }
+
     @Override
     public AiClientResponse call(String model, String systemPrompt, String userContent, String useCase) {
-        BeanllmRequest request = new BeanllmRequest(model, systemPrompt, userContent, null);
+        BeanllmRequest request = new BeanllmRequest(model, systemPrompt, userContent, null, temperatureFor(useCase));
         return doCall(request, useCase);
     }
 
     @Override
     public AiClientResponse callWithImage(String model, String systemPrompt, String base64Image, String useCase) {
-        BeanllmRequest request = new BeanllmRequest(model, systemPrompt, null, base64Image);
+        BeanllmRequest request = new BeanllmRequest(model, systemPrompt, null, base64Image, temperatureFor(useCase));
         return doCall(request, useCase);
     }
 
@@ -92,11 +103,13 @@ public class BeanllmAiClient implements AiClient {
         }
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private record BeanllmRequest(
             String model,
             String system,
             String content,
-            @JsonProperty("image_base64") String imageBase64
+            @JsonProperty("image_base64") String imageBase64,
+            Double temperature
     ) {}
 
     private record BeanllmResponse(

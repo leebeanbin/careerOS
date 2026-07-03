@@ -90,9 +90,15 @@ public class CandidateGraphBuilder {
                 skills.stream().limit(30).forEach(s -> sb.append(s.getSkillName()).append(" "));
             }
             String input = sb.toString().strip();
-            if (!input.isBlank()) {
-                graph.updateEmbedding(embeddingClient.embed(input));
+            if (input.isBlank()) return;
+            String inputHash = com.careeros.global.common.ContentHash.sha256(input);
+            // graph rebuilds fire on every resume/github change — skip the embedding
+            // API call when the skills/role text is byte-identical to last time
+            if (graph.isEmbeddingCurrent(inputHash)) {
+                log.debug("Embedding unchanged for userId={}, skipping embed call", graph.getUserId());
+                return;
             }
+            graph.updateEmbedding(embeddingClient.embed(input), inputHash);
         } catch (Exception e) {
             log.warn("Candidate graph embedding failed for userId={}: {}", graph.getUserId(), e.getMessage());
         }
