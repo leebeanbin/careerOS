@@ -18,3 +18,14 @@ app:
   collector:
     scheduler:
       enabled: false
+  worker:
+    enabled: false
+  job:
+    scheduler:
+      enabled: false
+  match:
+    scheduler:
+      enabled: false
+  advisor:
+    scheduler:
+      enabled: false

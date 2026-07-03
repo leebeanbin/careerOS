@@ -17,6 +17,10 @@ public class RedisQueueConsumer {
         redisTemplate.opsForList().leftPush(queueKey, payload);
     }
 
+    // TODO [P2]: messages stuck in :inflight after a crash between poll() and ack()
+    //  are never redelivered — the list has no timestamps, so a reaper needs a
+    //  ZSET (payload → polledAt) or per-message lease keys to detect staleness.
+
     // RPOPLPUSH — atomically move message to in-flight list while processing
     public String poll(String queueKey) {
         return redisTemplate.opsForList().rightPopAndLeftPush(queueKey, queueKey + IN_FLIGHT_SUFFIX);

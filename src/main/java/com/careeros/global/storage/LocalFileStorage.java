@@ -28,7 +28,7 @@ public class LocalFileStorage implements FileStorage {
     public StoredFile store(Long userId, String subfolder, String originalFilename, byte[] content, String contentType) {
         String date = LocalDate.now().format(DATE_FMT);
         String uuid8 = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        String ext = originalFilename.contains(".") ? originalFilename.substring(originalFilename.lastIndexOf('.')) : "";
+        String ext = FileStorage.safeExtension(originalFilename);
         String key = subfolder + "/" + userId + "/" + date + "-" + uuid8 + ext;
 
         try {
