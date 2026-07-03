@@ -37,7 +37,7 @@ class GithubAnalysisServiceTest {
     @Mock GithubSyncStatusRepository syncStatusRepository;
     @Mock RepositoryFilter repositoryFilter;
     @Mock RepositoryFileAnalyzer analyzer;
-    @Mock RepoRubricScorer rubricScorer;
+    @Mock AiRepoAnalyzer aiRepoAnalyzer;
     @Mock AesTokenEncryptor aesTokenEncryptor;
     @Mock ApplicationEventPublisher eventPublisher;
 
@@ -51,7 +51,7 @@ class GithubAnalysisServiceTest {
         service = new GithubAnalysisServiceImpl(
                 githubClient, profileRepository, analysisRepository,
                 syncStatusRepository, repositoryFilter, List.of(analyzer),
-                rubricScorer, aesTokenEncryptor, eventPublisher);
+                aiRepoAnalyzer, aesTokenEncryptor, eventPublisher, Runnable::run);
 
         syncStatus = GithubSyncStatus.queued(1L);
         setField(syncStatus, "id", "sync-1");
@@ -62,6 +62,7 @@ class GithubAnalysisServiceTest {
         when(syncStatusRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(profileRepository.getByUserIdOrThrow(1L)).thenReturn(profile);
         when(profileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(aiRepoAnalyzer.analyze(any(), any())).thenReturn(AiRepoAnalyzer.Result.empty());
     }
 
     @Test
@@ -163,8 +164,9 @@ class GithubAnalysisServiceTest {
         when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
         when(githubClient.fetchRepositoryFiles(null, "user", "scored")).thenReturn(files);
         when(analyzer.analyze(any(), any())).thenReturn(List.of());
-        when(rubricScorer.score(any(), any())).thenReturn(List.of(
-                new GithubRepositoryAnalysis.RubricScore("Testing", 2, "only context test")));
+        when(aiRepoAnalyzer.analyze(any(), any())).thenReturn(new AiRepoAnalyzer.Result(
+                List.of(),
+                List.of(new GithubRepositoryAnalysis.RubricScore("Testing", 2, "only context test"))));
         when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.runSync(1L, "sync-1", false);
@@ -185,9 +187,11 @@ class GithubAnalysisServiceTest {
         when(githubClient.fetchRepositories("testuser", null)).thenReturn(List.of(snapshot));
         when(repositoryFilter.shouldInclude(snapshot)).thenReturn(true);
         when(analysisRepository.findAllByUserId(1L)).thenReturn(List.of());
-        when(githubClient.fetchRepositoryFiles(null, "user", "tree-repo")).thenReturn(files);
         when(githubClient.fetchRepositoryTree(null, "user", "tree-repo", "main"))
                 .thenReturn(List.of("README.md", "src/test/java/AppTest.java"));
+        // tree-first: only README.md exists among TARGET_FILES, so only it is fetched
+        when(githubClient.fetchRepositoryFiles(null, "user", "tree-repo", List.of("README.md")))
+                .thenReturn(files);
         when(analyzer.analyze(any(), any())).thenReturn(List.of());
         when(analysisRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -209,7 +213,7 @@ class GithubAnalysisServiceTest {
         GithubAnalysisServiceImpl multiService = new GithubAnalysisServiceImpl(
                 githubClient, profileRepository, analysisRepository,
                 syncStatusRepository, repositoryFilter, List.of(weakAnalyzer, strongAnalyzer),
-                rubricScorer, aesTokenEncryptor, eventPublisher);
+                aiRepoAnalyzer, aesTokenEncryptor, eventPublisher, Runnable::run);
 
         RepositorySnapshot snapshot = new RepositorySnapshot("77", "dual", "user/dual",
                 "user", "main", "Java", false, 30, List.of());

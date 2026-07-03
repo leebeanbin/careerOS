@@ -212,45 +212,16 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             List<String> warnings
     ) {}
 
-    // ── GitHub Skill Extraction ──────────────────────────────────────────────────
+    // ── GitHub Repository Analysis (skills + rubric, ONE call per repo) ─────────
 
-    private static final String GITHUB_SKILL_USE_CASE = "GITHUB_SKILL_EXTRACTION";
+    private static final String GITHUB_REPO_USE_CASE = "GITHUB_REPO_ANALYSIS";
 
-    private static final String GITHUB_SKILL_SYSTEM_PROMPT = """
-            Analyze the provided repository files and return a JSON array of technology skill names found.
-            Files are separated by === path === headers. Analyze all provided files, not just README.
-            Return ONLY a JSON array like: ["Java", "Spring Boot", "Docker"]
-            Include only concrete technologies, frameworks, and tools. No soft skills.
-            """;
-
-    @Override
-    public List<String> extractGithubSkills(String readmeContent) {
-        if (readmeContent == null || readmeContent.isBlank()) return List.of();
-        String model = props.getModel().getExtraction();
-        long startMs = System.currentTimeMillis();
-        try {
-            AiClient.AiClientResponse response = aiClient.call(
-                    model, GITHUB_SKILL_SYSTEM_PROMPT, readmeContent, GITHUB_SKILL_USE_CASE);
-            auditService.recordAiCall(AiCallHistory.success(
-                    GITHUB_SKILL_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
-            return aiJsonParser.parseList(response.content());
-        } catch (AiCallException e) {
-            auditService.recordAiCall(AiCallHistory.failure(
-                    GITHUB_SKILL_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
-            log.warn("GitHub skill extraction failed, returning empty: {}", e.getMessage());
-            return List.of();
-        }
-    }
-
-    // ── Repository Rubric Scoring (Layer B: LLM Judge) ──────────────────────────
-
-    private static final String REPO_RUBRIC_USE_CASE = "REPO_RUBRIC_SCORING";
-
-    private static final String REPO_RUBRIC_SYSTEM_PROMPT = """
+    private static final String GITHUB_REPO_SYSTEM_PROMPT = """
             You are a senior engineer reviewing a repository as a hiring portfolio.
             Files are separated by === path === headers; a path list shows the repo structure.
-            Score each category 0-5 based ONLY on visible evidence. Return ONLY this JSON:
+            Return ONLY this JSON (no markdown, no explanation):
             {
+              "skills": ["Java", "Spring Boot", "Docker"],
               "rubrics": [
                 {"category":"Testing","score":2,"reason":"test directory exists but only a context-load test"},
                 {"category":"Documentation","score":3,"reason":"README explains setup but no API docs"},
@@ -258,28 +229,29 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
                 {"category":"Architecture","score":3,"reason":"layered packages but no domain separation"}
               ]
             }
-            Exactly these 4 categories: Testing, Documentation, Deployment, Architecture.
-            Keep each reason under 20 words. Score 0 when no evidence exists.
+            skills: concrete technologies, frameworks, and tools found in the files. No soft skills.
+            rubrics: exactly these 4 categories — Testing, Documentation, Deployment, Architecture.
+            Score 0-5 based ONLY on visible evidence; 0 when no evidence exists. Reasons under 20 words.
             """;
 
     @Override
-    public RepoRubricPayload scoreRepositoryRubric(String combinedContent) {
+    public GithubRepoAnalysisPayload analyzeGithubRepository(String combinedContent) {
         if (combinedContent == null || combinedContent.isBlank()) {
-            return new RepoRubricPayload(List.of());
+            return new GithubRepoAnalysisPayload(List.of(), List.of());
         }
         String model = props.getModel().getExtraction();
         long startMs = System.currentTimeMillis();
         try {
             AiClient.AiClientResponse response = aiClient.call(
-                    model, REPO_RUBRIC_SYSTEM_PROMPT, combinedContent, REPO_RUBRIC_USE_CASE);
+                    model, GITHUB_REPO_SYSTEM_PROMPT, combinedContent, GITHUB_REPO_USE_CASE);
             auditService.recordAiCall(AiCallHistory.success(
-                    REPO_RUBRIC_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
-            return aiJsonParser.parse(response.content(), RepoRubricPayload.class);
+                    GITHUB_REPO_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
+            return aiJsonParser.parse(response.content(), GithubRepoAnalysisPayload.class);
         } catch (AiCallException e) {
             auditService.recordAiCall(AiCallHistory.failure(
-                    REPO_RUBRIC_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
-            log.warn("Repo rubric scoring failed, returning empty: {}", e.getMessage());
-            return new RepoRubricPayload(List.of());
+                    GITHUB_REPO_USE_CASE, model, e.getFailureType(), elapsed(startMs)));
+            log.warn("GitHub repo AI analysis failed: {}", e.getMessage());
+            throw e;
         }
     }
 

@@ -14,6 +14,7 @@ import com.careeros.domain.github.repository.GithubSyncStatusRepository;
 import com.careeros.global.security.AesTokenEncryptor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,9 +41,11 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
     private final GithubSyncStatusRepository syncStatusRepository;
     private final RepositoryFilter repositoryFilter;
     private final List<RepositoryFileAnalyzer> analyzers;
-    private final RepoRubricScorer rubricScorer;
+    private final AiRepoAnalyzer aiRepoAnalyzer;
     private final AesTokenEncryptor aesTokenEncryptor;
     private final ApplicationEventPublisher eventPublisher;
+    @Qualifier("githubAnalysisExecutor")
+    private final Executor githubAnalysisExecutor;
 
     @Override
     public void runSync(Long userId, String syncId, boolean force) {
@@ -61,10 +65,12 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
             Map<String, GithubRepositoryAnalysis> existingByRepoId = analysisRepository.findAllByUserId(userId).stream()
                     .collect(Collectors.toMap(GithubRepositoryAnalysis::getGithubRepositoryId, a -> a));
 
-            // B-3: parallel repo analysis; ponytail: commonPool for simplicity, use bounded I/O executor if throughput matters
+            // B-3: parallel repo analysis on a dedicated bounded pool — LLM/HTTP-heavy
+            // work on the JVM-wide commonPool would stall unrelated parallel work
             List<CompletableFuture<RepositoryOutcome>> futures = snapshots.stream()
                     .map(snapshot -> CompletableFuture.supplyAsync(
-                            () -> analyzeWithFallback(userId, snapshot, token, existingByRepoId, force)))
+                            () -> analyzeWithFallback(userId, snapshot, token, existingByRepoId, force),
+                            githubAnalysisExecutor))
                     .toList();
 
             futures.stream().map(CompletableFuture::join).forEach(outcome -> {
@@ -129,9 +135,15 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
             return RepositoryOutcome.EXCLUDED;
         }
 
-        List<GithubRepositoryFile> files = githubClient.fetchRepositoryFiles(token, snapshot.owner(), snapshot.name());
-        files = appendTreePaths(files, githubClient.fetchRepositoryTree(
-                token, snapshot.owner(), snapshot.name(), snapshot.defaultBranch()));
+        // tree first: only fetch target files that actually exist — skips the
+        // 404 GETs for the ~8 of 12 target files a typical repo doesn't have
+        List<String> treePaths = githubClient.fetchRepositoryTree(
+                token, snapshot.owner(), snapshot.name(), snapshot.defaultBranch());
+        List<GithubRepositoryFile> files = treePaths.isEmpty()
+                ? githubClient.fetchRepositoryFiles(token, snapshot.owner(), snapshot.name())
+                : githubClient.fetchRepositoryFiles(token, snapshot.owner(), snapshot.name(),
+                        presentTargetFiles(treePaths));
+        files = appendTreePaths(files, treePaths);
         String contentHash = computeContentHash(files);
 
         if (!force && analysis.isUnchanged(contentHash)) {
@@ -141,8 +153,11 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
         }
 
         Map<String, EvidenceStrength> skills = runAnalyzers(snapshot.fullName(), files);
+        AiRepoAnalyzer.Result ai = aiRepoAnalyzer.analyze(snapshot.fullName(), files);
+        ai.skillFindings().forEach(f -> skills.merge(f.skillName(), f.strength(),
+                (a, b) -> a.ordinal() <= b.ordinal() ? a : b));
         analysis.markAnalyzed(skills, contentHash);
-        analysis.applyRubric(rubricScorer.score(snapshot.fullName(), files));
+        analysis.applyRubric(ai.rubrics());
         analysisRepository.save(analysis);
         return RepositoryOutcome.ANALYZED;
     }
@@ -154,6 +169,13 @@ public class GithubAnalysisServiceImpl implements GithubAnalysisService {
                 .forEach(f -> result.merge(f.skillName(), f.strength(),
                         (a, b) -> a.ordinal() <= b.ordinal() ? a : b));  // keep strongest
         return result;
+    }
+
+    private List<String> presentTargetFiles(List<String> treePaths) {
+        Set<String> tree = new java.util.HashSet<>(treePaths);
+        return com.careeros.domain.github.client.GithubRestClient.TARGET_FILES.stream()
+                .filter(tree::contains)
+                .toList();
     }
 
     /** Adds path-only entries (null content) for tree paths not covered by fetched files,

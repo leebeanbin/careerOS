@@ -123,7 +123,12 @@ public class GithubRestClient implements GithubClient {
 
     @Override
     public List<GithubRepositoryFile> fetchRepositoryFiles(String token, String owner, String repo) {
-        return TARGET_FILES.stream()
+        return fetchRepositoryFiles(token, owner, repo, TARGET_FILES);
+    }
+
+    @Override
+    public List<GithubRepositoryFile> fetchRepositoryFiles(String token, String owner, String repo, List<String> paths) {
+        return paths.stream()
                 .map(path -> fetchFile(token, owner, repo, path))
                 .filter(f -> f != null)
                 .toList();

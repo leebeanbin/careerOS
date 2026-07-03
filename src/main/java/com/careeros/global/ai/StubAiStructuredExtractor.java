@@ -27,13 +27,8 @@ public class StubAiStructuredExtractor implements AiStructuredExtractor {
     }
 
     @Override
-    public List<String> extractGithubSkills(String readmeContent) {
-        return List.of();
-    }
-
-    @Override
-    public RepoRubricPayload scoreRepositoryRubric(String combinedContent) {
-        return new RepoRubricPayload(List.of());
+    public GithubRepoAnalysisPayload analyzeGithubRepository(String combinedContent) {
+        return new GithubRepoAnalysisPayload(List.of(), List.of());
     }
 
     @Override

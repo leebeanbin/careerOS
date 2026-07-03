@@ -25,4 +25,17 @@ public class AsyncConfig {
         executor.initialize();
         return executor;
     }
+
+    /** Bounded pool for per-repo GitHub analysis (I/O + LLM calls) —
+     *  keeps a large sync from saturating the JVM-wide ForkJoinPool.commonPool. */
+    @Bean(name = "githubAnalysisExecutor")
+    public Executor githubAnalysisExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(200);
+        executor.setThreadNamePrefix("gh-analysis-");
+        executor.initialize();
+        return executor;
+    }
 }
