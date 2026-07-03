@@ -2,6 +2,7 @@ package com.careeros.domain.advisor.service;
 
 import com.careeros.domain.advisor.entity.AdvisorReport;
 import com.careeros.domain.advisor.entity.GapType;
+import com.careeros.domain.advisor.repository.GapRankerSampleRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.github.repository.GithubRepositoryAnalysisRepository;
 import com.careeros.domain.job.repository.JobRepository;
@@ -27,10 +28,11 @@ class AdvisorReportGeneratorTest {
     @Mock MatchRepository matchRepository;
     @Mock JobRepository jobRepository;
     @Mock GithubRepositoryAnalysisRepository githubAnalysisRepository;
+    @Mock GapRankerSampleRepository gapRankerSampleRepository;
 
     private AdvisorReportGenerator generator() {
         return new AdvisorReportGenerator(aiExtractor, matchRepository, jobRepository,
-                githubAnalysisRepository, new ObjectMapper());
+                githubAnalysisRepository, gapRankerSampleRepository, new ObjectMapper());
     }
 
     @Test

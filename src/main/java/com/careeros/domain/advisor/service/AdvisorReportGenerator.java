@@ -1,6 +1,7 @@
 package com.careeros.domain.advisor.service;
 
 import com.careeros.domain.advisor.entity.*;
+import com.careeros.domain.advisor.repository.GapRankerSampleRepository;
 import com.careeros.domain.candidate.entity.CandidateGraph;
 import com.careeros.domain.candidate.entity.CandidateSkill;
 import com.careeros.domain.github.entity.GithubRepositoryAnalysis;
@@ -36,6 +37,7 @@ public class AdvisorReportGenerator {
     private final MatchRepository matchRepository;
     private final JobRepository jobRepository;
     private final GithubRepositoryAnalysisRepository githubAnalysisRepository;
+    private final GapRankerSampleRepository gapRankerSampleRepository;
     private final ObjectMapper objectMapper;
 
     public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId,
@@ -69,10 +71,26 @@ public class AdvisorReportGenerator {
             report.complete(payload.headline(), payload.summary(),
                     recommended, applyNow, gaps, actions, ReportType.AI);
             report.applyGeneration(mapResumeSuggestions(payload, analysisResult), mapRoadmap(payload));
+            collectGapRankerSample(userId, report.getId(), profileJson, jobsJson, gaps);
             return true;
         } catch (AiCallException e) {
             log.warn("AI advisor report call failed: {}", e.getMessage());
             return false;
+        }
+    }
+
+    /** GapRanker training data (design doc v2) — accumulation must never break report generation. */
+    private void collectGapRankerSample(Long userId, String reportId, String profileJson,
+                                        String jobsJson, List<SkillGap> gaps) {
+        try {
+            List<GapRankerSample.GapLabel> labels = gaps.stream()
+                    .map(g -> new GapRankerSample.GapLabel(
+                            g.getSkillName(), g.getGapTypeOrDefault().name(), g.getPriority()))
+                    .toList();
+            gapRankerSampleRepository.save(
+                    GapRankerSample.of(userId, reportId, profileJson, jobsJson, labels));
+        } catch (Exception e) {
+            log.warn("GapRanker sample collection failed (report unaffected): {}", e.getMessage());
         }
     }
 
