@@ -22,6 +22,11 @@ import java.util.UUID;
 @Component
 @RequiredArgsConstructor
 @Slf4j
+// order 0 < @Transactional's LOWEST_PRECEDENCE — the lock MUST wrap the tx
+// (CLAUDE.md rule): otherwise the lock can release before commit and a
+// concurrent caller reads pre-commit state. Without @Order both aspects sat
+// at LOWEST_PRECEDENCE and the relative order was undefined.
+@org.springframework.core.annotation.Order(0)
 public class DistributedLockAspect {
 
     private final LockManager lockManager;

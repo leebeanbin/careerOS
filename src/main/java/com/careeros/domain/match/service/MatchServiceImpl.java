@@ -66,9 +66,9 @@ public class MatchServiceImpl implements MatchService {
         return toDetailResponse(match, job);
     }
 
-    // TODO [P2]: leaseTime=10000ms may be too short if AI scoring takes over 10s — lock expires while
-    //  @Transactional is still open, allowing a concurrent calculation on the same (userId, jobId).
-    //  Also verify @DistributedLock is the outer AOP interceptor (lower @Order than @Transactional).
+    // leaseTime 10s is ample: calculate() is pure computation (no AI call — the
+    // narrative is generated separately via the harness). Lock is the outer
+    // interceptor via DistributedLockAspect @Order(0).
     @Override
     @Transactional
     @DistributedLock(key = "'lock:match:' + #userId + ':' + #jobId", leaseTime = 10000)
