@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -66,7 +68,7 @@ public class AdvisorReportGenerator {
 
             report.complete(payload.headline(), payload.summary(),
                     recommended, applyNow, gaps, actions, ReportType.AI);
-            report.applyGeneration(mapResumeSuggestions(payload), mapRoadmap(payload));
+            report.applyGeneration(mapResumeSuggestions(payload, analysisResult), mapRoadmap(payload));
             return true;
         } catch (AiCallException e) {
             log.warn("AI advisor report call failed: {}", e.getMessage());
@@ -111,11 +113,56 @@ public class AdvisorReportGenerator {
                         Collectors.averagingInt(GithubRepositoryAnalysis.RubricScore::score)));
     }
 
-    private List<AdvisorReport.ResumeSuggestion> mapResumeSuggestions(AdvisorReportPayload payload) {
+    private static final Pattern NUMBER_TOKEN = Pattern.compile("\\d+(?:[.,]\\d+)?");
+
+    private List<AdvisorReport.ResumeSuggestion> mapResumeSuggestions(AdvisorReportPayload payload,
+                                                                       ResumeAnalysisResult analysisResult) {
         if (payload.resumeSuggestions() == null) return List.of();
+        String sourceText = buildSourceText(analysisResult);
         return payload.resumeSuggestions().stream()
+                .filter(s -> {
+                    boolean grounded = !containsInventedNumbers(s, sourceText);
+                    if (!grounded) {
+                        log.warn("Hallucination check dropped resume suggestion with invented numbers: {}",
+                                s.improved());
+                    }
+                    return grounded;
+                })
                 .map(s -> new AdvisorReport.ResumeSuggestion(s.section(), s.current(), s.improved(), s.reason()))
                 .toList();
+    }
+
+    /** Hallucination check (design doc Evaluation layer): every number in the improved
+     *  sentence must exist in the candidate's own text — an LLM inventing "40% 개선"
+     *  the resume never claimed would put a false claim in the user's resume. */
+    private boolean containsInventedNumbers(AdvisorReportPayload.ResumeSuggestionItem s, String sourceText) {
+        if (s.improved() == null) return false;
+        Matcher m = NUMBER_TOKEN.matcher(s.improved());
+        while (m.find()) {
+            String number = m.group();
+            boolean inCurrent = s.current() != null && s.current().contains(number);
+            if (!inCurrent && !sourceText.contains(number)) return true;
+        }
+        return false;
+    }
+
+    private String buildSourceText(ResumeAnalysisResult analysisResult) {
+        if (analysisResult == null) return "";
+        StringBuilder sb = new StringBuilder();
+        if (analysisResult.getBasics() != null && analysisResult.getBasics().summary() != null) {
+            sb.append(analysisResult.getBasics().summary()).append(" ");
+        }
+        if (analysisResult.getWorkExperiences() != null) {
+            analysisResult.getWorkExperiences().forEach(w -> {
+                if (w.description() != null) sb.append(w.description()).append(" ");
+            });
+        }
+        if (analysisResult.getProjects() != null) {
+            analysisResult.getProjects().forEach(p -> {
+                if (p.description() != null) sb.append(p.description()).append(" ");
+            });
+        }
+        return sb.toString();
     }
 
     private List<AdvisorReport.RoadmapWeek> mapRoadmap(AdvisorReportPayload payload) {
