@@ -17,9 +17,11 @@ public class BeanllmEmbeddingClient implements EmbeddingClient {
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
+    private final String embeddingModel;
 
     public BeanllmEmbeddingClient(AiProviderProperties props, ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+        this.embeddingModel = props.getModel().getEmbedding();
         this.restClient = RestClient.builder()
                 .baseUrl(props.getBeanllmUrl())
                 .build();
@@ -28,7 +30,7 @@ public class BeanllmEmbeddingClient implements EmbeddingClient {
     @Override
     public List<Double> embed(String text) {
         try {
-            String body = objectMapper.writeValueAsString(new EmbedRequest(text));
+            String body = objectMapper.writeValueAsString(new EmbedRequest(text, embeddingModel));
             String responseBody = restClient.post()
                     .uri("/ai/embed")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -43,7 +45,8 @@ public class BeanllmEmbeddingClient implements EmbeddingClient {
         }
     }
 
-    private record EmbedRequest(String text) {}
+    // model was silently omitted before — app.ai.model.embedding had no effect
+    private record EmbedRequest(String text, String model) {}
 
     private record EmbedResponse(
             List<Double> embedding,

@@ -32,7 +32,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    @Value("${app.security.cors-origins:http://localhost:5173}")
+    @Value("${app.security.cors-origins:http://localhost:3000}")
     private String corsAllowedOrigins;
 
     @Bean
