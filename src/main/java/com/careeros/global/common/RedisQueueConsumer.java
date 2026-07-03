@@ -17,10 +17,6 @@ public class RedisQueueConsumer {
         redisTemplate.opsForList().leftPush(queueKey, payload);
     }
 
-    // TODO [P2]: messages stuck in :inflight after a crash between poll() and ack()
-    //  are never redelivered — the list has no timestamps, so a reaper needs a
-    //  ZSET (payload → polledAt) or per-message lease keys to detect staleness.
-
     // RPOPLPUSH — atomically move message to in-flight list while processing
     public String poll(String queueKey) {
         return redisTemplate.opsForList().rightPopAndLeftPush(queueKey, queueKey + IN_FLIGHT_SUFFIX);
@@ -33,5 +29,23 @@ public class RedisQueueConsumer {
     public void nack(String queueKey, String payload) {
         redisTemplate.opsForList().remove(queueKey + IN_FLIGHT_SUFFIX, 1, payload);
         redisTemplate.opsForList().leftPush(queueKey + DLQ_SUFFIX, payload);
+    }
+
+    /**
+     * Requeue everything left in :inflight back onto the main queue.
+     * Single-worker-instance assumption (this monolith): at startup, any
+     * inflight entry is an orphan from a crash between poll() and ack() —
+     * no timestamps or lease keys needed to know it's stale.
+     */
+    public int reclaimInflight(String queueKey) {
+        int reclaimed = 0;
+        // bounded: a poisoned loop can't spin forever if assumptions break
+        while (reclaimed < 10_000) {
+            String payload = redisTemplate.opsForList()
+                    .rightPopAndLeftPush(queueKey + IN_FLIGHT_SUFFIX, queueKey);
+            if (payload == null) break;
+            reclaimed++;
+        }
+        return reclaimed;
     }
 }

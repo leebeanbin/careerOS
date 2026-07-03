@@ -26,12 +26,18 @@ public class MatchRecalculationWorker {
     @Value("${app.queue.match-recalculation}")
     private String queueKey;
 
-    // TODO [P3]: processes one message per 2 s tick — post graph-rebuild bursts take O(n*2s) to drain.
-    //  Fix: loop until raw==null (drain full queue per tick) or reduce fixedDelay.
     @Scheduled(fixedDelay = 2000)
     public void process() {
+        // drain up to a bounded batch per tick — graph rebuilds enqueue bursts of
+        // per-job messages, and 1 msg/2s made backlogs take O(n*2s) to clear
+        for (int i = 0; i < 50; i++) {
+            if (!processOne()) return;
+        }
+    }
+
+    private boolean processOne() {
         String raw = redisQueueConsumer.poll(queueKey);
-        if (raw == null) return;
+        if (raw == null) return false;
 
         try {
             Message msg = objectMapper.readValue(raw, Message.class);
@@ -53,6 +59,7 @@ public class MatchRecalculationWorker {
         } finally {
             MDC.remove("userId");
         }
+        return true;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

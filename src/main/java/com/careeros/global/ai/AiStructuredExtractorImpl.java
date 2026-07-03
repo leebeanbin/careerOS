@@ -160,8 +160,12 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
     @Override
     public NormalizedJobData normalizeJob(String title, String description, String country) {
         String model = props.getModel().getExtraction();
+        // same budget pattern as repo files: a 40KB posting would blow the small-model
+        // context; requirements/stack are front-loaded, so head-truncation loses little
+        String cappedDescription = description == null ? "(empty)"
+                : description.length() > 8_000 ? description.substring(0, 8_000) + "\n... (truncated)" : description;
         String userContent = "Job title: " + title + "\nCountry: " + country
-                + "\n\nJob description:\n" + (description == null ? "(empty)" : description);
+                + "\n\nJob description:\n" + cappedDescription;
         String systemPrompt = JOB_NORMALIZATION_SYSTEM_PROMPT;
         int maxRetries = props.getMaxRetries();
         AiCallException lastException = null;

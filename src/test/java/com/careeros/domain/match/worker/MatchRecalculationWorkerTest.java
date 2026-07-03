@@ -39,7 +39,7 @@ class MatchRecalculationWorkerTest {
     @Test
     void process_validMessageWithJobId_calculatesAndAcks() {
         String raw = "{\"userId\":1,\"jobId\":\"job-1\",\"reason\":\"GRAPH_UPDATED\"}";
-        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw);
+        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw).thenReturn(null);
 
         worker.process();
 
@@ -50,7 +50,7 @@ class MatchRecalculationWorkerTest {
     @Test
     void process_nullJobId_acksWithoutCalculating() {
         String raw = "{\"userId\":1,\"jobId\":null,\"reason\":\"GRAPH_UPDATED\"}";
-        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw);
+        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw).thenReturn(null);
 
         worker.process();
 
@@ -61,7 +61,7 @@ class MatchRecalculationWorkerTest {
     @Test
     void process_invalidJson_nacks() {
         String raw = "not-json";
-        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw);
+        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw).thenReturn(null);
 
         worker.process();
 
@@ -73,7 +73,7 @@ class MatchRecalculationWorkerTest {
     @Test
     void process_serviceThrows_nacks() {
         String raw = "{\"userId\":1,\"jobId\":\"job-1\",\"reason\":\"GRAPH_UPDATED\"}";
-        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw);
+        when(redisQueueConsumer.poll("queue:match-recalculation")).thenReturn(raw).thenReturn(null);
         doThrow(new RuntimeException("lock timeout")).when(matchService).calculateMatch(anyLong(), anyString());
 
         worker.process();

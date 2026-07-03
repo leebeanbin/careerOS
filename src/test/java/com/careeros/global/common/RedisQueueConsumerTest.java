@@ -49,6 +49,23 @@ class RedisQueueConsumerTest extends BaseIntegrationTest {
     }
 
     @Test
+    void reclaimInflight_movesOrphansBackToQueue() {
+        consumer.enqueue(QUEUE, "orphan-1");
+        consumer.enqueue(QUEUE, "orphan-2");
+        consumer.poll(QUEUE);
+        consumer.poll(QUEUE);
+        // crash simulation: neither ack nor nack — both sit in :inflight
+
+        int reclaimed = consumer.reclaimInflight(QUEUE);
+
+        assertThat(reclaimed).isEqualTo(2);
+        assertThat(redisTemplate.opsForList().size(QUEUE + ":inflight")).isZero();
+        assertThat(redisTemplate.opsForList().size(QUEUE)).isEqualTo(2);
+        // reclaimed messages are pollable again
+        assertThat(consumer.poll(QUEUE)).isNotNull();
+    }
+
+    @Test
     void poll_fifoOrdering_preserved() {
         consumer.enqueue(QUEUE, "first");
         consumer.enqueue(QUEUE, "second");
