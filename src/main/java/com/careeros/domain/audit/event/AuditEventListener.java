@@ -31,7 +31,9 @@ public class AuditEventListener {
         auditService.recordActivity(event.userId(), "RESUME_ANALYZED", "RESUME", event.resumeId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)
+    // analyze() catches failures, saves FAILED state, and COMMITS — the tx never
+    // rolls back, so AFTER_ROLLBACK meant this audit record was never written
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async("eventExecutor")
     public void onResumeAnalysisFailed(ResumeAnalysisFailedEvent event) {
         auditService.recordActivity(event.userId(), "RESUME_ANALYSIS_FAILED", "RESUME", event.resumeId());

@@ -36,9 +36,6 @@ public class ResumeServiceImpl implements ResumeService {
     private final FileStorage fileStorage;
     private final ApplicationEventPublisher eventPublisher;
 
-    // TODO [P2]: fileStorage.store() runs inside class-level @Transactional. If DB save fails (rollback),
-    //  the already-stored file is orphaned. Fix: store file first (outside tx), then save Resume entity;
-    //  on DB failure, delete the uploaded file to prevent storage leak.
     @Override
     public ResumeDto.UploadResponse uploadResume(Long userId, MultipartFile file) {
         validateFile(file);
@@ -56,7 +53,13 @@ public class ResumeServiceImpl implements ResumeService {
 
         var stored = fileStorage.store(userId, "resumes", file.getOriginalFilename(), bytes, ALLOWED_CONTENT_TYPE);
         Resume resume = Resume.create(userId, file.getOriginalFilename(), stored.key(), stored.sizeBytes());
-        Resume saved = resumeRepository.save(resume);
+        Resume saved;
+        try {
+            saved = resumeRepository.save(resume);
+        } catch (RuntimeException e) {
+            fileStorage.delete(stored.key());  // don't orphan the uploaded file when the DB save fails
+            throw e;
+        }
 
         eventPublisher.publishEvent(new ResumeUploadedEvent(userId, saved.getId(), MDC.get("traceId")));
         log.debug("Resume uploaded: userId={} resumeId={}", userId, saved.getId());

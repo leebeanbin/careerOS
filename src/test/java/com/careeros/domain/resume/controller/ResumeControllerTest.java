@@ -158,7 +158,7 @@ class ResumeControllerTest {
     @Test
     void getDetail_returns200() throws Exception {
         when(resumeService.getDetail(1L, "r1"))
-                .thenReturn(new ResumeDto.DetailResponse("r1", "resume.pdf", ResumeStatus.ANALYZED, true, 1024L, null));
+                .thenReturn(new ResumeDto.DetailResponse("r1", "resume.pdf", ResumeStatus.ANALYZED, true, 1024L, null, null));
 
         mockMvc.perform(get("/api/v1/resumes/r1")
                         .with(SecurityTestSupport.withUser(1L)))

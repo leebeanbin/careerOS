@@ -39,11 +39,12 @@ public class ResumeDto {
             ResumeStatus status,
             boolean active,
             long fileSizeBytes,
+            String failureReason,
             LocalDateTime updatedAt
     ) {
         public static DetailResponse from(Resume r) {
             return new DetailResponse(r.getId(), r.getFileName(), r.getStatus(),
-                    r.isActive(), r.getFileSizeBytes(), r.getUpdatedAt());
+                    r.isActive(), r.getFileSizeBytes(), r.getFailureReason(), r.getUpdatedAt());
         }
     }
 

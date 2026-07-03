@@ -29,6 +29,7 @@ public class Resume {
     private long fileSizeBytes;
     private ResumeStatus status;
     private boolean active;
+    private String failureReason;   // set when status=FAILED — surfaced in the detail API
     private ResumeAnalysisResult analysisResult;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -75,6 +76,7 @@ public class Resume {
 
     public void markFailed(String reason) {
         this.status = ResumeStatus.FAILED;
+        this.failureReason = reason;
         this.updatedAt = LocalDateTime.now();
     }
 
