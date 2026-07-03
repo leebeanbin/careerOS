@@ -71,8 +71,11 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             long startMs = System.currentTimeMillis();
             try {
                 AiClient.AiClientResponse response = aiClient.call(model, systemPrompt, userContent, RESUME_USE_CASE);
-                resumeValidator.validateRawJson(response.content());
-                AiResumeResponse dto = aiJsonParser.parse(response.content(), AiResumeResponse.class);
+                // strip ```json fences BEFORE raw validation — parse() strips them too,
+                // so validating the unstripped content would reject valid fenced output
+                String cleanedJson = aiJsonParser.stripMarkdownCodeBlock(response.content());
+                resumeValidator.validateRawJson(cleanedJson);
+                AiResumeResponse dto = aiJsonParser.parse(cleanedJson, AiResumeResponse.class);
                 auditService.recordAiCall(AiCallHistory.success(RESUME_USE_CASE, model, response.tokensUsed(), elapsed(startMs)));
                 return toResult(dto);
             } catch (AiCallException e) {

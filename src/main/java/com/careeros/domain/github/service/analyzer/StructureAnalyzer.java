@@ -20,6 +20,9 @@ import java.util.stream.Collectors;
 @Component
 public class StructureAnalyzer implements RepositoryFileAnalyzer {
 
+    /** SkillGapAnalyzer keys DOCUMENTATION_GAP detection on this exact name — keep in sync via this constant. */
+    public static final String API_DOC_SKILL = "API Documentation";
+
     private static final Set<String> CONTROLLER_DIRS = Set.of("controller", "controllers");
     private static final Set<String> SERVICE_DIRS = Set.of("service", "services");
     private static final Set<String> REPOSITORY_DIRS = Set.of("repository", "repositories", "dao");
@@ -58,7 +61,7 @@ public class StructureAnalyzer implements RepositoryFileAnalyzer {
         }
 
         if (paths.stream().anyMatch(p -> API_DOC_MARKERS.stream().anyMatch(p::contains))) {
-            findings.add(new SkillFinding("API Documentation", EvidenceStrength.MODERATE));
+            findings.add(new SkillFinding(API_DOC_SKILL, EvidenceStrength.MODERATE));
         }
 
         return findings;

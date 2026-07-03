@@ -38,7 +38,8 @@ public class AiJsonParser {
         }
     }
 
-    private String stripMarkdownCodeBlock(String json) {
+    /** Public so raw-JSON validators can normalize fenced output the same way parse() does. */
+    public String stripMarkdownCodeBlock(String json) {
         if (json == null) return "{}";
         String trimmed = json.trim();
         if (trimmed.startsWith("```")) {

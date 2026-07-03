@@ -102,24 +102,28 @@ public class CandidateGraphBuilder {
 
     private List<CandidateSkill> buildGithubSkills(Long userId, Map<String, String> aliasToId) {
         List<GithubRepositoryAnalysis> analyses = githubAnalysisRepository.findAllByUserId(userId);
-        Map<String, CandidateSkill> skillMap = new LinkedHashMap<>();
+        // accumulate evidence from every repo, then derive strength from the full set —
+        // dropping earlier repos' evidence would understate evidenceScore for broad skills
+        Map<String, List<SkillEvidence>> evidenceBySkill = new LinkedHashMap<>();
+        Map<String, String> displayName = new LinkedHashMap<>();
         for (GithubRepositoryAnalysis analysis : analyses) {
             if (analysis.getSkills() == null) continue;
             String repoName = analysis.getFullName();
             for (String skillName : analysis.getSkills()) {
                 String key = skillName.toLowerCase();
                 EvidenceStrength strength = analysis.getStrengthFor(skillName);
-                CandidateSkill existing = skillMap.get(key);
-                // keep the strongest evidence across repos (lower ordinal = stronger)
-                if (existing == null || strength.ordinal() < existing.getStrength().ordinal()) {
-                    String taxonomyId = aliasToId.get(key);
-                    SkillEvidence evidence = SkillEvidence.fromGithub(repoName, strength);
-                    EvidenceSet evidenceSet = EvidenceSet.of(List.of(evidence));
-                    skillMap.put(key, CandidateSkill.withTaxonomy(skillName, taxonomyId, 0.6, strength, evidenceSet));
-                }
+                evidenceBySkill.computeIfAbsent(key, k -> new ArrayList<>())
+                        .add(SkillEvidence.fromGithub(repoName, strength));
+                displayName.putIfAbsent(key, skillName);
             }
         }
-        return List.copyOf(skillMap.values());
+        return evidenceBySkill.entrySet().stream()
+                .map(e -> {
+                    EvidenceSet evidenceSet = EvidenceSet.of(e.getValue());
+                    return CandidateSkill.withTaxonomy(displayName.get(e.getKey()),
+                            aliasToId.get(e.getKey()), 0.6, evidenceSet.dominantStrength(), evidenceSet);
+                })
+                .toList();
     }
 
     private List<CandidateSkill> mergeSkills(List<CandidateSkill> resumeSkills, List<CandidateSkill> githubSkills) {
@@ -137,13 +141,18 @@ public class CandidateGraphBuilder {
     }
 
     private CandidateSkill combineEvidence(CandidateSkill base, CandidateSkill github) {
-        List<SkillEvidence> combined = new ArrayList<>(base.getEvidenceSet().getSources());
-        combined.addAll(github.getEvidenceSet().getSources());
+        List<SkillEvidence> combined = new ArrayList<>(sourcesOf(base));
+        combined.addAll(sourcesOf(github));
         EvidenceSet mergedSet = EvidenceSet.of(combined);
         return CandidateSkill.withTaxonomy(
                 base.getSkillName(), base.getTaxonomyId(),
                 Math.max(base.getConfidence(), github.getConfidence()),
                 mergedSet.dominantStrength(),
                 mergedSet);
+    }
+
+    private List<SkillEvidence> sourcesOf(CandidateSkill skill) {
+        return skill.getEvidenceSet() != null && skill.getEvidenceSet().getSources() != null
+                ? skill.getEvidenceSet().getSources() : List.of();
     }
 }

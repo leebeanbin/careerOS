@@ -58,8 +58,9 @@ public class GithubRepositoryAnalysis {
         this.analyzedAt = LocalDateTime.now();
     }
 
+    /** null = judge did not run / failed (unknown); empty list = judged, nothing scorable. */
     public void applyRubric(List<RubricScore> rubricScores) {
-        this.rubricScores = rubricScores != null ? rubricScores : List.of();
+        this.rubricScores = rubricScores;
     }
 
     public EvidenceStrength getStrengthFor(String skillName) {

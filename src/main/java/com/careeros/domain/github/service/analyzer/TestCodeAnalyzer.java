@@ -12,6 +12,9 @@ import java.util.Set;
 @Component
 public class TestCodeAnalyzer implements RepositoryFileAnalyzer {
 
+    /** SkillGapAnalyzer keys EXECUTION_GAP detection on this exact name — keep in sync via this constant. */
+    public static final String TESTING_SKILL = "Testing";
+
     // matched against whole directory segments, so "latest/" or "contest/" never trip it
     private static final Set<String> TEST_DIR_NAMES = Set.of("test", "tests", "__tests__", "spec", "specs");
 
@@ -20,7 +23,7 @@ public class TestCodeAnalyzer implements RepositoryFileAnalyzer {
         boolean hasTests = files.stream()
                 .map(GithubRepositoryFile::path)
                 .anyMatch(this::hasTestDirSegment);
-        return hasTests ? List.of(new SkillFinding("Testing", EvidenceStrength.STRONG)) : List.of();
+        return hasTests ? List.of(new SkillFinding(TESTING_SKILL, EvidenceStrength.STRONG)) : List.of();
     }
 
     private boolean hasTestDirSegment(String path) {

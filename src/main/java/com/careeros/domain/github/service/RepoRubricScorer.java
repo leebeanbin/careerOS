@@ -13,7 +13,9 @@ import java.util.List;
 /**
  * LLM judge for repository quality (design doc Layer B).
  * Scores Testing/Documentation/Deployment/Architecture 0-5 with reasons.
- * Failures never break analysis — returns empty list.
+ * Failures never break analysis — returns null (= not scored), distinct from
+ * an empty list (= judged, nothing scorable), so an AI outage doesn't
+ * masquerade as a zero-quality repo.
  */
 @Component
 @RequiredArgsConstructor
@@ -34,20 +36,30 @@ public class RepoRubricScorer {
                     .map(r -> new RubricScore(r.category(), clamp(r.score()), r.reason()))
                     .toList();
         } catch (Exception e) {
-            log.warn("Rubric scoring failed for {}: {}", repositoryFullName, e.getMessage());
-            return List.of();
+            log.warn("Rubric scoring failed for {} — stored as not-scored: {}", repositoryFullName, e.getMessage());
+            return null;
         }
     }
+
+    // rubric-relevant markers surface first so the 200-path cap never hides them
+    private static final List<String> PRIORITY_MARKERS = List.of(
+            "test", "spec", "docs", ".github", "migration", "docker", "openapi", "swagger");
 
     private String buildContent(List<GithubRepositoryFile> files) {
         if (files.isEmpty()) return "";
         StringBuilder sb = new StringBuilder("=== Repository structure ===\n");
         files.stream()
                 .map(GithubRepositoryFile::path)
+                .sorted((a, b) -> Boolean.compare(isPriority(b), isPriority(a)))
                 .limit(MAX_TREE_PATHS)
                 .forEach(p -> sb.append(p).append("\n"));
         sb.append("\n").append(GithubFileContent.combine(files));
         return sb.toString().strip();
+    }
+
+    private boolean isPriority(String path) {
+        String lower = path.toLowerCase();
+        return PRIORITY_MARKERS.stream().anyMatch(lower::contains);
     }
 
     private int clamp(int score) {

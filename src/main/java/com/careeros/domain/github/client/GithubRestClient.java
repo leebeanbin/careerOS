@@ -22,7 +22,8 @@ import java.util.Map;
 public class GithubRestClient implements GithubClient {
 
     private static final int MAX_REPOS = 100;
-    private static final List<String> TARGET_FILES = List.of(
+    /** Public: AiGithubEvidenceExtractor derives its config-file set from this to avoid list drift. */
+    public static final List<String> TARGET_FILES = List.of(
             "build.gradle", "pom.xml", "package.json", "requirements.txt",
             "Dockerfile", "docker-compose.yml", "README.md",
             ".github/workflows/ci.yml", ".github/workflows/ci.yaml",

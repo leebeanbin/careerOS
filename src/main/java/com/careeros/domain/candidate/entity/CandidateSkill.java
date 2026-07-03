@@ -32,33 +32,28 @@ public class CandidateSkill {
         return s;
     }
 
-    public static CandidateSkill withTaxonomy(String skillName, String taxonomyId, double confidence,
-                                              EvidenceStrength strength, EvidenceSet evidenceSet, int evidenceScore) {
-        CandidateSkill s = new CandidateSkill();
-        s.skillName = skillName;
-        s.taxonomyId = taxonomyId;
-        s.confidence = confidence;
-        s.strength = strength;
-        s.evidenceSet = evidenceSet;
-        s.evidenceScore = evidenceScore;
-        return s;
-    }
-
     private static int computeScore(EvidenceSet evidenceSet) {
-        if (evidenceSet == null) return 0;
-        var sources = evidenceSet.getSources();
-        if (sources == null || sources.isEmpty()) return 0;
-        boolean hasResume = sources.stream().anyMatch(e -> e.getSource() == EvidenceSource.RESUME);
-        boolean githubStrong = sources.stream()
-                .anyMatch(e -> e.getSource() == EvidenceSource.GITHUB && e.getStrength() == EvidenceStrength.STRONG);
-        boolean githubMod = sources.stream()
-                .anyMatch(e -> e.getSource() == EvidenceSource.GITHUB && e.getStrength() == EvidenceStrength.MODERATE);
-        boolean githubWeak = sources.stream()
-                .anyMatch(e -> e.getSource() == EvidenceSource.GITHUB && e.getStrength() == EvidenceStrength.WEAK);
+        if (evidenceSet == null || evidenceSet.getSources() == null || evidenceSet.getSources().isEmpty()) {
+            return 0;
+        }
+        boolean hasResume = false;
+        EvidenceStrength bestGithub = null;
+        for (SkillEvidence e : evidenceSet.getSources()) {
+            if (e.getSource() == EvidenceSource.RESUME) {
+                hasResume = true;
+            } else if (e.getSource() == EvidenceSource.GITHUB
+                    && (bestGithub == null || e.getStrength().ordinal() < bestGithub.ordinal())) {
+                bestGithub = e.getStrength();
+            }
+        }
         int score = hasResume ? 1 : 0;
-        if (githubStrong) score += 4;
-        else if (githubMod) score += 2;
-        else if (githubWeak) score += 1;
+        if (bestGithub != null) {
+            score += switch (bestGithub) {
+                case STRONG -> 4;
+                case MODERATE -> 2;
+                case WEAK -> 1;
+            };
+        }
         return Math.min(5, score);
     }
 }

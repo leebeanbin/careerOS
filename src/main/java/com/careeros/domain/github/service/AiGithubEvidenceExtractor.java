@@ -16,10 +16,12 @@ import java.util.regex.Pattern;
 @Slf4j
 public class AiGithubEvidenceExtractor implements RepositoryFileAnalyzer {
 
-    private static final Set<String> CONFIG_FILES = Set.of(
-            "build.gradle", "pom.xml", "package.json", "requirements.txt",
-            "Dockerfile", "docker-compose.yml"
-    );
+    // derived from the fetch list so new fetched files (e.g. CI workflows) count
+    // as config evidence automatically; README stays WEAK-only
+    private static final Set<String> CONFIG_FILES =
+            com.careeros.domain.github.client.GithubRestClient.TARGET_FILES.stream()
+                    .filter(p -> !p.equals("README.md"))
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     private final AiStructuredExtractor aiExtractor;
 
