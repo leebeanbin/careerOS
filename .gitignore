@@ -28,3 +28,6 @@ logs/
 
 # Local storage
 /tmp/
+dump.rdb
+.claude/
+.cursor/
