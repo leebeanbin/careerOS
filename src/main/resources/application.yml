@@ -45,7 +45,7 @@ app:
     model:
       extraction: ${AI_MODEL_EXTRACTION:gpt-4o-mini}   # or airllm/mistral-7b for local inference
       advisor: ${AI_MODEL_ADVISOR:gpt-4o}
-      embedding: ${AI_MODEL_EMBEDDING:text-embedding-3-small}
+      embedding: ${AI_MODEL_EMBEDDING:qwen3-embedding:0.6b}   # local, 1024 dims, ~640MB — fits 16GB warm set
       vision: ${AI_MODEL_VISION:gpt-4o}
     timeout-seconds: 30
     local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}      # AirLLM layer-loading overhead

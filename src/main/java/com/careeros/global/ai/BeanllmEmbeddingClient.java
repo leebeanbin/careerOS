@@ -28,6 +28,11 @@ public class BeanllmEmbeddingClient implements EmbeddingClient {
     }
 
     @Override
+    public String embedModel() {
+        return embeddingModel;
+    }
+
+    @Override
     public List<Double> embed(String text) {
         try {
             String body = objectMapper.writeValueAsString(new EmbedRequest(text, embeddingModel));

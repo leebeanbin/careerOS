@@ -91,7 +91,10 @@ public class CandidateGraphBuilder {
             }
             String input = sb.toString().strip();
             if (input.isBlank()) return;
-            String inputHash = com.careeros.global.common.ContentHash.sha256(input);
+            // model id in the key: switching embedding models (= dimensions) must
+            // invalidate cached vectors, or old-dim embeddings survive the migration
+            String inputHash = com.careeros.global.common.ContentHash.sha256(
+                    embeddingClient.embedModel() + "|" + input);
             // graph rebuilds fire on every resume/github change — skip the embedding
             // API call when the skills/role text is byte-identical to last time
             if (graph.isEmbeddingCurrent(inputHash)) {

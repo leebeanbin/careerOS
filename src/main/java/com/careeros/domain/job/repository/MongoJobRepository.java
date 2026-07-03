@@ -104,13 +104,14 @@ public class MongoJobRepository implements JobRepository {
 
     /**
      * Atlas Vector Search via $vectorSearch aggregation stage.
-     * Requires a Vector Search index named "job_embedding_idx" on the "embedding" field (1536 dims, cosine).
+     * Requires a Vector Search index named "job_embedding_idx" on the "embedding" field (1024 dims, cosine —
+     * must match the embedding model: qwen3-embedding:0.6b).
      * Falls back to empty list if the index does not exist (e.g., local MongoDB without Atlas).
      *
      * Index definition (create once in Atlas UI or mongosh):
      * {
      *   "type": "vectorSearch",
-     *   "fields": [{ "type": "vector", "path": "embedding", "numDimensions": 1536, "similarity": "cosine" }]
+     *   "fields": [{ "type": "vector", "path": "embedding", "numDimensions": 1024, "similarity": "cosine" }]
      * }
      */
     @Override

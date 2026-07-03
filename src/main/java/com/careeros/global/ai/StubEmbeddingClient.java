@@ -5,7 +5,7 @@ import java.util.List;
 
 public class StubEmbeddingClient implements EmbeddingClient {
 
-    private static final int DIMS = 1536;
+    private static final int DIMS = 1024;
 
     @Override
     public List<Double> embed(String text) {
