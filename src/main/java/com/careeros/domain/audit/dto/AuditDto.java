@@ -35,6 +35,9 @@ public class AuditDto {
             long failedCalls,
             double successRate,
             long totalTokensUsed,
-            double averageDurationMs
+            double averageDurationMs,
+            /** failureType → count (INVALID_JSON, SCHEMA_VALIDATION_FAILED, TIMEOUT...) —
+             *  the trigger signal for parser/prompt escalation decisions */
+            java.util.Map<String, Long> failuresByType
     ) {}
 }

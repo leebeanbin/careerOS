@@ -59,7 +59,7 @@ class AuditControllerTest {
     @Test
     void getAiCallStats_asAdmin_returns200() throws Exception {
         when(auditService.getAiCallStats())
-                .thenReturn(new AuditDto.AiCallStatsResponse(10, 8, 2, 0.8, 1500, 250.5));
+                .thenReturn(new AuditDto.AiCallStatsResponse(10, 8, 2, 0.8, 1500, 250.5, java.util.Map.of()));
 
         mockMvc.perform(get("/api/v1/admin/ai-calls/stats")
                         .with(SecurityTestSupport.withUser(1L, com.careeros.domain.user.entity.UserRole.ADMIN)))

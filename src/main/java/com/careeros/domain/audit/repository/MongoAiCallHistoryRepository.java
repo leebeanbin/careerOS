@@ -65,8 +65,18 @@ public class MongoAiCallHistoryRepository implements AiCallHistoryRepository {
         AggregationResults<Document> results = mongoTemplate.aggregate(agg, "ai_call_history", Document.class);
         Document doc = results.getUniqueMappedResult();
         if (doc == null) {
-            return new AuditDto.AiCallStatsResponse(0L, 0L, 0L, 0.0, 0L, 0.0);
+            return new AuditDto.AiCallStatsResponse(0L, 0L, 0L, 0.0, 0L, 0.0, java.util.Map.of());
         }
+
+        Aggregation failureAgg = Aggregation.newAggregation(
+            Aggregation.match(Criteria.where("success").is(false).and("failureType").ne(null)),
+            Aggregation.group("failureType").count().as("count")
+        );
+        java.util.Map<String, Long> failuresByType = new java.util.LinkedHashMap<>();
+        mongoTemplate.aggregate(failureAgg, "ai_call_history", Document.class)
+                .getMappedResults()
+                .forEach(d -> failuresByType.put(
+                        String.valueOf(d.get("_id")), ((Number) d.getOrDefault("count", 0L)).longValue()));
 
         long totalCalls = ((Number) doc.getOrDefault("totalCalls", 0L)).longValue();
         long successfulCalls = ((Number) doc.getOrDefault("successfulCalls", 0L)).longValue();
@@ -77,6 +87,6 @@ public class MongoAiCallHistoryRepository implements AiCallHistoryRepository {
 
         return new AuditDto.AiCallStatsResponse(
                 totalCalls, successfulCalls, failedCalls,
-                successRate, totalTokensUsed, averageDurationMs);
+                successRate, totalTokensUsed, averageDurationMs, failuresByType);
     }
 }
