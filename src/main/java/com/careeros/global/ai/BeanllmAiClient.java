@@ -42,7 +42,16 @@ public class BeanllmAiClient implements AiClient {
     }
 
     private RestClient clientFor(String model) {
-        return model != null && model.startsWith("airllm/") ? localRestClient : restClient;
+        return isCloudModel(model) ? restClient : localRestClient;
+    }
+
+    /** Local inference (Ollama on this machine) routinely takes 30-60s per call —
+     *  the short cloud timeout aborted valid responses mid-stream. Anything that
+     *  isn't a known cloud model family gets the long-timeout client. */
+    private static boolean isCloudModel(String model) {
+        if (model == null) return true;
+        return model.startsWith("gpt-") || model.startsWith("o1") || model.startsWith("o3")
+                || model.startsWith("claude-") || model.startsWith("text-embedding");
     }
 
     /** Structured-output use cases run at temperature 0 — provider defaults (Ollama 0.8)

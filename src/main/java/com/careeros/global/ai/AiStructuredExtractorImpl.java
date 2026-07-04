@@ -33,7 +33,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
                 "phone": "010-0000-0000",
                 "summary": "2-3 sentence professional summary",
                 "targetRole": "Backend Engineer",
-                "links": ["https://github.com/user", "https://linkedin.com/in/user"]
+                "links": []
               },
               "extractedSkillNames": ["skill1", "skill2"],
               "workExperiences": [
@@ -48,6 +48,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
               "warnings": []
             }
             basics.name and basics.email are required. Use empty arrays for missing sections. Use "present" for endDate if still employed.
+            Extract ONLY values present in the resume text — never invent or copy placeholder values.
             """;
 
     private final AiClient aiClient;
@@ -303,6 +304,8 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             - ROLE_FIT_GAP: portfolio narrative does not match the target role
             - EXECUTION_GAP: projects lack tests or run instructions, hard to verify
             - DOCUMENTATION_GAP: missing API docs, ERD, or architecture documentation
+            The JSON above is a SHAPE ILLUSTRATION — every value must come from THIS candidate's
+            actual profile and matches. Never copy the example skills, actions, or numbers.
             resumeSuggestions: rewrite 2-3 weak resume sentences using the experiences[] descriptions.
             Each "improved" version must add measurable outcomes or design reasoning — never invent facts
             not present in the profile; if no numbers exist, suggest documenting them instead.
