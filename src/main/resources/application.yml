@@ -34,7 +34,7 @@ spring:
 app:
   security:
     enabled: true
-    cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+    cors-origins: ${CORS_ORIGINS:http://localhost:3000}
   jwt:
     secret: ${JWT_SECRET:careeros-default-dev-secret-must-be-32-bytes!!}
     access-token-expiry: 3600
