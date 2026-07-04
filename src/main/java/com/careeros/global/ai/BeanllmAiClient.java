@@ -14,6 +14,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 @Component
 @ConditionalOnExpression("'${app.ai.provider:openai}' != 'mock'")
@@ -106,10 +107,27 @@ public class BeanllmAiClient implements AiClient {
         } catch (JsonProcessingException e) {
             throw new AiCallException(AiFailureType.INVALID_JSON, useCase,
                     "Failed to parse beanllm response: " + e.getOriginalMessage());
+        } catch (RestClientException e) {
+            // A read-timeout mid-stream throws IOException, but HttpMessageConverterExtractor
+            // wraps it as RestClientException (not ResourceAccessException) — misclassified
+            // as PROVIDER_ERROR here would corrupt the failuresByType observability signal
+            if (isTimeoutCause(e)) {
+                throw new AiCallException(AiFailureType.TIMEOUT, useCase,
+                        "beanllm request timed out mid-response: " + e.getMessage(), e);
+            }
+            throw new AiCallException(AiFailureType.PROVIDER_ERROR, useCase,
+                    "beanllm request error: " + e.getMessage(), e);
         } catch (Exception e) {
             throw new AiCallException(AiFailureType.PROVIDER_ERROR, useCase,
                     "Unexpected beanllm error: " + e.getMessage(), e);
         }
+    }
+
+    private static boolean isTimeoutCause(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.net.SocketTimeoutException) return true;
+        }
+        return false;
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

@@ -48,7 +48,7 @@ app:
       embedding: ${AI_MODEL_EMBEDDING:qwen3-embedding:0.6b}   # local, 1024 dims, ~640MB — fits 16GB warm set
       vision: ${AI_MODEL_VISION:gpt-4o}
     timeout-seconds: 30
-    local-timeout-seconds: ${AI_LOCAL_TIMEOUT:120}      # AirLLM layer-loading overhead
+    local-timeout-seconds: ${AI_LOCAL_TIMEOUT:240}      # measured: qwen3:8b resume analysis took 152s cold on 16GB — 120s was too tight
     auto-select-local: ${AI_AUTO_SELECT_LOCAL:false}
     mode: ${AI_MODE:balanced}                         # lite(~6GB) | balanced(~12GB) | full(~32GB)    # true → apply local model recommendations at startup
     max-retries: 2
