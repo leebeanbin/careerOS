@@ -47,6 +47,48 @@ services:
       timeout: 5s
       retries: 5
 
+  beanllm:
+    build:
+      context: ../beanllm
+      dockerfile: playground/backend/Dockerfile
+    container_name: careeros-beanllm
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8002:8000"
+    environment:
+      # Ollama stays native (Metal GPU passthrough doesn't reach Docker Desktop's
+      # Linux VM on macOS) — the container reaches it via the host gateway.
+      # Two different env vars control this in beanllm: OLLAMA_BASE_URL is read
+      # directly by careeros_router.py's own httpx calls (embed/OCR); OLLAMA_HOST
+      # is what beanllm.Client(...).chat() reads via EnvConfig (the /ai/complete
+      # path). Both must point at the same place or /ai/complete silently tries
+      # localhost inside the container and fails to connect.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_HOST: http://host.docker.internal:11434
+      WARMUP_MODELS: qwen3:8b,qwen3-embedding:0.6b
+      GLM_OCR_MODEL: qwen3:8b
+      DEFAULT_EMBED_MODEL: qwen3-embedding:0.6b
+      EXPECTED_EMBED_DIMS: "1024"
+      # request-monitoring middleware requires Redis (not optional like Mongo's
+      # chat-history path) — reuse careerOS's own redis container, same compose
+      # network, reachable by service name.
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # MongoDB intentionally unset — beanllm's own chat-history feature degrades
+      # to a no-op without it (see main.py startup_event); careerOS doesn't use
+      # that feature, so there's nothing to point at its own DB for.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
 volumes:
   mongo_data:
   redis_data:
