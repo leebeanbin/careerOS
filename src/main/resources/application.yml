@@ -109,6 +109,7 @@ app:
       enabled: ${DIGEST_SCHEDULER_ENABLED:false}
       cron: ${DIGEST_CRON:0 0 8 * * *}
   advisor:
+    min-match-score: 60
     scheduler:
       enabled: true
       weekly-cron: "0 0 0 * * MON"

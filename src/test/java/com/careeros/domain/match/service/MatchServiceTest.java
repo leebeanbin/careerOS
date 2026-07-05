@@ -122,6 +122,33 @@ class MatchServiceTest {
     }
 
     @Test
+    void calculateMatch_unknownRoleCategory_hidesTheMatch() {
+        CandidateGraph graph = CandidateGraph.empty(1L);
+        Job job = Job.create("raw-1", JobSource.GREENHOUSE, "src-1",
+                "http://src", "http://apply", "Designer", "Acme", "desc",
+                RoleCategory.UNKNOWN, "KR",
+                RemoteType.REMOTE, EmploymentType.FULL_TIME, ExperienceLevel.MID,
+                List.of(), List.of());
+        // neutral defaults across several dimensions can still add up to a plausible-looking score
+        ScoreBreakdown breakdown = ScoreBreakdown.of(50, 50, 50, 100, 100);
+        MatchExplanation explanation = MatchExplanation.deterministic("n/a", List.of(), List.of(), List.of());
+
+        when(candidateGraphRepository.findByUserId(1L)).thenReturn(Optional.of(graph));
+        when(jobRepository.findById("job-1")).thenReturn(Optional.of(job));
+        when(candidatePreferenceRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        when(matchRepository.findByUserIdAndJobId(1L, "job-1")).thenReturn(Optional.empty());
+        when(matchCalculator.calculate(any(), any(), any())).thenReturn(breakdown);
+        when(explanationBuilder.build(any(), any(), any(), any())).thenReturn(explanation);
+        when(matchRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        matchService.calculateMatch(1L, "job-1");
+
+        ArgumentCaptor<Match> saved = ArgumentCaptor.forClass(Match.class);
+        verify(matchRepository).save(saved.capture());
+        assertThat(saved.getValue().isHidden()).isTrue();
+    }
+
+    @Test
     void calculateMatch_calculatorThrows_marksFailedAndSaves() {
         CandidateGraph graph = CandidateGraph.empty(1L);
         Job job = activeJob();

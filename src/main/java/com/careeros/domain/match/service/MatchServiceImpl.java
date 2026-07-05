@@ -5,6 +5,7 @@ import com.careeros.domain.candidate.entity.CandidatePreference;
 import com.careeros.domain.candidate.repository.CandidateGraphRepository;
 import com.careeros.domain.candidate.repository.CandidatePreferenceRepository;
 import com.careeros.domain.job.entity.Job;
+import com.careeros.domain.job.entity.RoleCategory;
 import com.careeros.domain.job.repository.JobRepository;
 import com.careeros.domain.match.dto.MatchDto;
 import com.careeros.domain.match.entity.Match;
@@ -98,6 +99,14 @@ public class MatchServiceImpl implements MatchService {
             ScoreBreakdown breakdown = matchCalculator.calculate(graph, job, preference);
             MatchExplanation explanation = explanationBuilder.build(graph, job, preference, breakdown);
             match.applyScore(breakdown, explanation, graph.getVersion());
+            if (job.getRoleCategory() == RoleCategory.UNKNOWN) {
+                // job normalization couldn't classify this posting (often a failed AI call,
+                // not necessarily a genuinely ambiguous title) — the scoring formula's neutral
+                // defaults for 3 of 5 dimensions let it land in a plausible-looking mid-range
+                // score regardless of real relevance. Single choke-point: whatever enqueued
+                // this (discovery, stale recalculation, any future path), never surface it.
+                match.hide();
+            }
             matchRepository.save(match);
 
             eventPublisher.publishEvent(new MatchCalculatedEvent(match.getId(), userId, breakdown.getTotal(), previousScore));

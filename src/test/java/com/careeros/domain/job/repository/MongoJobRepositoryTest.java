@@ -137,4 +137,34 @@ class MongoJobRepositoryTest extends BaseIntegrationTest {
         List<Job> result = repository.findByIds(List.of());
         assertThat(result).isEmpty();
     }
+
+    @Test
+    void findActiveForDiscovery_withCategoryFilter_excludesUnknownAndOtherCategories() {
+        repository.save(activeJob("disc-1", "Backend Role", "Corp", "US",
+                RoleCategory.BACKEND_ENGINEER, RemoteType.REMOTE));
+        repository.save(activeJob("disc-2", "Frontend Role", "Corp", "US",
+                RoleCategory.FRONTEND_ENGINEER, RemoteType.REMOTE));
+        repository.save(activeJob("disc-3", "Unclassified Role", "Corp", "US",
+                RoleCategory.UNKNOWN, RemoteType.REMOTE));
+
+        List<Job> result = repository.findActiveForDiscovery(List.of(RoleCategory.BACKEND_ENGINEER), 10);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTitle()).isEqualTo("Backend Role");
+    }
+
+    @Test
+    void findActiveForDiscovery_noCategoryFilter_stillExcludesUnknown() {
+        repository.save(activeJob("disc-4", "Backend Role", "Corp", "US",
+                RoleCategory.BACKEND_ENGINEER, RemoteType.REMOTE));
+        repository.save(activeJob("disc-5", "Unclassified Role", "Corp", "US",
+                RoleCategory.UNKNOWN, RemoteType.REMOTE));
+
+        // empty filter list = "ambiguous candidate, scan broadly" fallback — must NOT
+        // mean "include jobs that failed to classify at all"
+        List<Job> result = repository.findActiveForDiscovery(List.of(), 10);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getTitle()).isEqualTo("Backend Role");
+    }
 }

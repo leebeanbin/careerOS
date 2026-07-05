@@ -152,6 +152,11 @@ public class MongoJobRepository implements JobRepository {
         Criteria criteria = Criteria.where("status").is(JobStatus.ACTIVE);
         if (roleCategories != null && !roleCategories.isEmpty()) {
             criteria = criteria.and("roleCategory").in(roleCategories);
+        } else {
+            // "no category filter" (ambiguous candidate -> broad scan fallback) must still
+            // exclude jobs whose own role never classified — UNKNOWN means "we don't know if
+            // this is relevant," never "broadly relevant to everyone."
+            criteria = criteria.and("roleCategory").ne(RoleCategory.UNKNOWN);
         }
         Query q = Query.query(criteria)
                 .with(Sort.by(Sort.Direction.DESC, "createdAt"))

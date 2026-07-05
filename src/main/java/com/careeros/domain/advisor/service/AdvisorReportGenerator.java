@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -42,11 +43,18 @@ public class AdvisorReportGenerator {
     private final AdvisorFewShotMemoryService fewShotMemoryService;
     private final ObjectMapper objectMapper;
 
+    // Safety net beyond hidden-match filtering: catches any low-relevance match (UNKNOWN-role
+    // jobs are already hidden at the source in MatchServiceImpl, but a genuinely poor skill/
+    // evidence fit that scores below this shouldn't be presented as a "recommendation" either.
+    @Value("${app.advisor.min-match-score:60}")
+    private double minMatchScore;
+
     public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId,
                                ResumeAnalysisResult analysisResult) {
         try {
-            List<Match> topMatches = matchRepository.findByUserId(userId).stream()
+            List<Match> topMatches = matchRepository.findVisibleByUserId(userId).stream()
                     .filter(m -> !m.isStale())
+                    .filter(m -> m.getScore() >= minMatchScore)
                     .limit(5)
                     .toList();
             String profileJson = buildCandidateProfileJson(graph, analysisResult, userId);
@@ -66,7 +74,10 @@ public class AdvisorReportGenerator {
 
             List<SkillGap> gaps = payload.missingSkills() == null ? List.of() :
                     payload.missingSkills().stream()
-                            .map(g -> SkillGap.of(g.skillName(), g.priority(), g.reason(), parseGapType(g.gapType())))
+                            .map(g -> {
+                                GapType gapType = parseGapType(g.gapType());
+                                return SkillGap.of(sanitizeSkillName(g.skillName(), gapType), g.priority(), g.reason(), gapType);
+                            })
                             .toList();
 
             List<NextAction> actions = payload.nextActions() == null ? List.of() :
@@ -248,6 +259,25 @@ public class AdvisorReportGenerator {
 
     private GapType parseGapType(String raw) {
         return EnumUtils.parse(GapType.class, raw, GapType.SKILL_GAP);
+    }
+
+    // Fallback display names for gapTypes that aren't tied to one specific skill —
+    // mirrors the existing rule-based convention (TestCodeAnalyzer.TESTING_SKILL,
+    // StructureAnalyzer.API_DOC_SKILL) rather than inventing a new one.
+    private static final Map<GapType, String> STRUCTURAL_GAP_DISPLAY_NAMES = Map.of(
+            GapType.ROLE_FIT_GAP, "Role Fit",
+            GapType.EXECUTION_GAP, "Testing",
+            GapType.DOCUMENTATION_GAP, "Documentation"
+    );
+
+    /** Defensive backstop for prompt drift: a small local model occasionally echoes the
+     *  gapType itself as skillName (confirmed live for ROLE_FIT_GAP, which has no natural
+     *  skill to name). Prompt guidance is the primary fix; this catches whatever slips through. */
+    private String sanitizeSkillName(String skillName, GapType gapType) {
+        if (skillName == null || skillName.isBlank() || skillName.equalsIgnoreCase(gapType.name())) {
+            return STRUCTURAL_GAP_DISPLAY_NAMES.getOrDefault(gapType, skillName);
+        }
+        return skillName;
     }
 
     private String buildTopJobsJson(List<Match> topMatches) {

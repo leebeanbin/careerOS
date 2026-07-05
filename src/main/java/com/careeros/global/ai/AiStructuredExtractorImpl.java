@@ -312,9 +312,12 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             - EVIDENCE_GAP: candidate claims the skill on resume but no GitHub proof exists (evidenceScore < 2)
             - DEPTH_GAP: GitHub shows keyword mentions only, no real implementation evidence
             - MARKET_GAP: skill is required by 3+ job postings in their matches
-            - ROLE_FIT_GAP: portfolio narrative does not match the target role
-            - EXECUTION_GAP: projects lack tests or run instructions, hard to verify
-            - DOCUMENTATION_GAP: missing API docs, ERD, or architecture documentation
+            - ROLE_FIT_GAP: portfolio narrative does not match the target role (use "Role Fit" as skillName — there is no specific missing skill here)
+            - EXECUTION_GAP: projects lack tests or run instructions, hard to verify (use "Testing" as skillName)
+            - DOCUMENTATION_GAP: missing API docs, ERD, or architecture documentation (use "Documentation" as skillName)
+            skillName must ALWAYS be a human-readable name, never the gapType itself.
+            WRONG: {"skillName":"ROLE_FIT_GAP","gapType":"ROLE_FIT_GAP","reason":"..."} (skillName just repeats the gapType)
+            RIGHT: {"skillName":"Role Fit","gapType":"ROLE_FIT_GAP","reason":"..."}
             The JSON above is a SHAPE ILLUSTRATION — every value must come from THIS candidate's
             actual profile and matches. Never copy the example skills, actions, or numbers.
             resumeSuggestions: rewrite 2-3 weak resume sentences using the experiences[] descriptions.

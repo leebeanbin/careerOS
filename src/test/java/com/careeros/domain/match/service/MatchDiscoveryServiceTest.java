@@ -88,12 +88,27 @@ class MatchDiscoveryServiceTest {
     }
 
     @Test
-    void discoverForNewJob_unknownRoleCategory_fallsBackToNoFilter() {
+    void discoverForNewJob_unknownRoleCategory_skipsDiscoveryEntirely() {
         Job job = mock(Job.class);
         when(job.isActive()).thenReturn(true);
         when(job.getRoleCategory()).thenReturn(RoleCategory.UNKNOWN);
         when(jobRepository.findById("job-1")).thenReturn(java.util.Optional.of(job));
-        when(candidateGraphRepository.findReadyUserIdsForDiscovery(isNull(), eq(0.3), eq(500)))
+
+        service().discoverForNewJob("job-1");
+
+        // couldn't classify this posting -> don't spend a discovery sweep on it at all
+        verifyNoInteractions(candidateGraphRepository, matchRecalculationPublisher);
+        verify(matchRepository, never()).findByJobId(anyString());
+    }
+
+    @Test
+    void discoverForNewJob_knownRoleCategory_discoversCandidates() {
+        Job job = mock(Job.class);
+        when(job.isActive()).thenReturn(true);
+        when(job.getRoleCategory()).thenReturn(RoleCategory.BACKEND_ENGINEER);
+        when(jobRepository.findById("job-1")).thenReturn(java.util.Optional.of(job));
+        when(candidateGraphRepository.findReadyUserIdsForDiscovery(
+                eq(RoleCategory.BACKEND_ENGINEER), eq(0.3), eq(500)))
                 .thenReturn(List.of(5L));
         when(matchRepository.findByJobId("job-1")).thenReturn(List.of());
 

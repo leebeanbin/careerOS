@@ -50,7 +50,7 @@ class AdvisorReportGeneratorTest {
                         "workExperience", "Redis로 응답시간 40% 개선", "Redis 캐싱(cache-aside)으로 응답시간 40% 개선", "설계 근거 보강")),
                 List.of(new AdvisorReportPayload.RoadmapWeekItem(1, "K8s 기초", List.of("minikube 구성"))));
         when(aiExtractor.generateAdvisorReport(any(), any())).thenReturn(payload);
-        when(matchRepository.findByUserId(1L)).thenReturn(List.of());
+        when(matchRepository.findVisibleByUserId(1L)).thenReturn(List.of());
         when(jobRepository.findByIds(any())).thenReturn(List.of());
         when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
 
@@ -78,7 +78,7 @@ class AdvisorReportGeneratorTest {
                                 "workExperience", "Redis 사용", "Redis 캐싱 도입 목적과 TTL 전략을 문서화", "구체화")),
                 List.of());
         when(aiExtractor.generateAdvisorReport(any(), any())).thenReturn(payload);
-        when(matchRepository.findByUserId(1L)).thenReturn(List.of());
+        when(matchRepository.findVisibleByUserId(1L)).thenReturn(List.of());
         when(jobRepository.findByIds(any())).thenReturn(List.of());
         when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
 
@@ -90,11 +90,47 @@ class AdvisorReportGeneratorTest {
     }
 
     @Test
+    void tryGenerate_llmEchoesGapTypeAsSkillName_sanitizedToDisplayName() {
+        AdvisorReportPayload payload = new AdvisorReportPayload(
+                "헤드라인", "요약", List.of(),
+                List.of(new AdvisorReportPayload.SkillGapItem(
+                        "ROLE_FIT_GAP", 1, "포트폴리오가 목표 역할과 안 맞음", "ROLE_FIT_GAP")),
+                List.of(), List.of(), List.of());
+        when(aiExtractor.generateAdvisorReport(any(), any())).thenReturn(payload);
+        when(matchRepository.findVisibleByUserId(1L)).thenReturn(List.of());
+        when(jobRepository.findByIds(any())).thenReturn(List.of());
+        when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
+
+        AdvisorReport report = AdvisorReport.generating(1L, "MANUAL");
+        generator().tryGenerate(report, CandidateGraph.empty(1L), 1L, null);
+
+        assertThat(report.getMissingSkills().get(0).getSkillName()).isEqualTo("Role Fit");
+        assertThat(report.getMissingSkills().get(0).getGapTypeOrDefault()).isEqualTo(GapType.ROLE_FIT_GAP);
+    }
+
+    @Test
+    void tryGenerate_realSkillNameDifferentFromGapType_keptAsIs() {
+        AdvisorReportPayload payload = new AdvisorReportPayload(
+                "헤드라인", "요약", List.of(),
+                List.of(new AdvisorReportPayload.SkillGapItem("Kubernetes", 1, "미보유", "SKILL_GAP")),
+                List.of(), List.of(), List.of());
+        when(aiExtractor.generateAdvisorReport(any(), any())).thenReturn(payload);
+        when(matchRepository.findVisibleByUserId(1L)).thenReturn(List.of());
+        when(jobRepository.findByIds(any())).thenReturn(List.of());
+        when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
+
+        AdvisorReport report = AdvisorReport.generating(1L, "MANUAL");
+        generator().tryGenerate(report, CandidateGraph.empty(1L), 1L, null);
+
+        assertThat(report.getMissingSkills().get(0).getSkillName()).isEqualTo("Kubernetes");
+    }
+
+    @Test
     void tryGenerate_nullGenerationFields_defaultsToEmptyLists() {
         AdvisorReportPayload payload = new AdvisorReportPayload(
                 "헤드라인", "요약", List.of(), List.of(), List.of(), null, null);
         when(aiExtractor.generateAdvisorReport(any(), any())).thenReturn(payload);
-        when(matchRepository.findByUserId(1L)).thenReturn(List.of());
+        when(matchRepository.findVisibleByUserId(1L)).thenReturn(List.of());
         when(jobRepository.findByIds(any())).thenReturn(List.of());
         when(githubAnalysisRepository.findAllByUserId(1L)).thenReturn(List.of());
 

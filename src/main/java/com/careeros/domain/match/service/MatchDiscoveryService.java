@@ -82,9 +82,17 @@ public class MatchDiscoveryService {
         if (jobOpt.isEmpty() || !jobOpt.get().isActive()) return;
 
         RoleCategory roleCategory = jobOpt.get().getRoleCategory();
+        if (roleCategory == RoleCategory.UNKNOWN) {
+            // couldn't classify this posting (often a failed normalization AI call, not a
+            // genuinely ambiguous title) — don't spend a discovery sweep finding candidates
+            // for a job we have no basis to consider relevant to anyone. MatchServiceImpl
+            // also hides any UNKNOWN-role match that slips in via another path, but skipping
+            // discovery here avoids the wasted enqueue/scoring work entirely.
+            log.debug("Skipping match discovery for jobId={} — roleCategory is UNKNOWN", jobId);
+            return;
+        }
         List<Long> candidateUserIds = candidateGraphRepository.findReadyUserIdsForDiscovery(
-                roleCategory == RoleCategory.UNKNOWN ? null : roleCategory,
-                roleFitThreshold, maxCandidatesPerSweep);
+                roleCategory, roleFitThreshold, maxCandidatesPerSweep);
         if (candidateUserIds.isEmpty()) return;
 
         Set<Long> alreadyMatched = matchRepository.findByJobId(jobId).stream()
