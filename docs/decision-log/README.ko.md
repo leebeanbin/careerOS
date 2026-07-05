@@ -13,6 +13,7 @@
 |----|------|------|------|
 | [DL-001](DL-001-cursor-pagination.ko.md) | 커서 기반 페이지네이션 방식 선택 | 2026-05 | 확정 |
 | [DL-002](DL-002-event-listener-phase.ko.md) | 도메인 이벤트 리스너 트랜잭션 페이즈 선택 | 2026-06 | 확정 |
+| [DL-003](DL-003-branch-scoped-few-shot-memory.ko.md) | 소형 모델 정확도를 위한 브랜치 범위 Few-Shot 메모리 | 2026-07 | 확정 (설계) |
 
 ---
 

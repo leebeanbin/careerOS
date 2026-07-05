@@ -33,6 +33,9 @@ Using `AFTER_COMMIT` ensures that the event handler executes only after the tran
 `ResumeAnalysisFailedEvent` needs to record audit logs **after** the analysis transaction rolls back.  
 If `AFTER_COMMIT` was used, the event handler itself would not execute upon rollback, resulting in missing failure records.
 
+> [!WARNING]
+> **2026-07 correction**: this premise didn't match the actual code. `ResumeAnalysisServiceImpl.analyze()` catches failures, persists `resume.markFailed()`, and **commits normally** — there is no rollback path for this event. As a result, while `AuditEventListener.onResumeAnalysisFailed` was `AFTER_ROLLBACK`, **the audit record was never written, not once** (confirmed via live testing). Fixed to `AFTER_COMMIT`. The general rule ("failure audit → AFTER_ROLLBACK") still holds elsewhere, but applying it here without verifying how the publisher actually ends its transaction (commit vs. rollback) was the mistake. Always check the publisher's actual transaction outcome before picking a listener phase.
+
 ---
 
 ## Scope of Modification
@@ -44,4 +47,4 @@ If `AFTER_COMMIT` was used, the event handler itself would not execute upon roll
 
 ---
 
-[◀ Previous](DL-001-cursor-pagination.md) | [Main Index](../../README.md) | Next ▶ None
+[◀ Previous](DL-001-cursor-pagination.md) | [Main Index](../../README.md) | [Next ▶](DL-003-branch-scoped-few-shot-memory.md)
