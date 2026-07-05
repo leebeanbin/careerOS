@@ -144,12 +144,12 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             You are an expert job posting parser. Analyze the given job posting and extract structured metadata.
             Return ONLY a JSON object with exactly this structure (no markdown, no code blocks, no explanation):
             {
-              "roleCategory": "BACKEND_ENGINEER",
-              "remoteType": "REMOTE",
-              "employmentType": "FULL_TIME",
-              "experienceLevel": "MID",
-              "requiredSkills": ["Java", "Spring Boot", "PostgreSQL"],
-              "preferredSkills": ["Kubernetes", "Redis"],
+              "roleCategory": "<one of the categories below>",
+              "remoteType": "<one of the types below>",
+              "employmentType": "<one of the types below>",
+              "experienceLevel": "<one of the levels below>",
+              "requiredSkills": ["<skill actually named in this posting>"],
+              "preferredSkills": ["<skill actually named in this posting>"],
               "warnings": []
             }
             roleCategory must be one of: BACKEND_ENGINEER, FRONTEND_ENGINEER, FULLSTACK_ENGINEER, MOBILE_ENGINEER,
@@ -158,6 +158,8 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             employmentType must be one of: FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP, UNKNOWN.
             experienceLevel must be one of: JUNIOR, MID, SENIOR, LEAD, UNKNOWN.
             Use UNKNOWN when information is unclear. requiredSkills and preferredSkills should be technology names only.
+            WRONG: posting never mentions a database -> "requiredSkills": ["Java", "Spring Boot", "PostgreSQL"] (PostgreSQL was never in the text)
+            RIGHT: posting never mentions a database -> "requiredSkills": ["Java", "Spring Boot"]
             """;
 
     @Override
@@ -228,17 +230,19 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             Files are separated by === path === headers; a path list shows the repo structure.
             Return ONLY this JSON (no markdown, no explanation):
             {
-              "skills": ["Java", "Spring Boot", "Docker"],
+              "skills": ["<technology found in these files>"],
               "rubrics": [
-                {"category":"Testing","score":2,"reason":"test directory exists but only a context-load test"},
-                {"category":"Documentation","score":3,"reason":"README explains setup but no API docs"},
-                {"category":"Deployment","score":4,"reason":"Dockerfile and CI workflow present"},
-                {"category":"Architecture","score":3,"reason":"layered packages but no domain separation"}
+                {"category":"<one of the 4 categories>","score":0,"reason":"<what you actually saw>"}
               ]
             }
             skills: concrete technologies, frameworks, and tools found in the files. No soft skills.
             rubrics: exactly these 4 categories — Testing, Documentation, Deployment, Architecture.
             Score 0-5 based ONLY on visible evidence; 0 when no evidence exists. Reasons under 20 words.
+            The JSON above is a SHAPE ILLUSTRATION, not real content — every skill and reason must come
+            from files actually present in THIS repository. Never copy a category description as if it
+            were an observation.
+            WRONG: repo has no test files -> {"category":"Testing","score":2,"reason":"test directory exists but only a context-load test"} (this sentence describes a DIFFERENT repo, not this one)
+            RIGHT: repo has no test files -> {"category":"Testing","score":0,"reason":"no test directory or test files found"}
             """;
 
     @Override
@@ -350,14 +354,16 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             You are a resume layout expert. Analyze the resume image and evaluate its visual design and ATS compatibility.
             Return ONLY a JSON object with exactly this structure (no markdown, no code blocks):
             {
-              "overallRating": "GOOD",
-              "strengths": ["Clear section headers", "Consistent font sizes"],
-              "improvements": ["Add more whitespace between sections", "Use bullet points consistently"],
+              "overallRating": "<one of the ratings below>",
+              "strengths": ["<something actually visible in THIS image>"],
+              "improvements": ["<something actually needed in THIS image>"],
               "atsCompatible": true
             }
             overallRating must be one of: EXCELLENT, GOOD, NEEDS_IMPROVEMENT.
             strengths and improvements should be concise, actionable strings (max 5 each).
             atsCompatible is true if the layout uses standard sections and avoids tables/graphics that confuse ATS.
+            WRONG: image already uses consistent bullet points -> improvements: ["Use bullet points consistently"] (contradicts what the image shows)
+            RIGHT: image already uses consistent bullet points -> omit that improvement, or note what genuinely needs work instead
             """;
 
     @Override

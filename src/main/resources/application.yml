@@ -66,6 +66,12 @@ app:
     github-sync: queue:github-sync
     match-recalculation: queue:match-recalculation
     advisor-report: queue:advisor-report
+  match:
+    discovery:
+      enabled: true
+      max-jobs-per-sweep: 200
+      max-candidates-per-sweep: 500
+      role-fit-threshold: 0.3
   resume:
     ocr:
       provider: ${OCR_PROVIDER:beanllm}    # beanllm | tesseract | textract

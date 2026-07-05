@@ -4,6 +4,7 @@ import com.careeros.domain.job.dto.JobAdminSearchQuery;
 import com.careeros.domain.job.dto.JobSearchQuery;
 import com.careeros.domain.job.entity.Job;
 import com.careeros.domain.job.entity.JobStatus;
+import com.careeros.domain.job.entity.RoleCategory;
 import java.time.LocalDateTime;
 import com.mongodb.MongoCommandException;
 import lombok.RequiredArgsConstructor;
@@ -144,6 +145,18 @@ public class MongoJobRepository implements JobRepository {
             log.warn("Vector search failed: {}", e.getMessage());
             return List.of();
         }
+    }
+
+    @Override
+    public List<Job> findActiveForDiscovery(List<RoleCategory> roleCategories, int limit) {
+        Criteria criteria = Criteria.where("status").is(JobStatus.ACTIVE);
+        if (roleCategories != null && !roleCategories.isEmpty()) {
+            criteria = criteria.and("roleCategory").in(roleCategories);
+        }
+        Query q = Query.query(criteria)
+                .with(Sort.by(Sort.Direction.DESC, "createdAt"))
+                .limit(limit);
+        return mongoTemplate.find(q, Job.class);
     }
 
     @Override

@@ -5,14 +5,12 @@ import com.careeros.domain.job.event.JobNormalizedEvent;
 import com.careeros.domain.match.entity.Match;
 import com.careeros.domain.match.repository.MatchRepository;
 import com.careeros.domain.match.repository.RedisMatchCacheRepository;
-import com.careeros.global.common.RedisQueueConsumer;
+import com.careeros.domain.match.service.MatchDiscoveryService;
+import com.careeros.domain.match.service.MatchRecalculationPublisher;
 
 import java.util.List;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -25,11 +23,8 @@ public class MatchEventListener {
 
     private final MatchRepository matchRepository;
     private final RedisMatchCacheRepository matchCacheRepository;
-    private final RedisQueueConsumer redisQueueConsumer;
-    private final ObjectMapper objectMapper;
-
-    @Value("${app.queue.match-recalculation}")
-    private String matchQueueKey;
+    private final MatchRecalculationPublisher matchRecalculationPublisher;
+    private final MatchDiscoveryService matchDiscoveryService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async("eventExecutor")
@@ -38,7 +33,13 @@ public class MatchEventListener {
         matchRepository.markStaleByUserId(userId);
         matchCacheRepository.invalidate(userId);
         List<Match> stale = matchRepository.findByUserId(userId);
-        stale.forEach(m -> enqueueRecalculation(userId, m.getJobId(), "GRAPH_UPDATED"));
+        if (stale.isEmpty()) {
+            // first-time candidate (or one whose matches were all previously purged) —
+            // nothing to mark stale, so discover new candidate x job pairs instead
+            matchDiscoveryService.discoverForNewCandidate(userId);
+        } else {
+            stale.forEach(m -> matchRecalculationPublisher.enqueue(userId, m.getJobId(), "GRAPH_UPDATED"));
+        }
         log.debug("Matches marked stale and {} recalculation(s) queued for userId={}", stale.size(), userId);
     }
 
@@ -49,6 +50,10 @@ public class MatchEventListener {
     public void onJobNormalized(JobNormalizedEvent event) {
         String jobId = event.jobId();
         matchRepository.markStaleByJobId(jobId);
+        if (matchRepository.findByJobId(jobId).isEmpty()) {
+            // brand-new job with zero matches yet — discover candidates instead of a no-op mark
+            matchDiscoveryService.discoverForNewJob(jobId);
+        }
         log.debug("Matches marked stale for jobId={}", jobId);
     }
 
@@ -62,16 +67,5 @@ public class MatchEventListener {
         matchCacheRepository.invalidate(event.userId());
         log.debug("Match cache invalidated after calculation: userId={} matchId={}",
                 event.userId(), event.matchId());
-    }
-
-    private void enqueueRecalculation(Long userId, String jobId, String reason) {
-        try {
-            record RecalculationMessage(Long userId, String jobId, String reason) {
-            }
-            String payload = objectMapper.writeValueAsString(new RecalculationMessage(userId, jobId, reason));
-            redisQueueConsumer.enqueue(matchQueueKey, payload);
-        } catch (JsonProcessingException e) {
-            log.error("Failed to enqueue match recalculation: userId={}", userId, e);
-        }
     }
 }
