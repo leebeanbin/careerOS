@@ -14,8 +14,12 @@ spring:
       port: ${REDIS_PORT:6379}
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/careeros}
-    username: ${POSTGRES_USER:}
-    password: ${POSTGRES_PASSWORD:}
+    # matches docker-compose.yml's POSTGRES_USER/PASSWORD — local dev now standardizes
+    # on the docker-compose stack (a native postgres previously shadowed these on the
+    # same host port with trust-auth, so empty credentials worked there; docker's
+    # postgres enforces SCRAM and needs the real values to boot at all)
+    username: ${POSTGRES_USER:careeros}
+    password: ${POSTGRES_PASSWORD:careeros}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
