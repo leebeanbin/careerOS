@@ -294,6 +294,11 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             - repoQuality: average 0-5 scores across the candidate's GitHub repos
               (Testing, Documentation, Deployment, Architecture). Low scores suggest
               EXECUTION_GAP (Testing) or DOCUMENTATION_GAP (Documentation).
+            - referenceClassifications[] (may be empty): past confirmed gapType judgments for
+              OTHER skills in this same role, each with the skill's strength/evidenceScore and
+              the gapType a human-verified process assigned. Use these only to calibrate your
+              own judgment for skills with a SIMILAR evidence pattern — never copy one verbatim
+              onto a different skill just because it appeared here.
             Use evidenceScore to distinguish EVIDENCE_GAP from DEPTH_GAP, and use experience
             descriptions to personalize the summary and job narratives.
             Gap type classification for missingSkills:

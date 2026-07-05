@@ -39,6 +39,7 @@ public class AdvisorReportGenerator {
     private final GithubRepositoryAnalysisRepository githubAnalysisRepository;
     private final GapRankerSampleRepository gapRankerSampleRepository;
     private final SkillGapAnalyzer skillGapAnalyzer;
+    private final AdvisorFewShotMemoryService fewShotMemoryService;
     private final ObjectMapper objectMapper;
 
     public boolean tryGenerate(AdvisorReport report, CandidateGraph graph, Long userId,
@@ -80,6 +81,8 @@ public class AdvisorReportGenerator {
             logGapAgreement(userId, gaps, ruleGaps);
             collectGapRankerSample(userId, report.getId(), profileJson, jobsJson,
                     graph.getPrimaryRoleCategory(), gaps, ruleGaps);
+            fewShotMemoryService.recordConfirmedExamples(graph.getPrimaryRoleCategory(),
+                    graph.getSkills() == null ? List.of() : graph.getSkills(), gaps, ruleGaps);
             return true;
         } catch (AiCallException e) {
             log.warn("AI advisor report call failed: {}", e.getMessage());
@@ -143,7 +146,8 @@ public class AdvisorReportGenerator {
             record SkillContext(String name, String strength, int evidenceScore) {}
             record WorkCtx(String company, String title, String description) {}
             record ProfileSummary(String primaryRole, List<SkillContext> skills,
-                                  List<WorkCtx> experiences, Map<String, Double> repoQuality, int version) {}
+                                  List<WorkCtx> experiences, Map<String, Double> repoQuality, int version,
+                                  List<AdvisorFewShotBranch.Example> referenceClassifications) {}
             // strongest-evidence skills first, capped — a 100+ skill graph would bloat
             // the prompt with weak WEAK-tier noise the LLM shouldn't weigh anyway
             List<SkillContext> skillContexts = graph.getSkills() == null ? List.of() :
@@ -165,7 +169,8 @@ public class AdvisorReportGenerator {
                             .toList();
             return objectMapper.writeValueAsString(new ProfileSummary(
                     graph.getPrimaryRoleCategory(), skillContexts, experiences,
-                    averageRubricByCategory(userId), graph.getVersion()));
+                    averageRubricByCategory(userId), graph.getVersion(),
+                    fewShotMemoryService.fetchExamplesForRole(graph.getPrimaryRoleCategory())));
         } catch (JsonProcessingException e) {
             return "{\"primaryRole\":\"UNKNOWN\",\"skills\":[],\"experiences\":[]}";
         }
