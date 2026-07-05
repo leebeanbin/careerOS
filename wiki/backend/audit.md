@@ -91,6 +91,13 @@ GET /api/v1/admin/ai-calls/stats
 |------|--------|------|
 | `findWithFilters(useCase, success, lastId)` | `{useCase, success}` compound ✅ | 커서 기반 (lastId → `_id < lastId`) |
 | `getStats()` | 전체 컬렉션 집계 — `@Cacheable("aiCallStats")` ✅ + `@CacheEvict` on recordAiCall | 통계 항상 최신 유지 |
+| `getStats()` failuresByType | `useCase_success` 활용 안 됨 (필터 없이 전체 집계) | 데이터 급증 시 `useCase` 필터 조건 추가 검토 |
+
+### C. 운영 데이터 vs 학습 데이터 — 보존 정책이 다름
+
+- **`AiCallHistory`는 운영 텔레메트리**: `calledAt`에 TTL 인덱스(90일, `expireAfterSeconds`) 적용 — 무한 증식 방지.
+- **`GapRankerSample`(advisor 도메인)은 학습 데이터셋**: **TTL 절대 금지**. 두 컬렉션의 보존 정책이 다르다는 것을 명확히 구분할 것.
+- ⚠️ **Spring Data Mongo 함정**: `auto-index-creation: true`여도 **이미 존재하는 인덱스는 옵션이 바뀌어도 갱신되지 않는다** (이름이 같으면 스킵). TTL 값을 바꾸거나 기존 인덱스에 옵션을 추가했다면 `db.<collection>.dropIndex('<name>')` 후 앱을 재기동해야 반영된다. 라이브 검증 중 실제로 이 문제로 TTL이 적용 안 된 것을 확인함.
 | `findByUserId` (ActivityLog) | `userId @Indexed` ✅ | 현재 쿼리 미존재; 향후 사용자별 조회 시 사용 |
 
 **고볼륨 쓰기**: AI 호출마다 + 사용자 활동마다 MongoDB 개별 삽입 → 트래픽 증가 시 쓰기 병목.
