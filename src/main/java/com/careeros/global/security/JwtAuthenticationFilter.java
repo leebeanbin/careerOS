@@ -108,8 +108,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean isPublicPath(String path) {
+        // /internal/** and /actuator/** are IP-restricted by SecurityConfig
+        // (hasIpAddress('127.0.0.1') ...) — this filter must defer to that
+        // rule instead of enforcing JWT first, or the IP allowlist is dead
+        // code and localhost-only ops endpoints become unreachable without
+        // a token. Confirmed live: AdminCollectorController's manual job
+        // collection trigger returned 401 even from localhost.
         return PUBLIC_PATHS.stream().anyMatch(path::startsWith)
-                || path.startsWith("/actuator/");
+                || path.startsWith("/actuator/")
+                || path.startsWith("/internal/");
     }
 
     private String extractBearerToken(HttpServletRequest request) {
