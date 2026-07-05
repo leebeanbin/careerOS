@@ -65,4 +65,4 @@ Applied here: `SkillGapAnalyzer.RULE_VERSION` (bump manually when classification
 
 ---
 
-[◀ Previous](DL-002-event-listener-phase.md) | [Main Index](../../README.md) | Next ▶ None
+[◀ Previous](DL-002-event-listener-phase.md) | [Main Index](../../README.md) | [Next ▶](DL-004-local-dev-memory-budget.md)

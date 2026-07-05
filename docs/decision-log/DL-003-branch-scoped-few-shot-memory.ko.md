@@ -65,4 +65,4 @@
 
 ---
 
-[◀ 이전](DL-002-event-listener-phase.ko.md) | [메인 인덱스](../../README.ko.md) | 다음 ▶ 없음
+[◀ 이전](DL-002-event-listener-phase.ko.md) | [메인 인덱스](../../README.ko.md) | [다음 ▶](DL-004-local-dev-memory-budget.ko.md)
