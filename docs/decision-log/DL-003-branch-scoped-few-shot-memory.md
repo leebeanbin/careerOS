@@ -55,4 +55,14 @@ The chosen design scopes memory into small, indexed "branches" so retrieval is a
 
 ---
 
+## Addendum (2026-07): Staleness — version-gated, not time-gated
+
+Implementation surfaced a gap: once a branch's 4 gapType slots fill, `offer()` had no way to ever change them again — a confirmed example is frozen forever, even after `SkillGapAnalyzer`'s classification logic improves. A time-based fix (e.g., a 90-day TTL, mirroring `AiCallHistory`) was considered and rejected: recency is exactly the eviction signal DL-003 already rejected in favor of quality/diversity, so gating staleness on elapsed time would quietly reintroduce it.
+
+Instead, staleness is tied to *why* an example could become wrong: the rule classifier it was validated against changed. This mirrors an existing, working pattern in this codebase — `CandidateGraphBuilder.generateEmbedding()` keys its cache on `ContentHash.sha256(embeddingClient.embedModel() + "|" + input)`, so a model change (not elapsed time) invalidates the cache.
+
+Applied here: `SkillGapAnalyzer.RULE_VERSION` (bump manually when classification logic changes meaningfully) is stored on every `AdvisorFewShotBranch.Example`. `offer()` now replaces a same-gapType occupant when its `ruleVersion` is older than the candidate's, instead of only rejecting outright — a same-version duplicate is still rejected, preserving the diversity policy above.
+
+---
+
 [◀ Previous](DL-002-event-listener-phase.md) | [Main Index](../../README.md) | Next ▶ None

@@ -22,6 +22,13 @@ public class SkillGapAnalyzer {
     // Skills required by this many or more job postings are classified as MARKET_GAP
     private static final int MARKET_GAP_THRESHOLD = 3;
 
+    /** Bump when this class's classification logic changes meaningfully — mirrors
+     *  EmbeddingClient.embedModel() tagging CandidateGraph.embeddingInputHash: a
+     *  version change invalidates anything confirmed against the OLD logic (see
+     *  AdvisorFewShotBranch — confirmed examples tagged with a stale RULE_VERSION
+     *  become replaceable instead of being frozen forever). */
+    public static final String RULE_VERSION = "v1";
+
     public List<SkillGap> analyze(CandidateGraph graph, List<Match> topMatches) {
         List<CandidateSkill> candidateSkills = graph.getSkills() != null ? graph.getSkills() : List.of();
 

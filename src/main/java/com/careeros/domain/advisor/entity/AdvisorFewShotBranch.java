@@ -34,7 +34,7 @@ public class AdvisorFewShotBranch {
     private LocalDateTime updatedAt;
 
     public record Example(String skillName, String strength, int evidenceScore,
-                          String gapType, String reason) {}
+                          String gapType, String reason, String ruleVersion) {}
 
     public static AdvisorFewShotBranch empty(String primaryRole, String skillCategory) {
         AdvisorFewShotBranch b = new AdvisorFewShotBranch();
@@ -49,14 +49,26 @@ public class AdvisorFewShotBranch {
      * Insert a newly confirmed example (DL-003 eviction policy): one representative
      * example PER distinct gapType, up to MAX_EXAMPLES — so a full branch shows up to
      * 4 *different* classification outcomes (a diverse coreset), not 4 near-duplicate
-     * examples of the same outcome. Once a gapType slot is filled or the branch is at
-     * capacity, decline the insert rather than evicting a still-useful older example
-     * (recency is not the eviction signal — see DL-003).
+     * examples of the same outcome.
+     *
+     * A gapType slot is replaced — not just left alone — when its occupant was
+     * confirmed under an older SkillGapAnalyzer.RULE_VERSION than the candidate's:
+     * the occupant was validated against classification logic that no longer exists,
+     * so it's stale rather than "still useful." Same-version occupants are kept
+     * (this is NOT a recency/FIFO policy — see DL-003). A same-version duplicate or
+     * a full branch with no stale occupant for this gapType declines the insert.
      */
     public void offer(Example candidate) {
-        boolean gapTypeAlreadyRepresented = examples.stream()
-                .anyMatch(e -> e.gapType().equals(candidate.gapType()));
-        if (gapTypeAlreadyRepresented) return;
+        Example existing = examples.stream()
+                .filter(e -> e.gapType().equals(candidate.gapType()))
+                .findFirst().orElse(null);
+        if (existing != null) {
+            if (existing.ruleVersion().equals(candidate.ruleVersion())) return;
+            examples.remove(existing);
+            examples.add(candidate);
+            updatedAt = LocalDateTime.now();
+            return;
+        }
         if (examples.size() >= MAX_EXAMPLES) return;
         examples.add(candidate);
         updatedAt = LocalDateTime.now();

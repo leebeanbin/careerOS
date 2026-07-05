@@ -35,9 +35,9 @@ class AdvisorFewShotMemoryServiceTest {
     @Test
     void fetchExamplesForRole_flattensAcrossBranches() {
         AdvisorFewShotBranch caching = AdvisorFewShotBranch.empty("BACKEND_ENGINEER", "CACHING");
-        caching.offer(new AdvisorFewShotBranch.Example("Redis", "WEAK", 1, "EVIDENCE_GAP", "r"));
+        caching.offer(new AdvisorFewShotBranch.Example("Redis", "WEAK", 1, "EVIDENCE_GAP", "r", "v1"));
         AdvisorFewShotBranch db = AdvisorFewShotBranch.empty("BACKEND_ENGINEER", "DATABASE");
-        db.offer(new AdvisorFewShotBranch.Example("PostgreSQL", "STRONG", 4, "DEPTH_GAP", "r"));
+        db.offer(new AdvisorFewShotBranch.Example("PostgreSQL", "STRONG", 4, "DEPTH_GAP", "r", "v1"));
         when(branchRepository.findAllByPrimaryRole("BACKEND_ENGINEER")).thenReturn(List.of(caching, db));
 
         List<AdvisorFewShotBranch.Example> examples = service().fetchExamplesForRole("BACKEND_ENGINEER");

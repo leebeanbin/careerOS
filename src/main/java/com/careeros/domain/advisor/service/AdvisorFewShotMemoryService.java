@@ -73,7 +73,7 @@ public class AdvisorFewShotMemoryService {
                         .findByPrimaryRoleAndSkillCategory(primaryRole, skillCategory)
                         .orElseGet(() -> AdvisorFewShotBranch.empty(primaryRole, skillCategory));
                 branch.offer(new AdvisorFewShotBranch.Example(gap.getSkillName(), strength, evidenceScore,
-                        gap.getGapTypeOrDefault().name(), gap.getReason()));
+                        gap.getGapTypeOrDefault().name(), gap.getReason(), SkillGapAnalyzer.RULE_VERSION));
                 branchRepository.save(branch);
             }
         } catch (Exception e) {

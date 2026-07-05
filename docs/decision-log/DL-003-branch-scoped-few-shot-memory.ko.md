@@ -55,4 +55,14 @@
 
 ---
 
+## 추가 결정 (2026-07): 노화(staleness)는 시간이 아니라 버전 기준
+
+구현하면서 빈틈이 드러났다: 브랜치의 gapType 슬롯 4개가 다 차면, `offer()`는 그걸 다시 바꿀 방법이 없었다 — `SkillGapAnalyzer`의 분류 로직이 나중에 개선돼도, 확정 예시는 영원히 그대로 박제된다. 시간 기반 해법(`AiCallHistory`처럼 90일 TTL)을 검토했지만 기각했다: recency는 DL-003이 이미 품질·다양성 대신 거부한 바로 그 교체 기준이라, 경과 시간으로 노화를 판단하면 그걸 몰래 다시 끌어오는 셈이 된다.
+
+대신, 노화의 기준을 "왜 틀려질 수 있는가"에 직접 연결했다: 그 예시를 검증했던 규칙 분류기 자체가 바뀌었을 때. 이는 이 코드베이스에 이미 있는, 실제로 동작하는 패턴을 그대로 모사한 것이다 — `CandidateGraphBuilder.generateEmbedding()`은 캐시 키를 `ContentHash.sha256(embeddingClient.embedModel() + "|" + input)`로 잡아서, 경과 시간이 아니라 **모델이 바뀌었을 때** 캐시를 무효화한다.
+
+적용: `SkillGapAnalyzer.RULE_VERSION`(분류 로직이 의미 있게 바뀔 때 수동으로 올림)을 모든 `AdvisorFewShotBranch.Example`에 저장한다. `offer()`는 이제 같은 gapType을 차지한 기존 예시의 `ruleVersion`이 새 후보보다 오래됐으면 거부 대신 **교체**한다 — 같은 버전끼리의 중복은 여전히 거부되어, 위의 다양성 정책은 그대로 유지된다.
+
+---
+
 [◀ 이전](DL-002-event-listener-phase.ko.md) | [메인 인덱스](../../README.ko.md) | 다음 ▶ 없음
