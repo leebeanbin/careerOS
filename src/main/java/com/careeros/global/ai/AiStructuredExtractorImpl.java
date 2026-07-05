@@ -49,6 +49,8 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             }
             basics.name and basics.email are required. Use empty arrays for missing sections. Use "present" for endDate if still employed.
             Extract ONLY values present in the resume text — never invent or copy placeholder values.
+            WRONG: resume has no links -> "links": ["https://github.com/user", "https://linkedin.com/in/user"] (copied from this instruction, not from the resume)
+            RIGHT: resume has no links -> "links": []
             """;
 
     private final AiClient aiClient;
@@ -280,7 +282,7 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
                 {"priority":"HIGH","type":"SKILL_GAP","description":"Learn Kubernetes basics","skillName":"Kubernetes"}
               ],
               "resumeSuggestions": [
-                {"section":"workExperience","current":"Redis를 활용한 캐싱 구현","improved":"Redis 캐싱으로 조회 응답시간 40% 개선 (TTL 전략 및 cache-aside 패턴 적용)","reason":"성능 수치와 설계 근거를 추가해 증거력을 높임"}
+                {"section":"<section from profile>","current":"<original sentence>","improved":"<rewritten sentence>","reason":"<why this is stronger>"}
               ],
               "learningRoadmap": [
                 {"week":1,"focus":"Kubernetes 기초","actions":["로컬 minikube 클러스터 구성","기존 프로젝트 Deployment 매니페스트 작성"]},
@@ -314,6 +316,8 @@ public class AiStructuredExtractorImpl implements AiStructuredExtractor {
             resumeSuggestions: rewrite 2-3 weak resume sentences using the experiences[] descriptions.
             Each "improved" version must add measurable outcomes or design reasoning — never invent facts
             not present in the profile; if no numbers exist, suggest documenting them instead.
+            WRONG: current="Redis를 활용한 캐싱 구현" -> improved="Redis 캐싱으로 응답시간 40% 개선" (40% is invented, not in the profile)
+            RIGHT: current="Redis를 활용한 캐싱 구현" -> improved="Redis 캐싱 도입 목적과 TTL 전략을 구체적으로 서술" (no fabricated number, only restructures what's actually there)
             learningRoadmap: a 2-4 week plan targeting the top missing skills, 2-3 concrete actions per week.
             Keep each narrative under 30 words. List at most 5 recommended jobs, 5 missing skills, 3 next actions.
             """;
