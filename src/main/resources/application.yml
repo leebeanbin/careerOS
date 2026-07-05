@@ -5,6 +5,10 @@ spring:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/careeros}
       database: careeros
+      # Spring Boot default is false — every @Indexed/@CompoundIndex(unique=true) in the
+      # codebase (11 unique constraints incl. Job source+sourceJobId, CandidateGraph
+      # userId) was silently a no-op without this. Confirmed live: only _id existed.
+      auto-index-creation: true
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
