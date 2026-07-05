@@ -17,6 +17,10 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AiCallHistory {
 
+    // operational telemetry, not training data — bounded retention is correct here
+    // (contrast GapRankerSample, which must NEVER expire)
+    private static final int RETENTION_DAYS = 90;
+
     @Id private String id;
     private String useCase;
     private String model;
@@ -24,7 +28,7 @@ public class AiCallHistory {
     private AiFailureType failureType;
     private int tokensUsed;
     private long durationMs;
-    @Indexed
+    @Indexed(expireAfterSeconds = RETENTION_DAYS * 24 * 60 * 60)
     private LocalDateTime calledAt;
 
     public static AiCallHistory success(String useCase, String model, int tokensUsed, long durationMs) {

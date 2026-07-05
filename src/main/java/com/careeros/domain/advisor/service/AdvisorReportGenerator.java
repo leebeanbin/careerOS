@@ -78,7 +78,8 @@ public class AdvisorReportGenerator {
             report.applyGeneration(mapResumeSuggestions(payload, analysisResult), mapRoadmap(payload));
             Map<String, GapType> ruleGaps = ruleGapsBySkill(graph, topMatches);
             logGapAgreement(userId, gaps, ruleGaps);
-            collectGapRankerSample(userId, report.getId(), profileJson, jobsJson, gaps, ruleGaps);
+            collectGapRankerSample(userId, report.getId(), profileJson, jobsJson,
+                    graph.getPrimaryRoleCategory(), gaps, ruleGaps);
             return true;
         } catch (AiCallException e) {
             log.warn("AI advisor report call failed: {}", e.getMessage());
@@ -119,7 +120,7 @@ public class AdvisorReportGenerator {
 
     /** GapRanker training data (design doc v2) — accumulation must never break report generation. */
     private void collectGapRankerSample(Long userId, String reportId, String profileJson,
-                                        String jobsJson, List<SkillGap> gaps,
+                                        String jobsJson, String primaryRole, List<SkillGap> gaps,
                                         Map<String, GapType> ruleGaps) {
         try {
             List<GapRankerSample.GapLabel> labels = gaps.stream()
@@ -131,7 +132,7 @@ public class AdvisorReportGenerator {
                     })
                     .toList();
             gapRankerSampleRepository.save(
-                    GapRankerSample.of(userId, reportId, profileJson, jobsJson, labels));
+                    GapRankerSample.of(userId, reportId, profileJson, jobsJson, primaryRole, labels));
         } catch (Exception e) {
             log.warn("GapRanker sample collection failed (report unaffected): {}", e.getMessage());
         }
