@@ -21,6 +21,7 @@ configurations {
 
 repositories {
     mavenCentral()
+    maven { url 'https://jitpack.io' } // KOMORAN (Korean morphological analyzer)
 }
 
 dependencies {
@@ -36,6 +37,11 @@ dependencies {
 
     // PDF text extraction
     implementation 'org.apache.pdfbox:pdfbox:3.0.3'
+
+    // Korean morphological analysis — tokenizes job descriptions so the deterministic
+    // skill-extraction fallback can find terms glued to a Korean particle with no space
+    // (e.g. "쿠버네티스로"). Pure JVM, no native binary, ~50MB.
+    implementation 'com.github.shin285:KOMORAN:3.3.9'
 
     // OCR fallback (requires native Tesseract binary installed on the host)
     implementation 'net.sourceforge.tess4j:tess4j:5.11.0'

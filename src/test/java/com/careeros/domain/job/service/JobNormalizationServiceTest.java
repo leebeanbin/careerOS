@@ -33,6 +33,7 @@ class JobNormalizationServiceTest {
     @Mock RawJobRepository rawJobRepository;
     @Mock JobRepository jobRepository;
     @Mock AiStructuredExtractor aiExtractor;
+    @Mock DeterministicSkillExtractor skillExtractor;
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock MeterRegistry meterRegistry;
     @InjectMocks JobNormalizationServiceImpl service;
@@ -119,6 +120,39 @@ class JobNormalizationServiceTest {
         assertThat(raw.getNormalizationStatus()).isEqualTo(JobNormalizationStatus.FAILED);
         verify(jobRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void normalize_aiReturnsEmptySkills_deterministicFallbackPopulatesRequiredSkills() {
+        RawJob raw = rawJob();
+        NormalizedJobData emptySkills = new NormalizedJobData(
+                "BACKEND_ENGINEER", "REMOTE", "FULL_TIME", "MID", List.of(), List.of(), List.of());
+        when(rawJobRepository.getByIdOrThrow("raw-5")).thenReturn(raw);
+        when(rawJobRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(aiExtractor.normalizeJob(any(), any(), any())).thenReturn(emptySkills);
+        when(skillExtractor.extractSkills(raw.getDescription())).thenReturn(List.of("Java", "Kubernetes"));
+        when(jobRepository.findBySourceAndSourceJobId(any(), any())).thenReturn(Optional.empty());
+        when(jobRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        service.normalize("raw-5");
+
+        ArgumentCaptor<Job> jobCaptor = ArgumentCaptor.forClass(Job.class);
+        verify(jobRepository).save(jobCaptor.capture());
+        assertThat(jobCaptor.getValue().getRequiredSkills()).hasSize(2);
+    }
+
+    @Test
+    void normalize_aiAlreadyPopulatedSkills_deterministicFallbackNotInvoked() {
+        RawJob raw = rawJob();
+        when(rawJobRepository.getByIdOrThrow("raw-6")).thenReturn(raw);
+        when(rawJobRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(aiExtractor.normalizeJob(any(), any(), any())).thenReturn(normalized());
+        when(jobRepository.findBySourceAndSourceJobId(any(), any())).thenReturn(Optional.empty());
+        when(jobRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        service.normalize("raw-6");
+
+        verify(skillExtractor, never()).extractSkills(any());
     }
 
     @Test

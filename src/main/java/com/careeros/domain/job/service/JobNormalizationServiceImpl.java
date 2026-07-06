@@ -23,6 +23,7 @@ public class JobNormalizationServiceImpl implements JobNormalizationService {
     private final RawJobRepository rawJobRepository;
     private final JobRepository jobRepository;
     private final AiStructuredExtractor aiExtractor;
+    private final DeterministicSkillExtractor skillExtractor;
     private final ApplicationEventPublisher eventPublisher;
     private final MeterRegistry meterRegistry;
 
@@ -36,6 +37,7 @@ public class JobNormalizationServiceImpl implements JobNormalizationService {
         try {
             NormalizedJobData data = aiExtractor.normalizeJob(
                     rawJob.getTitle(), rawJob.getDescription(), rawJob.getCountry());
+            data = withDeterministicSkillFallback(data, rawJob);
 
             Job job = upsertJob(rawJob, data);
 
@@ -52,6 +54,22 @@ public class JobNormalizationServiceImpl implements JobNormalizationService {
             rawJobRepository.save(rawJob);
             meterRegistry.counter("careeros.normalization.total", "status", "failure").increment();
         }
+    }
+
+    /** MatchCalculator gives a job with empty requiredSkills a neutral 50 on skillScore AND
+     *  evidenceScore (70% of the weighted formula) — silently letting an AI extraction miss
+     *  masquerade as an average, legitimate-looking match. Only fires when the AI genuinely
+     *  returned nothing for BOTH fields; never overwrites skills the AI already found. */
+    private NormalizedJobData withDeterministicSkillFallback(NormalizedJobData data, RawJob rawJob) {
+        if (!data.requiredSkills().isEmpty() || !data.preferredSkills().isEmpty()) return data;
+
+        List<String> fallbackSkills = skillExtractor.extractSkills(rawJob.getDescription());
+        if (fallbackSkills.isEmpty()) return data;
+
+        log.debug("Deterministic skill fallback populated {} skill(s) for rawJobId={}",
+                fallbackSkills.size(), rawJob.getId());
+        return new NormalizedJobData(data.roleCategory(), data.remoteType(), data.employmentType(),
+                data.experienceLevel(), fallbackSkills, data.preferredSkills(), data.warnings());
     }
 
     private Job upsertJob(RawJob rawJob, NormalizedJobData data) {
