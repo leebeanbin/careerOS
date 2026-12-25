@@ -6,8 +6,8 @@
 
 | 프로젝트 | 역할 | 언어 / 프레임워크 | 테스트 |
 |---------|------|-----------------|--------|
-| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI 인프라 — 8개 LLM 프로바이더 통합 라이브러리 (PyPI 배포) | Python · Clean Architecture | 6,340 테스트 · 80% 커버리지 |
-| **[careerOS](https://github.com/leebeanbin/careerOS)** | 커리어 AI 플랫폼 백엔드 허브 | Spring Boot 3.3 · 14개 도메인 | 415 테스트 · 0개 실패 |
+| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI 인프라 — 8개 LLM 프로바이더 통합 라이브러리 (PyPI 배포) | Python · Clean Architecture | [6,454개 통과 · 124개 스킵 · 커버리지 80%](https://github.com/leebeanbin/beanllm/actions/runs/51633314760/job/159597736436) |
+| **[careerOS](https://github.com/leebeanbin/careerOS)** | 커리어 AI 플랫폼 백엔드 허브 | Spring Boot 3.3 · 14개 도메인 | `@Test` 543개 · [CI 536개 통과](https://github.com/leebeanbin/careerOS/actions/runs/51710601007) |
 | **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord 커리어 봇 — 온보딩 및 일일 공고 배포기 | Python · FastAPI · Discord.py | — |
 
 ---
@@ -79,8 +79,9 @@ Response: { "embedding": [0.012, -0.034, ...], "dimensions": 1536 }
 **테스트 격리 정책:**
 ```yaml
 app.ai.provider: mock   # BeanllmAiClient 대신 가상 Stub 응답 사용
-                        # 외부 AI API 호출 없이 415개 단위/통합 테스트 독립 실행 보장
 ```
+
+기본 CI는 외부 AI API를 호출하지 않으며 `live` 태그가 붙은 테스트 7개를 제외합니다.
 
 ---
 

@@ -6,8 +6,8 @@ Three separate repositories make up the unified Career AI Platform:
 
 | Project | Role | Language / Framework | Tests |
 |---------|------|-----------------|--------|
-| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI Infrastructure — Unified client for 8 LLM providers (PyPI library) | Python · Clean Architecture | 6,340 tests · 80% coverage |
-| **[careerOS](https://github.com/leebeanbin/careerOS)** | Career AI Platform Backend Hub | Spring Boot 3.3 · 14 domains | 415 tests · 0 failures |
+| **[beanllm](https://github.com/leebeanbin/beanllm)** | AI Infrastructure — Unified client for 8 LLM providers (PyPI library) | Python · Clean Architecture | [6,454 passed · 124 skipped · 80% coverage](https://github.com/leebeanbin/beanllm/actions/runs/51633314760/job/159597736436) |
+| **[careerOS](https://github.com/leebeanbin/careerOS)** | Career AI Platform Backend Hub | Spring Boot 3.3 · 14 domains | 543 `@Test` methods · [536 passed in CI](https://github.com/leebeanbin/careerOS/actions/runs/51710601007) |
 | **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord Career Bot — Onboarding & daily digest dispatcher | Python · FastAPI · Discord.py | — |
 
 ---
@@ -79,8 +79,9 @@ Response: { "embedding": [0.012, -0.034, ...], "dimensions": 1536 }
 **Test Isolation:**
 ```yaml
 app.ai.provider: mock   # Stub responses instead of BeanllmAiClient
-                        # All 415 unit/integration tests run offline without AI API dependencies
 ```
+
+The default CI suite runs without live AI API calls and excludes seven tests tagged `live`.
 
 ---
 
