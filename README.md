@@ -138,6 +138,8 @@ Scores are 0–100, calculated deterministically. Score ≥ 70 → `STRONG_MATCH
 
 ## Getting Started
 
+Run Gradle with JDK 17. If another JDK is your default, set `JAVA_HOME` to your JDK 17 installation.
+
 ```bash
 # 1. Start infrastructure (MongoDB, Redis, PostgreSQL)
 docker compose up -d
