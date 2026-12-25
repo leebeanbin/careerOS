@@ -21,7 +21,7 @@ Three projects built end-to-end by the same author. CareerOS is the backend hub.
 | Project | Role | Stack |
 |---------|------|-------|
 | **[beanllm](https://github.com/leebeanbin/beanllm)** | AI infrastructure — 8 LLM providers, PyPI library | Python · 6,340 tests |
-| **[careerOS](https://github.com/leebeanbin/careerOS)** ← | Career AI platform backend | Spring Boot 3.3 · 415 tests |
+| **[careerOS](https://github.com/leebeanbin/careerOS)** ← | Career AI platform backend | Spring Boot 3.3 · 543 tests |
 | **[dinobot](https://github.com/leebeanbin/dinobot)** | Discord career bot + Notion automation | Python · FastAPI · Discord.py |
 
 All AI calls route through beanllm. dinobot delivers daily job digests via CareerOS webhook.
