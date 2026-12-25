@@ -1,5 +1,7 @@
 # 🚀 CareerOS
 
+[![CareerOS CI](https://github.com/leebeanbin/careerOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/leebeanbin/careerOS/actions/workflows/ci.yml)
+
 <p align="left">
   <img src="https://img.shields.io/badge/Java-17-007396?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17" />&nbsp;
   <img src="https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=flat-square&logo=spring-boot&logoColor=white" alt="Spring Boot 3.3" />&nbsp;
